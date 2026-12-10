@@ -1,0 +1,57 @@
+{
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "totalViolatingNodes": 5,
+  "pages": [
+    {
+      "page": "login",
+      "violations": []
+    },
+    {
+      "page": "estimate-list",
+      "violations": []
+    },
+    {
+      "page": "new-estimate",
+      "violations": []
+    },
+    {
+      "page": "estimate-detail-completed",
+      "violations": []
+    },
+    {
+      "page": "estimate-detail-awaiting",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodes": 2,
+          "help": "Elements must meet minimum color contrast ratio thresholds"
+        }
+      ]
+    },
+    {
+      "page": "sources",
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "nodes": 3,
+          "help": "Elements must have their visible text as part of their accessible name"
+        }
+      ]
+    },
+    {
+      "page": "audit",
+      "violations": []
+    },
+    {
+      "page": "not-found",
+      "violations": []
+    }
+  ]
+}

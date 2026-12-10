@@ -129,6 +129,16 @@ def test_logout_blacklists_refresh_and_clears_cookies(analyst: User) -> None:
     assert again.post("/api/v1/auth/refresh", HTTP_X_CSRFTOKEN=again_csrf).status_code == 401
 
 
+def test_logout_audit_event_names_the_user_as_actor(analyst: User) -> None:
+    client = APIClient(enforce_csrf_checks=True)
+    login(client, analyst.email)
+    token = client.cookies["csrftoken"].value
+    assert client.post("/api/v1/auth/logout", HTTP_X_CSRFTOKEN=token).status_code == 204
+    event = AuditEvent.objects.filter(action="auth.logout").latest("occurred_at")
+    assert event.object_id == str(analyst.pk)
+    assert event.actor_id == analyst.pk
+
+
 def test_cookie_authenticated_unsafe_request_needs_csrf(
     admin_user: User, client_for: Callable[[User | None], APIClient]
 ) -> None:

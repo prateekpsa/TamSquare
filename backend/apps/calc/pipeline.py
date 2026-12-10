@@ -5,14 +5,17 @@ Contract 4 (Phase 2). The agent stores the plan on ``Estimate.spec["method_plan"
     {"methods": [{"method": "bottom_up", "formula_id": "bottom_up.v1", "geography": "US",
                   "inputs": {"buyers": [{"fact": "<uuid>"}],
                              "annual_spend": [{"assumption": "annual_spend_us"}]}}],
-     "fx": [{"from": "INR", "to": "USD", "rate": {"fact": "<uuid>"}}],
+     "fx": [{"from": "INR", "to": "USD", "rate": {"fact": "<uuid>"}, "invert": true}],
      "sam": [ ...entries like "methods", formula sam.bottom_up.v1 (optional) ],
      "som": [ ...entries like "methods", formula som.bottom_up.v1 (optional) ]}
 
 Rules:
 - Facts must be active; assumptions are referenced by key, must belong to the estimate, and the
   current version is used. Money in another currency is converted with the plan's fx entries
-  as traced ``fx.convert.v1`` nodes.
+  as traced ``fx.convert.v1`` nodes. An fx rate means TO per 1 FROM; with ``"invert": true``
+  the referenced rate is FROM per TO (e.g. World Bank INR per USD) and a traced
+  ``fx.invert.v1`` node (1 / rate) comes first. Without a direct entry, FROM→USD→TO is used
+  when both legs are in the plan.
 - Each method is computed per geography and the geographies are added with ``sum.v1``; one
   MethodRun per (measure, method, route). A method that cannot be computed for every
   geography is recorded as ``insufficient_data`` with the reason, and listed in ``problems``.
@@ -117,12 +120,15 @@ class _Context:
         assumptions = list(Assumption.objects.filter(estimate=estimate))
         self.by_key = {a.key: a for a in assumptions}
         self.by_id = {str(a.pk): a for a in assumptions}
-        self.fx: dict[tuple[str, str], Any] = {}
+        # (FROM, TO) → (rate reference, invert): invert means the referenced rate is FROM per
+        # TO (e.g. an official INR-per-USD rate used for INR → USD), so 1 / rate is used.
+        self.fx: dict[tuple[str, str], tuple[Any, bool]] = {}
         for entry in plan.get("fx") or []:
             if isinstance(entry, Mapping) and entry.get("from") and entry.get("to"):
                 pair = (str(entry["from"]).upper(), str(entry["to"]).upper())
-                self.fx[pair] = entry.get("rate")
+                self.fx[pair] = (entry.get("rate"), entry.get("invert") is True)
         self._converted: dict[tuple[str, str], CalcValue] = {}
+        self._rates: dict[tuple[str, str], CalcValue] = {}
 
     # References -------------------------------------------------------------------------
     def value(self, ref: Any) -> CalcValue:
@@ -150,29 +156,56 @@ class _Context:
             raise _Unresolved(f"{what} assumption does not belong to this estimate")
         return assumption_value(assumption)
 
+    def rate(self, pair: tuple[str, str]) -> CalcValue:
+        """TO per 1 FROM for a plan fx entry; an inverted entry is a traced fx.invert.v1 node."""
+        if pair in self._rates:
+            return self._rates[pair]
+        ref, invert = self.fx[pair]
+        rate = self.value(ref)
+        if invert:
+            node = run_formula(
+                "fx.invert.v1",
+                {"rate": [rate]},
+                key=f"fx.rate.{pair[0]}.{pair[1]}",
+                label=f"{pair[1]} per {pair[0]} (1 / {rate.label})"[:300],
+                currency=self.currency,
+            )
+            rate = self.add(node).as_value()
+        self._rates[pair] = rate
+        return rate
+
     def in_currency(self, value: CalcValue) -> CalcValue:
-        """Money in another currency → a traced fx.convert.v1 node in the estimate currency."""
+        """Money in another currency → traced fx.convert.v1 node(s) in the estimate currency.
+
+        A direct FROM→TO entry is used when the plan has one; otherwise FROM→USD→TO when the
+        plan has both legs (two traced conversions)."""
         if value.unit != "money" or value.currency == self.currency:
             return value
         cache_key = (value.kind, value.ref)
         if cache_key in self._converted:
             return self._converted[cache_key]
-        pair = (str(value.currency), self.currency)
-        if pair not in self.fx:
+        source = str(value.currency)
+        if (source, self.currency) in self.fx:
+            steps = [(source, self.currency)]
+        elif (source, "USD") in self.fx and ("USD", self.currency) in self.fx:
+            steps = [(source, "USD"), ("USD", self.currency)]
+        else:
             raise _Unresolved(
                 f"{value.label} is in {value.currency}; the plan has no fx rate "
-                f"{value.currency}→{self.currency}"
+                f"{value.currency}→{self.currency} (nor both legs via USD)"
             )
-        rate = self.value(self.fx[pair])
-        node = convert_node(
-            value,
-            rate,
-            to_currency=self.currency,
-            key=f"fx.{value.kind}.{value.ref}"[:100],
-            label=f"{value.label} in {self.currency}",
-        )
-        self.add(node)
-        converted = node.as_value()
+        converted = value
+        for pair in steps:
+            step = "" if pair[1] == self.currency else f"{pair[1]}."  # intermediate leg
+            key = f"fx.{step}{value.kind}.{value.ref}"
+            node = convert_node(
+                converted,
+                self.rate(pair),
+                to_currency=pair[1],
+                key=key[:100],
+                label=f"{value.label} in {pair[1]}"[:300],
+            )
+            converted = self.add(node).as_value()
         self._converted[cache_key] = converted
         return converted
 

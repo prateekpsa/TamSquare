@@ -1,0 +1,120 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.census.gov
+    method: GET
+    uri: https://api.census.gov/data/2022/nonemp?NAICS2022=541940&for=us%3A%2A&get=NESTAB%2CNRCPTOT%2CNAICS2022_LABEL
+  response:
+    body:
+      string: ''
+    headers:
+      access-control-allow-headers:
+      - Origin, X-Requested-With, Content-Type, Accept
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      cache-control:
+      - max-age=60, must-revalidate
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a67d15cc4f805e7d-EWR
+      connection:
+      - keep-alive
+      content-security-policy:
+      - default-src 'self'; img-src 'self' data:; object-src 'none'; script-src 'self'
+        'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none';
+        upgrade-insecure-requests; block-all-mixed-content
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 14:54:30 GMT
+      referrer-policy:
+      - same-origin
+      server:
+      - cloudflare
+      set-cookie:
+      - TS010383f0=01283c52a40cef8a6d5526d6d07bb51a46fc63c58c93733118a0c3321d1d0eae87a64bf1eba30a5150594732946ca4614a2922a23e;
+        Path=/; Domain=.api.census.gov; Secure; HttpOnly
+      - __cf_bm=WlZmw511cgM.IDwigxOHLNL2934SYd5wMBhpLOwuUGM-1796914469.8163908-1.0.1.1-ePQLDWif5KRJI4yWKpkxgKlK_oay43Ah_A3_79lH71QPFuA0vAWx8jhp6IFWW87C01Q0NfmC38ylACDzEzWzJPt3oCcfDvZugJdl5awIen.kAPQm4P7OwfoS1BfsAqg7;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.census.gov;
+        Expires=Thu, 10 Dec 2026 15:24:30 GMT
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      x-content-type-options:
+      - nosniff
+    status:
+      code: 204
+      message: No Content
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.census.gov
+    method: GET
+    uri: https://api.census.gov/data/2022/nonemp?NAICS2022=54194&for=us%3A%2A&get=NESTAB%2CNRCPTOT%2CNAICS2022_LABEL
+  response:
+    body:
+      string: '[["NESTAB","NRCPTOT","NAICS2022_LABEL","NAICS2022","us"],
+
+        ["25529","1382725","Veterinary Services","54194","1"]]'
+    headers:
+      access-control-allow-headers:
+      - Origin, X-Requested-With, Content-Type, Accept
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      cache-control:
+      - max-age=60, must-revalidate
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a67d15d9da5643dd-EWR
+      connection:
+      - keep-alive
+      content-length:
+      - '112'
+      content-security-policy:
+      - default-src 'self'; img-src 'self' data:; object-src 'none'; script-src 'self'
+        'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none';
+        upgrade-insecure-requests; block-all-mixed-content
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 14:54:34 GMT
+      referrer-policy:
+      - same-origin
+      server:
+      - cloudflare
+      set-cookie:
+      - TS010383f0=01283c52a4dab65d458ff2a84393039288ec035d0893ef4da9c47cdd95e6419de5d1b530cde96b700a4b9c16f09458bb5c9570db7b;
+        Path=/; Domain=.api.census.gov; Secure; HttpOnly
+      - __cf_bm=jlAA7L6B6GwhRhjKgo4RfiwaElEB0Xzos.dU9qywOhw-1796914471.9773347-1.0.1.1-UCDqiTYEFMf0nnUufqpBVWOBHtwstjf50L41UIAWplu1rwk0KNKn2UGphgQ1pCkt6LDZ10m7wAizD9VJDBM8XKK16wHVOVGCsuPRS4z7V_nDbv1CPzENWQjq.vm67MrP;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.census.gov;
+        Expires=Thu, 10 Dec 2026 15:24:34 GMT
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -108,7 +108,10 @@ def _check(result: IngestResult) -> IngestResult:
 
 
 def _run(connector: BaseConnector, query: SeriesQuery, cassette: str | None = None) -> IngestResult:
-    with recorder.use_cassette(f"{cassette or connector.slug}.yaml"):
+    name = f"{cassette or connector.slug}.yaml"
+    if os.environ.get("VCR_RECORD_MODE", "none") == "none" and not (CASSETTES / name).exists():
+        pytest.skip(f"cassette {name} not recorded yet (record with VCR_RECORD_MODE=once)")
+    with recorder.use_cassette(name):
         result = ingest(connector.slug, query, connector=connector)
     return _check(result)
 
@@ -308,7 +311,11 @@ def test_adzuna_normalise() -> None:
         (DataGovInConnector, SeriesQuery("IN", entity_id="mandi_prices"), "DATA_GOV_IN_API_KEY"),
         (AdzunaConnector, SeriesQuery("GB", entity_id="data engineer"), "ADZUNA_APP_ID"),
         (AdzunaConnector, SeriesQuery("GB", entity_id="data engineer"), "ADZUNA_APP_KEY"),
-        (CompaniesHouseConnector, SeriesQuery("GB", "uk_sic_2007", "75000"), "COMPANIES_HOUSE_API_KEY"),
+        (
+            CompaniesHouseConnector,
+            SeriesQuery("GB", "uk_sic_2007", "75000"),
+            "COMPANIES_HOUSE_API_KEY",
+        ),
     ],
 )
 @pytest.mark.usefixtures("fake_keys")

@@ -22,7 +22,7 @@ ALLOWED_HOSTS: list[str] = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 ADMIN_PATH = env("DJANGO_ADMIN_PATH", default="tam-admin/")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "core.admin_apps.TamAdminConfig",  # django.contrib.admin with the admin-role site
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -50,7 +50,6 @@ AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "core.middleware.RequestIDMiddleware",
-    "core.middleware.BodySizeLimitMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.SecurityHeadersMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -60,6 +59,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Last, so its 413 passes back through every middleware above and gets the security
+    # headers. It still runs before any view or parser reads the body.
+    "core.middleware.BodySizeLimitMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -136,7 +138,10 @@ TRUST_X_FORWARDED_FOR = env.bool("TRUST_X_FORWARDED_FOR", default=False)
 AUDIT_IP_SALT = hashlib.sha256(f"audit-ip:{SECRET_KEY}".encode()).hexdigest()
 
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ("email", "display_name")},  # our User has no first_name
+    },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
         "OPTIONS": {"min_length": 12},
@@ -162,7 +167,11 @@ AUTH_COOKIE_SECURE = env.bool("AUTH_COOKIE_SECURE", default=True)
 
 # --- Django REST Framework: no default-allow (security.md §3) --------------
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.auth.authentication.CookieJWTAuthentication"],
+    # Bearer first, so a request carrying both a bearer token and the cookie is rejected.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.accounts.auth.bearer.AddinBearerAuthentication",
+        "apps.accounts.auth.authentication.CookieJWTAuthentication",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -178,9 +187,17 @@ REST_FRAMEWORK = {
         "estimate_edit": env("THROTTLE_ESTIMATE_EDIT", default="300/hour"),
         "published_figure": env("THROTTLE_PUBLISHED_FIGURE", default="60/hour"),
         "export": env("THROTTLE_EXPORT", default="20/hour"),
+        "admin_login": env("THROTTLE_ADMIN_LOGIN", default="10/minute"),
     },
     "UNAUTHENTICATED_USER": "django.contrib.auth.models.AnonymousUser",
+    # Client IP for throttles: without this DRF trusts any X-Forwarded-For header, so a caller
+    # could rotate it to escape the per-IP auth limit. 0 = use REMOTE_ADDR only; behind one
+    # trusted proxy, the address that proxy appended (security.md §11).
+    "NUM_PROXIES": env.int("DRF_NUM_PROXIES", default=1 if TRUST_X_FORWARDED_FOR else 0),
 }
+
+# Estimates in progress per user (security.md §11); creating another returns 429.
+MAX_ACTIVE_ESTIMATES_PER_USER = env.int("MAX_ACTIVE_ESTIMATES_PER_USER", default=3)
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "TamSquare API",
@@ -215,8 +232,26 @@ LLM_GATEWAY_CLASS = "apps.agent.llm.gateway.LiteLLMGateway"
 LLM_HOSTED_MODELS: list[str] = env.list("LLM_HOSTED_MODELS", default=[])
 LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=300)
 LLM_SEED = env.int("LLM_SEED", default=0)
+
+# Web evidence pipeline (apps/evidence). Tavily is used only when its key is set and never for
+# confidential estimates.
+TAVILY_API_KEY = env("TAVILY_API_KEY", default="")
+EVIDENCE_MAX_PAGE_BYTES = env.int("EVIDENCE_MAX_PAGE_BYTES", default=5 * 1024 * 1024)
+EVIDENCE_FETCH_TIMEOUT_SECONDS = env.int("EVIDENCE_FETCH_TIMEOUT_SECONDS", default=10)
+EVIDENCE_RESPECT_ROBOTS = env.bool("EVIDENCE_RESPECT_ROBOTS", default=True)
+EVIDENCE_DOMAIN_INTERVAL_SECONDS = env.int("EVIDENCE_DOMAIN_INTERVAL_SECONDS", default=2)
 SEARXNG_BASE_URL = env("SEARXNG_BASE_URL", default="http://127.0.0.1:8888")
 
 # --- Storage ----------------------------------------------------------------
 STORAGE_BACKEND = env("STORAGE_BACKEND", default="local")
 STORAGE_LOCAL_ROOT = BASE_DIR / env("STORAGE_LOCAL_ROOT", default="var/storage")
+
+# --- Excel add-in: bearer tokens + CORS (security.md §4.3, §4.4; ADR AD-14) ----
+# Exact HTTPS origins of the add-in. They are added to CORS_ALLOWED_ORIGINS for /api/v1/ only,
+# without credentials (bearer tokens, no cookies). The web app is same-origin and needs no CORS.
+ADDIN_ALLOWED_ORIGINS: list[str] = env.list("ADDIN_ALLOWED_ORIGINS", default=[])
+CORS_ALLOWED_ORIGINS = [*CORS_ALLOWED_ORIGINS, *ADDIN_ALLOWED_ORIGINS]
+CORS_URLS_REGEX = r"^/api/v1/.*$"
+CORS_ALLOW_METHODS = ("GET", "POST", "PATCH", "PUT")
+CORS_ALLOW_HEADERS = ("authorization", "content-type", "idempotency-key")
+CORS_ALLOW_CREDENTIALS = False

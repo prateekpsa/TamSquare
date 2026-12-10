@@ -93,4 +93,6 @@ class SnapshotDownloadView(APIView):
         )
         response["Content-Disposition"] = f'attachment; filename="snapshot-{snapshot.id}"'
         response["Cache-Control"] = "no-store"
+        # Stored pages can be HTML: never let a browser sniff and render them.
+        response["X-Content-Type-Options"] = "nosniff"
         return response

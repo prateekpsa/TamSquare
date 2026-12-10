@@ -20,7 +20,9 @@ def _client_ip(request: Request | HttpRequest) -> str | None:
     if settings.TRUST_X_FORWARDED_FOR:
         forwarded = meta.get("HTTP_X_FORWARDED_FOR", "")
         if forwarded:
-            return str(forwarded.split(",")[0].strip())
+            # The last entry is the one our trusted proxy appended; earlier entries come from
+            # the client and can be forged (same rule as DRF's NUM_PROXIES=1 for throttles).
+            return str(forwarded.split(",")[-1].strip())
     addr = meta.get("REMOTE_ADDR")
     return str(addr) if addr else None
 

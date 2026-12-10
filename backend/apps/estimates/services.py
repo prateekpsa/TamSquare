@@ -9,9 +9,11 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from pydantic import ValidationError as PydanticValidationError
+from rest_framework import status
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record_event
@@ -28,7 +30,7 @@ from apps.estimates.models import (
 from apps.ledger import services as ledger
 from apps.ledger.models import Assumption, AssumptionOrigin
 from apps.taxonomy.models import IndustryCode
-from core.exceptions import InvalidState
+from core.exceptions import ApiError, InvalidState
 from core.models import Confidentiality
 from core.roles import is_admin, roles_of
 
@@ -105,6 +107,26 @@ def recalculate(estimate: Estimate, *, user: Any, reason: str) -> Estimate:
 # --- Create / confirm / cancel -------------------------------------------------------------
 
 
+class TooManyActiveEstimates(ApiError):
+    """security.md §11: at most N estimates in progress per user (429, Retry-After)."""
+
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    default_code = "rate_limited"
+    default_detail = (
+        "You have too many estimates in progress. Wait for one to finish or cancel one."
+    )
+    wait = 60  # seconds; the exception handler sends it as Retry-After
+
+
+def _check_active_limit(user: Any) -> None:
+    """Call inside the create transaction. Locks the user row so parallel creates count in turn."""
+    limit = int(getattr(settings, "MAX_ACTIVE_ESTIMATES_PER_USER", 3))
+    type(user).objects.select_for_update().filter(pk=user.pk).first()
+    active = Estimate.objects.filter(created_by=user, status__in=CANCELLABLE).count()
+    if active >= limit:
+        raise TooManyActiveEstimates()
+
+
 def create_estimate(
     *,
     user: Any,
@@ -119,6 +141,7 @@ def create_estimate(
     if confidentiality not in Confidentiality.values:
         raise ValidationError({"confidentiality": ["Unknown confidentiality."]})
     with transaction.atomic():
+        _check_active_limit(user)
         estimate = Estimate.objects.create(
             question=question,
             confidentiality=confidentiality,
@@ -282,6 +305,18 @@ def _require_editable(estimate: Estimate) -> Estimate:
     return locked
 
 
+def _range_of(assumption: Assumption | None) -> dict[str, str | None] | None:
+    """Audit form of an assumption's values: strings, since the audit data is JSON."""
+    if assumption is None:
+        return None
+    return {
+        "low": str(assumption.value_low),
+        "base": str(assumption.value_base),
+        "high": str(assumption.value_high),
+        "currency": assumption.currency,
+    }
+
+
 def _check_range(unit: str, low: Decimal, base: Decimal, high: Decimal, field: str) -> None:
     if not low <= base <= high:
         raise ValidationError({field: ["Range must satisfy low ≤ base ≤ high."]})
@@ -305,6 +340,7 @@ def update_assumption(
     with transaction.atomic():
         locked = _require_editable(estimate)
         _check_range(assumption.unit, low, base, high, "range")
+        old = _range_of(Assumption.objects.filter(pk=assumption.pk).first())
         updated = ledger.update_assumption(
             assumption.pk,
             expected_version=expected_version,
@@ -320,7 +356,13 @@ def update_assumption(
             str(updated.pk),
             actor=user,
             request=request,
-            data={"estimate_id": str(locked.pk), "key": updated.key, "version": updated.version},
+            data={
+                "estimate_id": str(locked.pk),
+                "key": updated.key,
+                "version": updated.version,
+                "old": old,
+                "new": _range_of(updated),
+            },
         )
         locked = recalculate(locked, user=user, reason="assumption_updated")
     return updated, locked
@@ -388,6 +430,7 @@ def set_sam_segments(
     """
     with transaction.atomic():
         locked = _require_editable(estimate)
+        old = _sam_state(locked)
         keep: list[str] = []
         for seg in segments:
             dimension = seg["dimension"]
@@ -424,10 +467,28 @@ def set_sam_segments(
             str(locked.pk),
             actor=user,
             request=request,
-            data={"dimensions": keep},
+            data={"dimensions": keep, "old": old, "new": _sam_state(locked)},
         )
         locked = recalculate(locked, user=user, reason="sam_segments_updated")
     return locked
+
+
+def _sam_state(estimate: Estimate) -> list[dict[str, Any]]:
+    rows = SamSegment.objects.filter(estimate=estimate).select_related("share_assumption")
+    return [
+        {"dimension": r.dimension, "values": r.values, "share": _range_of(r.share_assumption)}
+        for r in rows.order_by("dimension")
+    ]
+
+
+def _som_state(estimate: Estimate) -> dict[str, Any] | None:
+    setting = SomSetting.objects.filter(estimate=estimate).first()
+    if setting is None:
+        return None
+    state: dict[str, Any] = {"horizon_years": setting.horizon_years}
+    for field, (attr, *_rest) in _SOM_ASSUMPTIONS.items():
+        state[field] = _range_of(getattr(setting, attr))
+    return state
 
 
 _SOM_ASSUMPTIONS: dict[str, tuple[str, str, str, str]] = {
@@ -454,6 +515,7 @@ def set_som_settings(
     """Create or update the SOM horizon and its assumptions; recalculate."""
     with transaction.atomic():
         locked = _require_editable(estimate)
+        old = _som_state(locked)
         setting, _ = SomSetting.objects.get_or_create(estimate=locked)
         setting.horizon_years = settings_data["horizon_years"]
         rationale = settings_data.get("rationale") or _default_rationale(user, "SOM settings")
@@ -491,6 +553,8 @@ def set_som_settings(
             data={
                 "horizon_years": setting.horizon_years,
                 "fields": sorted(f for f in _SOM_ASSUMPTIONS if settings_data.get(f)),
+                "old": old,
+                "new": _som_state(locked),
             },
         )
         locked = recalculate(locked, user=user, reason="som_settings_updated")

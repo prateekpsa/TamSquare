@@ -21,6 +21,10 @@ os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:6379/15")
 from .base import *  # noqa: E402, F403
 
 DEBUG = False
+# Parallel test runs (several agents/terminals) each need their own test database.
+DATABASES["default"].setdefault("TEST", {})["NAME"] = os.environ.get(  # noqa: F405
+    "TEST_DB_NAME", "test_tamsquare"
+)
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CELERY_TASK_ALWAYS_EAGER = True

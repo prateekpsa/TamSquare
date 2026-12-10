@@ -1,0 +1,72 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.worldbank.org
+    method: GET
+    uri: https://api.worldbank.org/v2/country/IN/indicator/PA.NUS.FCRF?date=2016%3A2026&format=json&per_page=100
+  response:
+    body:
+      string: '[{"page":1,"pages":1,"per_page":100,"total":10,"sourceid":"2","lastupdated":"2026-11-11"},[{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2025","value":87.1584483507393,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2024","value":83.669281580941,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2023","value":82.5992764460784,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2022","value":78.6044905829915,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2021","value":73.9180128154351,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2020","value":74.0995668836052,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2019","value":70.420340535955,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2018","value":68.3894670935421,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2017","value":65.1215686450659,"unit":"","obs_status":"","decimal":2},{"indicator":{"id":"PA.NUS.FCRF","value":"Official
+        exchange rate (LCU per US$, period average)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2016","value":67.1953128073893,"unit":"","obs_status":"","decimal":2}]]'
+    headers:
+      access-control-allow-headers:
+      - X-Requested-With
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      cache-control:
+      - public, max-age=86400
+      cf-cache-status:
+      - MISS
+      cf-ray:
+      - a67d1deccd29da6d-DEL
+      connection:
+      - keep-alive
+      content-length:
+      - '2460'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 15:00:04 GMT
+      expires:
+      - Fri, 11 Dec 2026 15:00:03 GMT
+      last-modified:
+      - Thu, 10 Dec 2026 15:00:03 GMT
+      request-context:
+      - appId=cid-v1:da002513-bd8b-4441-9f30-737944134422
+      server:
+      - cloudflare
+      set-cookie:
+      - __cf_bm=TOWJvUU1Ttz9jFY.BfGeQkrY7Ra9kkwKHtU8vYR3Kt0-1796914802.69055-1.0.1.1-A64apInKnxhxh8WXImCUgDTb32HKwhlpG4Y4d_CdcY7wDa9g6wvNvh7ZN9Db2b0MFgTkNF5Kr.lErictxW1ESRH33dj1Bpf9ollUtad4VG45QPIl5KpZIqIvS3tadMWS;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=worldbank.org;
+        Expires=Thu, 10 Dec 2026 15:30:03 GMT
+      - _cfuvid=WSXem2Huu4NGffg3FesVMmFm7TaeSddgfER_oe8QBuE-1796914802.69055-1.0.1.1-9L0R9lzoHhp3Sw7IH4fWVyHiWXC8sU6pumf0Uwk9NxM;
+        HttpOnly; SameSite=None; Secure; Path=/; Domain=worldbank.org
+      transfer-encoding:
+      - chunked
+      vary:
+      - accept-encoding
+      x-powered-by:
+      - ASP.NET
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -1,0 +1,61 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - comtradeapi.un.org
+    method: GET
+    uri: https://comtradeapi.un.org/data/v1/get/C/A/HS?cmdCode=850760&customsCode=C00&flowCode=M%2CX&includeDesc=true&motCode=0&partner2Code=0&partnerCode=0&period=2023&reporterCode=842
+  response:
+    body:
+      string: '{"elapsedTime":"1.01 secs","count":2,"data":[{"typeCode":"C","freqCode":"A","refPeriodId":20230101,"refYear":2023,"refMonth":52,"period":"2023","reporterCode":842,"reporterISO":"USA","reporterDesc":"USA","flowCode":"M","flowDesc":"Import","partnerCode":0,"partnerISO":"W00","partnerDesc":"World","partner2Code":0,"partner2ISO":"W00","partner2Desc":"World","classificationCode":"H6","classificationSearchCode":"HS","isOriginalClassification":true,"cmdCode":"850760","cmdDesc":"Electric
+        accumulators; lithium-ion, including separators, whether or not rectangular
+        (including square)","aggrLevel":6,"isLeaf":true,"customsCode":"C00","customsDesc":"TOTAL
+        CPC","mosCode":"0","motCode":0,"motDesc":"TOTAL MOT","qtyUnitCode":5,"qtyUnitAbbr":"u","qty":300911754.0,"isQtyEstimated":false,"altQtyUnitCode":5,"altQtyUnitAbbr":"u","altQty":300911754.0,"isAltQtyEstimated":false,"netWgt":1059741228.248,"isNetWgtEstimated":true,"grossWgt":0.0,"isGrossWgtEstimated":false,"cifvalue":18749587626.0,"fobvalue":18548106265.0,"primaryValue":18749587626.0,"legacyEstimationFlag":4,"isReported":false,"isAggregate":true},{"typeCode":"C","freqCode":"A","refPeriodId":20230101,"refYear":2023,"refMonth":52,"period":"2023","reporterCode":842,"reporterISO":"USA","reporterDesc":"USA","flowCode":"X","flowDesc":"Export","partnerCode":0,"partnerISO":"W00","partnerDesc":"World","partner2Code":0,"partner2ISO":"W00","partner2Desc":"World","classificationCode":"H6","classificationSearchCode":"HS","isOriginalClassification":true,"cmdCode":"850760","cmdDesc":"Electric
+        accumulators; lithium-ion, including separators, whether or not rectangular
+        (including square)","aggrLevel":6,"isLeaf":true,"customsCode":"C00","customsDesc":"TOTAL
+        CPC","mosCode":"0","motCode":0,"motDesc":"TOTAL MOT","qtyUnitCode":5,"qtyUnitAbbr":"u","qty":27540407.0,"isQtyEstimated":false,"altQtyUnitCode":5,"altQtyUnitAbbr":"u","altQty":27540407.0,"isAltQtyEstimated":false,"netWgt":56912574.23,"isNetWgtEstimated":true,"grossWgt":0.0,"isGrossWgtEstimated":false,"cifvalue":null,"fobvalue":3253978314.0,"primaryValue":3253978314.0,"legacyEstimationFlag":4,"isReported":false,"isAggregate":true}],"error":""}'
+    headers:
+      content-security-policy:
+      - frame-src 'self'
+      content-type:
+      - application/json; charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 14:54:05 GMT
+      permissions-policy:
+      - accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(),
+        microphone=(), payment=(), usb=()
+      referrer-policy:
+      - no-referrer-when-downgrade
+      request-context:
+      - appId=cid-v1:9b6e1d5a-3728-46ff-b743-6d33d23e54a6
+      strict-transport-security:
+      - max-age=31536000;includeSubDomains
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - deny
+      x-permitted-cross-domain-policies:
+      - none
+      x-ratelimit-limit:
+      - '1'
+      x-ratelimit-operation-limit:
+      - '60'
+      x-ratelimit-operation-remaining:
+      - '59'
+      x-ratelimit-remaining:
+      - '0'
+      x-xss-protection:
+      - 1;mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

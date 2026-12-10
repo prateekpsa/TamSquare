@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TamSquare estimate {{ e.pk }}</title>
+<style>
+  @page { size: A4; margin: 18mm; @bottom-right { content: counter(page) " / " counter(pages); font-size: 8pt; } }
+  body { font-family: sans-serif; font-size: 9.5pt; color: #222; }
+  h1 { font-size: 16pt; } h2 { font-size: 12pt; margin-top: 18pt; border-bottom: 1px solid #ccc; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; }
+  th, td { border: 1px solid #ddd; padding: 3pt 4pt; text-align: left; vertical-align: top; }
+  th { background: #f3f3f3; } td.n { text-align: right; white-space: nowrap; }
+  .muted { color: #666; font-size: 8.5pt; } a { color: #1a4fa0; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>{{ e.question }}</h1>
+<p class="muted">Estimate {{ e.pk }} · revision {{ d.revision }} · currency {{ e.currency }}</p>
+
+<h2>Results</h2>
+<table>
+  <tr><th>Measure</th><th>Low</th><th>Base</th><th>High</th><th>Grade</th></tr>
+  {% for r in d.results %}
+  <tr><td>{{ r.measure }}</td><td class="n">{{ r.value_low|floatformat:"0g" }}</td><td class="n">{{ r.value_base|floatformat:"0g" }}</td><td class="n">{{ r.value_high|floatformat:"0g" }}</td><td>{{ r.grade }}</td></tr>
+  {% endfor %}
+</table>
+
+{% if d.narrative_html %}<h2>Summary</h2>{{ d.narrative_html|safe }}{% endif %}
+
+<h2>Methods</h2>
+<table>
+  <tr><th>Measure</th><th>Method</th><th>Formula</th><th>Status</th><th>Base</th><th>Weight</th><th>Grade</th></tr>
+  {% for r in d.runs %}
+  <tr><td>{{ r.measure }}</td><td>{{ r.method }}{% if r.route %} ({{ r.route }}){% endif %}</td><td>{{ r.formula_id }}</td><td>{{ r.status }}</td><td class="n">{{ r.value_base|floatformat:"0g" }}</td><td class="n">{{ r.weight|default_if_none:"" }}</td><td>{{ r.grade|default_if_none:"" }}</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Assumptions</h2>
+<table>
+  <tr><th>Assumption</th><th>Low</th><th>Base</th><th>High</th><th>Version</th><th>Rationale</th></tr>
+  {% for u in d.assumptions %}
+  <tr><td>{{ u.assumption.label }} <span class="muted">({{ u.assumption.unit }})</span></td><td class="n">{{ u.low|floatformat:"-2g" }}</td><td class="n">{{ u.base|floatformat:"-2g" }}</td><td class="n">{{ u.high|floatformat:"-2g" }}</td><td>v{{ u.version }}</td><td>{{ u.rationale }}</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Sources and attribution</h2>
+<table>
+  <tr><th>#</th><th>Fact</th><th>Value</th><th>Period</th><th>Tier</th><th>Source</th></tr>
+  {% for f in d.facts %}
+  <tr><td>{{ forloop.counter }}</td><td>{{ f.label }} <span class="muted">({{ f.geography }})</span></td><td class="n">{{ f.value|floatformat:"-2g" }} {{ f.currency|default_if_none:"" }}</td><td>{{ f.period_label }}</td><td>{{ f.tier }}</td>
+    <td>{% if f.report %}{{ f.report.publisher }}: {{ f.report.title }}{% else %}{{ f.source.name }}{% endif %}<br><a href="{{ f.source_url }}">{{ f.source_url }}</a><br><span class="muted">{{ f.source.licence_name }}{% if f.source.attribution_text %} · {{ f.source.attribution_text }}{% endif %}</span></td></tr>
+  {% endfor %}
+</table>
+</body>
+</html>

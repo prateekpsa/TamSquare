@@ -20,6 +20,7 @@ _EXTENSIONS = {
     "text/html": "html",
     "application/xml": "xml",
     "text/xml": "xml",
+    "application/pdf": "pdf",
 }
 
 

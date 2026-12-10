@@ -17,7 +17,9 @@ from apps.estimates.models import CodeMapping, Estimate, EstimateStatus
 def run(estimate: Estimate, state: AgentState) -> StepOutput:
     raw = estimate.spec if isinstance(estimate.spec, dict) else state.get("spec") or {}
     try:
-        spec = MarketSpec.model_validate({k: v for k, v in raw.items() if k in MarketSpec.model_fields})
+        spec = MarketSpec.model_validate(
+            {k: v for k, v in raw.items() if k in MarketSpec.model_fields}
+        )
     except ValidationError as exc:
         raise NodeFailure("unprocessable_question", "the confirmed market spec is invalid") from exc
     confirmed = list(

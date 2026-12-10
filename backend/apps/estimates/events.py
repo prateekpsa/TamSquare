@@ -283,12 +283,14 @@ def stream_sync(estimate_id: Any, last_id: int) -> Iterator[bytes]:
     yield RETRY
     try:
         while True:
+            # Status first, then the table: events written before the status changed are sent.
+            done = estimate_is_finished(estimate_id)
             for event in stored_events_after(estimate_id, cursor.last_id):
                 if chunk := cursor.accept(event):
                     yield chunk
                 if cursor.finished:
                     return
-            if estimate_is_finished(estimate_id):
+            if done:
                 return
             if pubsub is None:
                 pubsub = _open_sync_pubsub(estimate_id) or False
@@ -345,12 +347,13 @@ async def stream_async(estimate_id: Any, last_id: int) -> AsyncIterator[bytes]:
     yield RETRY
     try:
         while True:
+            done = await finished(estimate_id)
             for event in await stored(estimate_id, cursor.last_id):
                 if chunk := cursor.accept(event):
                     yield chunk
                 if cursor.finished:
                     return
-            if await finished(estimate_id):
+            if done:
                 return
             if pubsub is None:
                 pubsub = await _open_async_pubsub(estimate_id) or False

@@ -1,13 +1,179 @@
 # TamSquare Excel add-in
 
-Built in Phase 4 (`docs/build_plan.md`): Office.js with a shared runtime, custom functions
-`TAM.ESTIMATE`, `TAM.RANGE`, `TAM.SOURCE`, and a sources task pane.
+Phase 4 of `docs/build_plan.md`. This is an Office.js add-in with a **shared runtime**: the custom
+functions and the React task pane run in one JavaScript runtime (`taskpane.html`), so they share the
+in-memory sign-in. It provides:
 
-Scaffold it then with the Office Yeoman generator (Excel, shared runtime, TypeScript):
+| Function | Returns |
+| --- | --- |
+| `=TAM.ESTIMATE(question, [geography], [year])` | Streams `Calculating…`, then the status (`Calculating… (running)`, `Confirm codes in the TamSquare pane`), then the base TAM as a number |
+| `=TAM.RANGE(estimate_id, [measure])` | A spilled 1×3 range: low, base, high (`measure` is `TAM` (default), `SAM` or `SOM`) |
+| `=TAM.SOURCE(estimate_id)` | A spilled table: header `Label, Value, Tier, URL`, then up to 10 sources |
 
-```powershell
-npx --yes --package yo --package generator-office -- yo office
+Failures show `#ERROR <code>: <message>` text using the API error code (for example
+`#ERROR rate_limited: …`). When you are not signed in, cells show `Sign in via the TamSquare pane`.
+`TAM.ESTIMATE` resumes by itself after sign-in. Use **Refresh TAM cells** in the pane to recalculate
+`TAM.RANGE` and `TAM.SOURCE`.
+
+The task pane has the sign-in form, **Codes to confirm** (estimates that a `TAM.ESTIMATE` cell is
+waiting on; the pane opens itself when one appears), code confirmation (proposed mappings, niche
+toggle, code search, confirm), **Sources for the selected cell** (results, sources with tier badges
+and links), a link to the web app (`http://localhost:5173/estimates/{id}`), and sign-out.
+
+## Layout
+
+```
+addin/
+├── manifest.xml              # Shared runtime, namespace TAM, task pane button, ReadDocument
+├── webpack.config.js         # ts-loader + custom-functions-metadata-plugin + dev certs
+├── tsconfig.json             # Type-check for src and tests
+├── tsconfig.build.json       # Used by webpack (src only)
+├── vitest.config.mts
+├── assets/                   # Icons, help.html
+├── src/
+│   ├── config.ts             # API_BASE, web app base, poll interval
+│   ├── api/                  # client.ts (bearer, refresh-on-401, envelopes), estimates.ts, errors.ts, types.ts
+│   ├── auth/session.ts       # In-memory token store: signIn, refreshSession, signOut
+│   ├── functions/            # functions.ts (TAM.*), idempotency.ts; functions.json is generated into dist/
+│   ├── office/host.ts        # Office.js wrappers (show pane, open links, selected cell)
+│   ├── shared/estimateRegistry.ts  # Cell → estimate id, estimates awaiting confirmation (memory only)
+│   └── taskpane/             # taskpane.html, index.tsx, App, SignIn, SourcesPane, CodeConfirmation
+└── tests/                    # vitest: functions and session tests with a mocked API
 ```
 
-Structure follows `docs/file_structure.md` §4. The add-in calls only the TamSquare API with an
-Entra bearer token held in memory; it never holds data-source keys.
+The pane does not import `frontend/src/components/ui` yet; the frontend is being restructured.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run build` | Production build to `dist/` (also generates `dist/functions.json`) |
+| `npm run build:dev` | Development build |
+| `npm run dev-server` | Serves `dist` content at **https://localhost:3000** with the dev certificate |
+| `npm start` | Starts the dev server and sideloads into Excel desktop (`office-addin-debugging`) |
+| `npm run start:web -- --document <workbook URL>` | Starts the dev server and sideloads into Excel on the web |
+| `npm run stop` | Stops debugging and removes the sideloaded add-in |
+| `npm test` | Unit tests (vitest) |
+| `npm run typecheck` | `tsc --noEmit` over src and tests |
+| `npm run validate` | `office-addin-manifest validate manifest.xml` (calls Microsoft's validation service, needs network) |
+| `npm run certs:install` / `certs:verify` / `certs:uninstall` | Manage the localhost dev certificate |
+
+## Configuration (build time)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `TAMSQUARE_API_BASE` | `http://127.0.0.1:8000` | API origin; calls go to `{API_BASE}/api/v1`. Also added to the page's CSP `connect-src`. |
+| `TAMSQUARE_WEB_APP` | `http://localhost:5173` | Web app origin for "Open in the web app" links |
+| `ADDIN_PUBLIC_URL` | `https://localhost:3000/` | Production host; replaces the localhost URLs in `dist/manifest.xml` |
+
+PowerShell example: `$env:TAMSQUARE_API_BASE = "https://api.example.com"; npm run build`.
+
+**HTTPS:** Office requires the add-in itself to be served over HTTPS, which is why the dev server is
+https://localhost:3000 with a trusted dev certificate. The API does not need HTTPS on localhost:
+Edge and Chrome (and the WebView2 runtime in Excel desktop) treat `http://127.0.0.1` and
+`http://localhost` as trustworthy, so calls from the https page are not blocked as mixed content.
+Any non-local API must use HTTPS.
+
+## Authentication
+
+Entra ID is not available yet (ADR AD-13), so the add-in signs in with local email and password:
+
+- `POST /auth/addin/token {email, password}` → `{access, refresh, expires_in, user}` (401 = bad credentials)
+- `POST /auth/addin/refresh {refresh}` → `{access, refresh, expires_in}`
+- Every call sends `Authorization: Bearer <access>` with `credentials: "omit"`. On a 401 the client
+  refreshes once (concurrent calls share one refresh) and retries; if that fails the session is
+  cleared and the pane shows the sign-in form.
+
+Tokens live only in module memory (`src/auth/session.ts`). They are never written to
+`localStorage`, `sessionStorage`, Office settings, `OfficeRuntime.storage` or cookies; a test checks
+this at runtime and scans the source. Closing the workbook signs you out. A commented
+`WebApplicationInfo` block in `manifest.xml` is ready for Entra SSO later.
+
+**Duplicate protection:** `TAM.ESTIMATE` sends an `Idempotency-Key` that is a SHA-256 of a random
+per-session salt, the cell address and the normalised question (with geography and year), formatted
+as a UUID. Recalculating the same cell reuses the estimate; the in-memory registry also skips the POST.
+
+**Backend requirements:** CORS must allow the origin `https://localhost:3000` (and the production
+add-in origin), with the `Authorization`, `Content-Type` and `Idempotency-Key` request headers and
+`CORS_ALLOW_CREDENTIALS=False`.
+
+## Trust the dev certificate (once per machine)
+
+```powershell
+cd addin
+npm install
+npm run certs:install   # accept the Windows prompt to install "Developer CA for Microsoft Office Add-ins"
+npm run certs:verify
+```
+
+The CA goes into the current user's Trusted Root store, and the certificate files are kept in
+`%USERPROFILE%\.office-addin-dev-certs`. Close and reopen browsers and Excel afterwards. To check,
+run `npm run dev-server` and open https://localhost:3000/taskpane.html in Edge: it must load with no
+certificate warning. Remove the certificate later with `npm run certs:uninstall`.
+
+## Sideload into Excel desktop (Windows)
+
+Start the backend on `http://127.0.0.1:8000` first.
+
+**Automatic:**
+
+1. `npm start`. This builds, starts the dev server on https://localhost:3000, registers
+   `manifest.xml` for the current user (under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`)
+   and opens Excel.
+2. In Excel, go to **Home → TamSquare** to open the pane, then sign in.
+3. In a cell, type `=TAM.ESTIMATE("Veterinary practice-management software", "US", 2026)`.
+4. When you are done, run `npm run stop`.
+
+**Manual (shared-folder catalog), if `npm start` cannot open Excel:**
+
+1. `npm run dev-server` (keep it running).
+2. Share a folder that contains `manifest.xml`: right-click the folder → **Properties → Sharing →
+   Share**, and note the network path, for example `\\MYPC\addin-manifests`.
+3. In Excel, go to **File → Options → Trust Center → Trust Center Settings → Trusted Add-in
+   Catalogs**. Add the network path, tick **Show in Menu**, click OK, then restart Excel.
+4. Go to **Home → Add-ins → More Add-ins → SHARED FOLDER → TamSquare → Add**.
+
+If Excel shows an old version, clear the Office add-in cache: close Excel, then delete the
+contents of `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`.
+
+## Sideload into Excel on the web
+
+1. Trust the dev certificate (above) and run `npm run dev-server`. Open
+   https://localhost:3000/taskpane.html in the same browser once to confirm it is trusted.
+2. Open a workbook in Excel on the web (OneDrive or SharePoint).
+3. Go to **Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in** (on some tenants it is
+   **Insert → Add-ins → Manage My Add-ins → Upload My Add-in**). Choose `addin/manifest.xml` and
+   click **Upload**.
+4. The **TamSquare** button appears on the Home tab. Open the pane and sign in.
+
+Or run `npm run start:web -- --document "<workbook URL>"`, which starts the server and opens the
+workbook with the add-in sideloaded. Uploaded add-ins stay only for that browser session; upload
+again after clearing the browser cache. Use Edge or Chrome: other browsers may block calls from the
+https page to `http://127.0.0.1` (build with an HTTPS `TAMSQUARE_API_BASE` in that case).
+
+## Manual test script (desktop and web)
+
+1. When signed out, `=TAM.ESTIMATE("…")` shows `Sign in via the TamSquare pane`. Sign in and the
+   cell continues by itself.
+2. When the estimate needs codes, the cell shows `Confirm codes in the TamSquare pane` and the pane
+   opens with the estimate under **Codes to confirm**. Review the codes, toggle niche, search and
+   add a code, then confirm. The cell then shows a number.
+3. `=TAM.RANGE("<id>")` spills three numbers; `=TAM.SOURCE("<id>")` spills a header and rows.
+4. Select each TAM cell: the pane shows the results and the sources, with links that open in the
+   browser and a link to the web app.
+5. Recalculating with Ctrl+Alt+F9 does not create a second estimate (check the web app list).
+6. When the access token expires, calls refresh without a prompt. Stop the backend and the cell
+   shows `#ERROR network_error: retrying`, then recovers when the backend is back.
+7. Wrong password shows "Email or password is incorrect." Sign-out returns to the form.
+8. Use the keyboard only (Tab, Shift+Tab, Enter, Space) to sign in, confirm codes and open links.
+
+## Known gaps
+
+- Contract §12 mentions a cell note linking to the estimate. This is not done, because it needs
+  `ReadWriteDocument` and ExcelApi 1.18. Instead, the pane finds the estimate for the selected cell.
+- `POST /estimates` has no geography or year fields, so these are appended to the question text,
+  for example `… (geography: US; year: 2026)`.
+- A `TAM.RANGE` or `TAM.SOURCE` cell that refers to another cell for its id (`=TAM.RANGE(A1)`) is not
+  traced in the pane. Select the cell that holds the id instead.
+- The pane's CSP in `taskpane.html` allows Office script and frame hosts by wildcard. Check it
+  during sideload testing. `frame-ancestors` must be sent as a response header by the production host.

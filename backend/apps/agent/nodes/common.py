@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -24,8 +24,6 @@ from apps.estimates.models import Estimate, EstimateStatus, StepStatus
 from core.logging import get_logger
 
 log = get_logger(__name__)
-
-T = TypeVar("T", bound=BaseModel)
 
 
 class NodeFailure(Exception):
@@ -68,7 +66,9 @@ def as_node(step: str, fn: NodeFn) -> Callable[[AgentState], dict[str, Any]]:
         try:
             out = fn(estimate, state)
         except Cancelled:
-            deps.step_finished(estimate, step, status=StepStatus.SKIPPED, detail={"cancelled": True})
+            deps.step_finished(
+                estimate, step, status=StepStatus.SKIPPED, detail={"cancelled": True}
+            )
             return {"halt": "cancelled"}
         except NodeFailure as failure:
             return _fail(estimate, step, failure)
@@ -106,7 +106,9 @@ def _fail(estimate: Estimate, step: str, failure: NodeFailure) -> dict[str, Any]
     }
 
 
-def llm(estimate: Estimate, prompt_id: str, variables: Mapping[str, Any], schema: type[T]) -> T:
+def llm[M: BaseModel](
+    estimate: Estimate, prompt_id: str, variables: Mapping[str, Any], schema: type[M]
+) -> M:
     return get_gateway().structured(
         prompt_id, variables, schema, confidentiality=estimate.confidentiality
     )
@@ -120,7 +122,9 @@ def market_spec(state: AgentState) -> MarketSpec:
     spec = state.get("spec")
     if not spec:
         raise NodeFailure("internal_error", "the market spec is missing")
-    return MarketSpec.model_validate({k: v for k, v in spec.items() if k in MarketSpec.model_fields})
+    return MarketSpec.model_validate(
+        {k: v for k, v in spec.items() if k in MarketSpec.model_fields}
+    )
 
 
 def untrusted_market(spec: MarketSpec) -> dict[str, Any]:

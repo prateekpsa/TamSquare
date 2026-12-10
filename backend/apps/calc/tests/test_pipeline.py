@@ -181,6 +181,7 @@ def test_two_geography_tam_with_fx_and_two_methods() -> None:
 def test_missing_fx_rate_fails_only_that_method() -> None:
     estimate = EstimateFactory.create(currency="USD")
     _single_market(estimate)
+    assert estimate.spec is not None
     plan = estimate.spec["method_plan"]
     inr = _fact("5000000000000", "money", currency="INR")
     plan["methods"].append(
@@ -225,6 +226,7 @@ def test_sam_and_som_from_settings() -> None:
         estimate=estimate, dimension="geography", values=["US-CA"], share_assumption=share
     )
     segment_buyers = _fact(5000, label="Clinics in served states")
+    assert estimate.spec is not None
     plan = estimate.spec["method_plan"]
     plan["sam"] = [
         {
@@ -352,6 +354,10 @@ def test_recalculation_after_assumption_update_creates_a_new_revision() -> None:
 
 _PROPERTY_SETTINGS = settings(max_examples=30, deadline=None)
 FORMULAS = sorted(all_formulas())
+# Formulas with a money input (fx.invert.v1 takes only a ratio).
+MONEY_FORMULAS = sorted(
+    fid for fid, f in all_formulas().items() if any(s.units == MONEY for s in f.inputs)
+)
 
 
 def _ranges(draw: Callable[..., Any], unit: frozenset[str]) -> Range:
@@ -412,7 +418,7 @@ def test_formula_output_is_ordered_for_ordered_inputs(formula_id: str, data: Any
     assert result.low >= 0  # non-negative inputs never give a negative market
 
 
-@pytest.mark.parametrize("formula_id", FORMULAS)
+@pytest.mark.parametrize("formula_id", MONEY_FORMULAS)
 @_PROPERTY_SETTINGS
 @given(data=st.data(), k=st.integers(1, 1000))
 def test_scaling_money_inputs_scales_the_output(formula_id: str, data: Any, k: int) -> None:

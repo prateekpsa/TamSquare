@@ -1,0 +1,69 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.company-information.service.gov.uk
+    method: GET
+    uri: https://api.company-information.service.gov.uk/advanced-search/companies?company_status=active&sic_codes=75000&size=1
+  response:
+    body:
+      string: '{"etag":"f8b0c312af93d2c8444ecf80d38969f7989b6c2d","top_hit":{"company_name":"GUEVARA  PETS
+        LTD","company_number":"10279570","company_status":"active","company_type":"ltd","kind":"search-results#company","links":{"company_profile":"/company/10279570"},"date_of_creation":"2016-07-14","registered_office_address":{"address_line_1":"74a
+        High Street Wanstead","locality":"London","postal_code":"E11 2RJ","country":"England"},"sic_codes":["75000"]},"items":[{"company_name":"GUEVARA  PETS
+        LTD","company_number":"10279570","company_status":"active","company_type":"ltd","kind":"search-results#company","links":{"company_profile":"/company/10279570"},"date_of_creation":"2016-07-14","registered_office_address":{"address_line_1":"74a
+        High Street Wanstead","locality":"London","postal_code":"E11 2RJ","country":"England"},"sic_codes":["75000"]}],"kind":"search#advanced-search","hits":5819}'
+    headers:
+      access-control-allow-credentials:
+      - 'true'
+      access-control-allow-headers:
+      - X-RateLimit-Query, origin, content-type, content-length, user-agent, host,
+        accept, authorization
+      access-control-expose-headers:
+      - X-RateLimit-Window, X-RateLimit-Limit, X-RateLimit-Remain, X-RateLimit-Reset,
+        Location, www-authenticate, cache-control, pragma, content-type, expires,
+        last-modified
+      access-control-max-age:
+      - '3600'
+      cache-control:
+      - no-cache, no-store, max-age=0, must-revalidate
+      connection:
+      - keep-alive
+      content-type:
+      - application/json
+      date:
+      - Thu, 10 Dec 2026 14:54:25 GMT
+      expires:
+      - '0'
+      pragma:
+      - no-cache
+      set-cookie:
+      - JSESSIONID=AF613C77072DE39407B20F36EF94F43C; Path=/; Secure; HttpOnly
+      strict-transport-security:
+      - max-age=31536000 ; includeSubDomains
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-ratelimit-limit:
+      - '600'
+      x-ratelimit-remain:
+      - '599'
+      x-ratelimit-reset:
+      - '1796914765'
+      x-ratelimit-window:
+      - 5m
+      x-xss-protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

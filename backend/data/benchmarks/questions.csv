@@ -1,0 +1,11 @@
+id,question,geography,buyer_type,expected_system,expected_code_hint,confidentiality,notes
+us_vet_pm_software,"What is the TAM for veterinary practice-management software in the United States in 2026, in USD?",US,b2b,naics_2022,541940,internal,"Buyers = vet establishments (CBP); same market as build_demo_tam"
+us_dental_imaging,"Estimate the 2026 US market for dental imaging equipment sold to dental offices, in USD.",US,b2b,naics_2022,621210|339114,internal,"Buyers = offices of dentists; top-down from dental equipment manufacturing"
+us_restaurant_pos,"How big is the US market for point-of-sale systems for full-service restaurants in 2026?",US,b2b,naics_2022,722511,internal,"Niche of restaurants; SaaS + hardware spend per location"
+us_pet_food,"What is the total addressable market for pet food bought by US households in 2026, in USD?",US,b2c,naics_2022,311111|453910,internal,"Consumer market; population/households x spend; manufacturing receipts top-down"
+in_tractors,"What is the market size for agricultural tractors in India in 2026, in INR?",IN,b2b,nic_2008,28211|2821,internal,"ASI output for NIC 2821; farm holdings as buyers"
+in_clinic_software,"TAM for clinic management software for private clinics in India, 2026, in USD",IN,b2b,nic_2008,8620|86201,internal,"Needs an INR to USD rate for top-down; bottom-up from clinic counts"
+gb_coffee_shops,"What is the UK market for coffee shops (licensed and unlicensed cafes) in 2026, in GBP?",GB,b2c,uk_sic_2007,56102|5610,internal,"Consumer spend; Companies House counts"
+gb_accounting_software,"Estimate the 2026 market for cloud accounting software for small businesses in the United Kingdom, in GBP.",GB,b2b,uk_sic_2007,62012|58290,internal,"Buyers = small enterprises; per-seat subscription"
+de_bicycles,"What is the German market for bicycles and e-bikes in 2026, in EUR?",DE,b2c,nace_r2_1,30.92|C3092,internal,"Eurostat production + trade flow (comtrade)"
+fr_es_solar_installation,"Market size for residential rooftop solar installation in France and Spain in 2026, in EUR",FR|ES,b2c,nace_r2_1,43.21|F4321,internal,"Two geographies; electrical installation turnover top-down"

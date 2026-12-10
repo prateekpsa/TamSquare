@@ -39,9 +39,7 @@ class ValidatedFigure:
 
 # --- Text normalisation ----------------------------------------------------------------------
 
-_QUOTES = dict.fromkeys(map(ord, "‘’‚‛′´`"), "'") | dict.fromkeys(
-    map(ord, "“”„‟″«»"), '"'
-)
+_QUOTES = dict.fromkeys(map(ord, "‘’‚‛′´`"), "'") | dict.fromkeys(map(ord, "“”„‟″«»"), '"')
 _DASHES = dict.fromkeys(map(ord, "‐‑‒–—―−﹘﹣－"), "-")
 _ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)
 _WS = re.compile(r"\s+")
@@ -194,8 +192,8 @@ def parse_period(text: str) -> tuple[str, date, date]:
     t = normalise_text(text).replace("fiscal year", "fy").replace("financial year", "fy")
     if m := re.search(r"\bfy\s?'?" + _YEAR + r"\s?[-/]\s?(\d{2}|\d{4})\b", t):
         start_year = int(m.group(1))
-        end = int(m.group(2))
-        end_year = end if end > 99 else (start_year // 100) * 100 + end
+        tail = int(m.group(2))
+        end_year = tail if tail > 99 else (start_year // 100) * 100 + tail
         if end_year != start_year + 1:
             raise FigureRejected("fiscal year span is not one year")
         return (
@@ -215,23 +213,31 @@ def parse_period(text: str) -> tuple[str, date, date]:
         m := re.search(r"\b" + _YEAR + r"\s?[-/ ]?\s?q([1-4])\b", t)
     ):
         groups = m.groups()
-        q, y = (int(groups[0]), int(groups[1])) if len(groups[0]) == 1 else (
-            int(groups[1]),
-            int(groups[0]),
+        q, y = (
+            (int(groups[0]), int(groups[1]))
+            if len(groups[0]) == 1
+            else (
+                int(groups[1]),
+                int(groups[0]),
+            )
         )
-        start, _ = _month_span(y, 3 * q - 2)
-        _, end = _month_span(y, 3 * q)
+        start = _month_span(y, 3 * q - 2)[0]
+        end = _month_span(y, 3 * q)[1]
         return f"{y}Q{q}", start, end
     if (m := re.search(r"\bh([12])\s?[-/ ]?\s?" + _YEAR + r"\b", t)) or (
         m := re.search(r"\b" + _YEAR + r"\s?[-/ ]?\s?h([12])\b", t)
     ):
         groups = m.groups()
-        h, y = (int(groups[0]), int(groups[1])) if len(groups[0]) == 1 else (
-            int(groups[1]),
-            int(groups[0]),
+        h, y = (
+            (int(groups[0]), int(groups[1]))
+            if len(groups[0]) == 1
+            else (
+                int(groups[1]),
+                int(groups[0]),
+            )
         )
-        start, _ = _month_span(y, 1 if h == 1 else 7)
-        _, end = _month_span(y, 6 if h == 1 else 12)
+        start = _month_span(y, 1 if h == 1 else 7)[0]
+        end = _month_span(y, 6 if h == 1 else 12)[1]
         return f"{y}H{h}", start, end
     for word, mo in _MONTHS.items():
         if mm := re.search(r"\b" + word + r"\.?,?\s+" + _YEAR + r"\b", t):

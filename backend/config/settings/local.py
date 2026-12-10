@@ -20,3 +20,15 @@ AUTH_COOKIE_SECURE = env.bool("AUTH_COOKIE_SECURE", default=False)
 configure_logging(  # noqa: F405
     json_logs=env.bool("LOG_JSON", default=False), level=env("LOG_LEVEL", default="INFO")
 )
+
+# llama3.1:8b on a laptop CPU takes ~10 min for a 12k-character page. Keep local runs practical:
+# send only the most relevant ~3k characters of each page and read one page per evidence type.
+EVIDENCE_LLM_MAX_CHARS = env.int("EVIDENCE_LLM_MAX_CHARS", default=3000)
+AGENT_EVIDENCE_PAGES_PER_CATEGORY = env.int("AGENT_EVIDENCE_PAGES_PER_CATEGORY", default=1)
+# Structured replies on CPU can exceed base.py's 300 s; give each call 15 minutes locally.
+LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=900)
+OLLAMA_NUM_CTX = env.int("OLLAMA_NUM_CTX", default=8192)
+
+# Excel add-in dev server (Office add-ins need HTTPS); see base.py.
+ADDIN_ALLOWED_ORIGINS = env.list("ADDIN_ALLOWED_ORIGINS", default=["https://localhost:3000"])
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*CORS_ALLOWED_ORIGINS, *ADDIN_ALLOWED_ORIGINS]))  # noqa: F405

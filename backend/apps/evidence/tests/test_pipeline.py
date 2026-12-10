@@ -60,7 +60,7 @@ def test_gather_evidence_records_a_tier_c_quoted_fact(
     assert (fact.period_label, fact.geography) == ("2026", "US")
     assert fact.snapshot is not None
     assert get_storage().get(fact.snapshot.storage_key).startswith(b"<!DOCTYPE html>")
-    # The PDF was skipped (no PDF library) without failing the run; only the HTML reached
+    # The malformed PDF was skipped without failing the run; only the HTML reached
     # the model, and every call carried the estimate's confidentiality.
     extract_calls = [c for c in fake_llm.calls if c.prompt_id == "extract_figures.v1"]
     assert len(extract_calls) == 1

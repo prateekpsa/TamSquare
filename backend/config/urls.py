@@ -15,6 +15,7 @@ api_v1: list[URLPattern | URLResolver] = [
     path("", include("apps.taxonomy.urls")),
     path("", include("apps.ledger.urls")),
     path("", include("apps.estimates.urls")),
+    path("", include("apps.exports.urls")),
     # OpenAPI schema: admin only (api_contracts.md §13); local dev uses the management command.
     path("schema/", SpectacularAPIView.as_view(permission_classes=[IsAdminRole]), name="schema"),
 ]

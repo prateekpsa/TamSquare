@@ -1,0 +1,62 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.gleif.org
+    method: GET
+    uri: https://api.gleif.org/api/v1/lei-records/HWUPKR0MPOU8FGXBT394/direct-children?page%5Bsize%5D=1
+  response:
+    body:
+      string: '{"meta":{"goldenCopy":{"publishDate":"2026-12-10T08:00:00Z"},"pagination":{"currentPage":1,"perPage":1,"from":1,"to":1,"total":8,"lastPage":8}},"links":{"first":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/HWUPKR0MPOU8FGXBT394\/direct-children?page%5Bnumber%5D=1&page%5Bsize%5D=1","next":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/HWUPKR0MPOU8FGXBT394\/direct-children?page%5Bnumber%5D=2&page%5Bsize%5D=1","last":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/HWUPKR0MPOU8FGXBT394\/direct-children?page%5Bnumber%5D=8&page%5Bsize%5D=1"},"data":[{"type":"lei-records","id":"2549008YU9EOMHFUA249","attributes":{"lei":"2549008YU9EOMHFUA249","entity":{"legalName":{"name":"APPLE
+        OPERATIONS INDIA PRIVATE LIMITED","language":"en"},"otherNames":[{"name":"Apple
+        Operations India Pvt. Ltd.","language":"en","type":"TRADING_OR_OPERATING_NAME"}],"transliteratedOtherNames":[],"legalAddress":{"language":"en","addressLines":["Ground
+        Floor of Tower B, PrimeCo Union City","Plot Nos. 18, 19A And 19B, Sy No. 76
+        & 87","Sadarmangala Industrial Area","Krishnarajapuram Hobli, Kadugodi"],"addressNumber":null,"addressNumberWithinBuilding":null,"mailRouting":null,"city":"Bangalore","region":"IN-KA","country":"IN","postalCode":"560067"},"headquartersAddress":{"language":"en","addressLines":["Ground
+        Floor of Tower B, PrimeCo Union City","Plot Nos. 18, 19A And 19B, Sy No. 76
+        & 87","Sadarmangala Industrial Area","Krishnarajapuram Hobli, Kadugodi"],"addressNumber":null,"addressNumberWithinBuilding":null,"mailRouting":null,"city":"Bangalore","region":"IN-KA","country":"IN","postalCode":"560067"},"registeredAt":{"id":"RA000394","other":null},"registeredAs":"U72100KA2023PTC173466","jurisdiction":"IN","category":"GENERAL","legalForm":{"id":"YSP9","other":null},"associatedEntity":{"lei":null,"name":null},"status":"ACTIVE","expiration":{"date":null,"reason":null},"successorEntity":{"lei":null,"name":null},"successorEntities":[],"creationDate":"2023-05-10T12:00:00Z","subCategory":null,"otherAddresses":[],"eventGroups":[{"groupType":"STANDALONE","events":[{"validationDocuments":"REGULATORY_FILING","effectiveDate":"2023-12-15T00:00:00Z","recordedDate":"2024-07-15T16:44:12Z","type":"CHANGE_LEGAL_ADDRESS","status":"COMPLETED"}]},{"groupType":"STANDALONE","events":[{"validationDocuments":"REGULATORY_FILING","effectiveDate":"2023-12-15T00:00:00Z","recordedDate":"2024-07-15T16:44:12Z","type":"CHANGE_HQ_ADDRESS","status":"COMPLETED"}]}]},"registration":{"initialRegistrationDate":"2023-08-25T14:07:19Z","lastUpdateDate":"2026-05-19T07:01:11Z","status":"ISSUED","nextRenewalDate":"2027-05-25T14:07:19Z","managingLou":"5493001KJTIIGC8Y1R12","corroborationLevel":"FULLY_CORROBORATED","validatedAt":{"id":"RA000394","other":null},"validatedAs":"U72100KA2023PTC173466","otherValidationAuthorities":[]},"bic":null,"mic":null,"ocid":null,"qcc":"QIN6Y5HW6U","gem":null,"permid":"5086748999","openSupplyHub":null,"spglobal":["1853971159"],"conformityFlag":"CONFORMING"},"relationships":{"managing-lou":{"links":{"related":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/managing-lou"}},"lei-issuer":{"links":{"related":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/lei-issuer"}},"field-modifications":{"links":{"related":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/field-modifications"}},"direct-parent":{"links":{"relationship-record":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/direct-parent-relationship","lei-record":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/direct-parent"}},"ultimate-parent":{"links":{"relationship-record":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/ultimate-parent-relationship","lei-record":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249\/ultimate-parent"}}},"links":{"self":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/2549008YU9EOMHFUA249"}}]}'
+    headers:
+      alt-svc:
+      - h3=":443"; ma=60
+      cache-control:
+      - private, must-revalidate
+      content-security-policy:
+      - default-src 'self' 'unsafe-inline' https://*.gleif.org;
+      content-type:
+      - application/vnd.api+json
+      date:
+      - Thu, 10 Dec 2026 14:54:15 GMT
+      expires:
+      - '-1'
+      pragma:
+      - no-cache
+      set-cookie:
+      - DYNSRV=; Expires=Thu, 01-Jan-1970 00:00:01 GMT; path=/
+      strict-transport-security:
+      - max-age=63072000; includeSubdomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-security:
+      - default-src 'self' 'unsafe-inline' https://*.gleif.org;
+      x-content-type-options:
+      - nosniff
+      x-download-options:
+      - noopen
+      x-frame-options:
+      - SAMEORIGIN
+      x-permitted-cross-domain-policies:
+      - none
+      x-robots-tag:
+      - all
+      x-webkit-csp:
+      - default-src 'self' 'unsafe-inline' https://*.gleif.org;
+    status:
+      code: 200
+      message: OK
+version: 1

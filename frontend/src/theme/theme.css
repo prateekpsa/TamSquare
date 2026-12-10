@@ -1,0 +1,293 @@
+/*
+ * TamSquare theme: Preferred Square brand. THE single source of visual values.
+ *
+ * This is the only file in the app that may contain colours, font stacks, sizes,
+ * radii, shadows, motion or z-index values (enforced by scripts/check-theme.mjs).
+ * Components use the semantic utility classes generated from Layer 2, never the
+ * brand primitives in Layer 1. See frontend/uiux_reform.md §4 and §9.
+ *
+ * Contrast ratios quoted below are WCAG 2.x against white unless stated.
+ */
+
+@import '@fontsource/josefin-sans/300.css';
+@import '@fontsource/josefin-sans/400.css';
+@import '@fontsource/josefin-sans/600.css';
+
+/* ───────────────────────── Layer 1: brand primitives ─────────────────────────
+ * Raw values from the Preferred Square brand guidelines. Plain custom properties:
+ * they generate no utilities, so nothing outside this file can use them directly.
+ * Never add a raw colour anywhere else; derive shades with color-mix() below.
+ */
+:root {
+  /* Primary palette */
+  --ps-green: #25635c; /* 6.9:1, any use. Primary colour of every application */
+  --ps-aqua: #01c6b2; /* 2.1:1, fills and decoration only */
+  --ps-mint: #d0f7f0; /* background tint */
+  --ps-navy: #05304d; /* 13.7:1, any use */
+  --ps-magenta: #f11576; /* 4.1:1, accent rules and large text only */
+  --ps-lemon: #f9f5aa; /* background tint */
+
+  /* Secondary palette */
+  --ps-petrol: #266b78; /* 6.1:1, headings and table headers */
+  --ps-teal: #2bb3a0; /* 2.6:1, fills only; text on it must be dark */
+  --ps-mint-2: #bef4ea;
+  --ps-grey: #cccccc;
+  --ps-hairline: #d9d9d9; /* table rows and dividers */
+  --ps-white: #ffffff;
+  --ps-black: #000000;
+
+  /* Functional colours: NOT part of the brand palette. Magenta fails contrast
+   * for small text, so errors need their own red; lemon needs a dark text tone. */
+  --fn-danger: #b42318; /* 6.6:1 */
+  --fn-warning-fg: #6b5b00; /* 6.0:1 on lemon */
+
+  /* Typeface stacks. Helvetica is licensed and not bundled: Windows falls back to Arial. */
+  --ps-typeface-heading: 'Josefin Sans';
+  --ps-typeface-body: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+  --ps-typeface-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, 'Liberation Mono', monospace;
+
+  /* Motion: use as duration-(--motion-fast) / duration-(--motion-base). */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+
+  /* Stacking layers: use as z-(--z-dialog). */
+  --z-dropdown: 1000;
+  --z-sticky: 1100;
+  --z-drawer: 1200;
+  --z-dialog: 1300;
+  --z-toast: 1400;
+
+  /* Headings follow the guide's bold slide titles. Change the weight here only.
+   * (Kept out of @theme: --font-weight-heading would clash with the font-heading family utility.) */
+  --heading-weight: 600;
+}
+
+/* ───────────────────────── Layer 2: semantic tokens ──────────────────────────
+ * The ONLY colours components use: bg-surface, text-fg-muted, border-border …
+ * `static` makes every variable available at runtime even when no class uses it,
+ * because Recharts and other JS consumers read them as var(--color-…).
+ *
+ * Phase 5 adds `--color-*: initial;` as the first line here, which removes
+ * Tailwind's default palette (bg-blue-700 etc.) so only these tokens exist.
+ */
+@theme static {
+  /* Surfaces */
+  --color-surface: var(--ps-white);
+  --color-surface-muted: color-mix(in oklab, var(--ps-mint) 20%, var(--ps-white)); /* page background */
+  --color-surface-brand: var(--ps-mint);
+  --color-surface-inverse: var(--ps-navy);
+  --color-overlay: color-mix(in oklab, var(--ps-navy) 45%, transparent);
+
+  /* Text */
+  --color-fg: color-mix(in oklab, var(--ps-navy) 70%, var(--ps-black)); /* 17.7:1 */
+  --color-fg-muted: color-mix(in oklab, var(--ps-navy) 78%, var(--ps-white)); /* 7.3:1 */
+  --color-fg-subtle: color-mix(in oklab, var(--ps-navy) 66%, var(--ps-white)); /* 5.1:1 */
+  --color-fg-inverse: var(--ps-white);
+  --color-fg-heading: var(--ps-petrol);
+  --color-link: var(--ps-petrol);
+  --color-link-hover: var(--ps-navy);
+
+  /* Borders */
+  --color-border: var(--ps-hairline); /* dividers, card edges */
+  --color-border-strong: color-mix(in oklab, var(--ps-navy) 50%, var(--ps-white)); /* 3.2:1, input edges (WCAG 1.4.11) */
+
+  /* Actions */
+  --color-primary: var(--ps-green);
+  --color-primary-hover: color-mix(in oklab, var(--ps-green) 82%, var(--ps-navy));
+  --color-on-primary: var(--ps-white);
+  --color-secondary: var(--ps-petrol);
+  --color-secondary-hover: color-mix(in oklab, var(--ps-petrol) 10%, var(--ps-white));
+  --color-accent: var(--ps-magenta); /* rules and bars only, never small text */
+  --color-focus: var(--ps-petrol);
+  --color-selection: var(--ps-mint-2);
+
+  /* Status: fg on its own bg is ≥ 5.2:1 */
+  --color-success-bg: var(--ps-mint);
+  --color-success-fg: var(--ps-green);
+  --color-success-border: color-mix(in oklab, var(--ps-green) 30%, var(--ps-white));
+  --color-warning-bg: var(--ps-lemon);
+  --color-warning-fg: var(--fn-warning-fg);
+  --color-warning-border: color-mix(in oklab, var(--fn-warning-fg) 30%, var(--ps-lemon));
+  --color-danger-bg: color-mix(in oklab, var(--fn-danger) 8%, var(--ps-white));
+  --color-danger-fg: var(--fn-danger);
+  --color-danger-border: color-mix(in oklab, var(--fn-danger) 30%, var(--ps-white));
+  --color-danger: var(--fn-danger); /* solid fill for destructive buttons */
+  --color-danger-hover: color-mix(in oklab, var(--fn-danger) 82%, var(--ps-black));
+  --color-info-bg: color-mix(in oklab, var(--ps-petrol) 10%, var(--ps-white));
+  --color-info-fg: var(--ps-petrol);
+  --color-info-border: color-mix(in oklab, var(--ps-petrol) 30%, var(--ps-white));
+  --color-neutral-bg: color-mix(in oklab, var(--ps-grey) 35%, var(--ps-white));
+  --color-neutral-fg: var(--color-fg-muted);
+
+  /* Grade: filled badges (bg + fg) */
+  --color-grade-a: var(--color-success-bg);
+  --color-grade-a-fg: var(--color-success-fg);
+  --color-grade-b: var(--color-info-bg);
+  --color-grade-b-fg: var(--color-info-fg);
+  --color-grade-c: var(--color-warning-bg);
+  --color-grade-c-fg: var(--color-warning-fg);
+  --color-grade-d: var(--color-danger-bg);
+  --color-grade-d-fg: var(--color-danger-fg);
+  --color-grade-e: var(--color-neutral-bg);
+  --color-grade-e-fg: var(--color-neutral-fg);
+
+  /* Source tier: outline badges (border + text), so tier never reads as grade */
+  --color-tier-a: var(--color-success-fg);
+  --color-tier-b: var(--color-info-fg);
+  --color-tier-c: var(--color-warning-fg);
+  --color-tier-d: var(--color-danger-fg);
+
+  /* Charts: brand doughnut order navy → petrol → teal → aqua → magenta → lemon */
+  --color-chart-1: var(--ps-navy);
+  --color-chart-2: var(--ps-petrol);
+  --color-chart-3: var(--ps-teal);
+  --color-chart-4: var(--ps-aqua);
+  --color-chart-5: var(--ps-magenta);
+  --color-chart-6: var(--ps-lemon);
+  --color-chart-range: var(--ps-teal);
+  --color-chart-base: var(--ps-navy);
+  --color-chart-axis: var(--color-fg-muted);
+  --color-chart-grid: var(--ps-hairline);
+  --color-chart-cursor: var(--color-surface-muted);
+
+  /* Tables: brand header row */
+  --color-table-header: var(--ps-petrol);
+  --color-table-header-fg: var(--ps-white);
+
+  /* ───────────────────── Layer 3: type, shape, layout ───────────────────── */
+
+  /* Fonts → font-heading, font-sans, font-mono */
+  --font-heading: var(--ps-typeface-heading), var(--ps-typeface-body);
+  --font-sans: var(--ps-typeface-body);
+  --font-mono: var(--ps-typeface-mono);
+
+  /* Radius → rounded-sm (inputs, badges), -md (buttons), -lg (cards), -xl (tiles) */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Shadows: minimal by brand rule. xs for cards, lg for dialogs and drawers only. */
+  --shadow-xs: 0 1px 2px 0 color-mix(in oklab, var(--ps-navy) 8%, transparent);
+  --shadow-sm: 0 1px 3px 0 color-mix(in oklab, var(--ps-navy) 10%, transparent);
+  --shadow-lg: 0 12px 32px -8px color-mix(in oklab, var(--ps-navy) 24%, transparent);
+
+  /* Motion → ease-standard */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout → w-sidebar, w-sidebar-collapsed, h-topbar, max-w-content, max-w-dialog, max-w-drawer */
+  --spacing-sidebar: 15.5rem; /* 248px */
+  --spacing-sidebar-collapsed: 4rem; /* 64px */
+  --spacing-topbar: 3.5rem; /* 56px */
+  --container-content: 80rem; /* 1280px */
+  --container-dialog: 32rem;
+  --container-dialog-wide: 48rem;
+  --container-drawer: 36rem;
+}
+
+/* ───────────────────────── Base element styles ───────────────────────── */
+@layer base {
+  /* Tailwind v4 borders default to currentColor; make every bare `border` a hairline. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--ps-grey) transparent;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-fg);
+    background-color: var(--color-surface-muted);
+  }
+
+  /* Sentence case is a copy rule: write headings that way, don't transform them. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: var(--heading-weight);
+    color: var(--color-fg-heading);
+  }
+
+  a {
+    color: var(--color-link);
+    text-underline-offset: 2px;
+  }
+  a:hover {
+    color: var(--color-link-hover);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-selection);
+    color: var(--color-fg);
+  }
+
+  table,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+}
+
+/* ───────────────────────── Shared content styles ───────────────────────── */
+@layer components {
+  /* Long-form text from the report writer (replaces the inert `prose` class). */
+  .narrative {
+    line-height: 1.65;
+    color: var(--color-fg);
+
+    & > * + * {
+      margin-top: 0.75em;
+    }
+    & h2,
+    & h3 {
+      margin-top: 1.25em;
+    }
+    /* Brand rule: round bullets at level one, square at level two. */
+    & ul {
+      list-style-type: disc;
+      padding-left: 1.25em;
+    }
+    & ul ul {
+      list-style-type: square;
+    }
+    & ol {
+      list-style-type: decimal;
+      padding-left: 1.25em;
+    }
+    & strong {
+      font-weight: 600;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

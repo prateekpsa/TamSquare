@@ -1,0 +1,154 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - data.un.org
+    method: GET
+    uri: https://data.un.org/ws/rest/data/ESTAT,NA_MAIN,1.9/A..IN..S1+S1M...B1GQ+P31+POP....PS+XDC.V+_Z.?dimensionAtObservation=AllDimensions&format=jsondata&lastNObservations=5
+  response:
+    body:
+      string: ''
+    headers:
+      alt-svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      cache-control:
+      - private
+      content-length:
+      - '0'
+      content-type:
+      - text/html; charset=UTF-8
+      date:
+      - Thu, 10 Dec 2026 14:56:29 GMT
+      location:
+      - https://data.un.org/legacy/ws/rest/data/ESTAT,NA_MAIN,1.9/A..IN..S1+S1M...B1GQ+P31+POP....PS+XDC.V+_Z.?lastNObservations=5&dimensionAtObservation=AllDimensions&format=jsondata
+    status:
+      code: 302
+      message: Found
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - data.un.org
+    method: GET
+    uri: https://data.un.org/legacy/ws/rest/data/ESTAT,NA_MAIN,1.9/A..IN..S1+S1M...B1GQ+P31+POP....PS+XDC.V+_Z.?dimensionAtObservation=AllDimensions&format=jsondata&lastNObservations=5
+  response:
+    body:
+      string: '{"meta":{"schema":"https://raw.githubusercontent.com/sdmx-twg/sdmx-json/master/data-message/tools/schemas/2.0.0/sdmx-json-data-schema.json","id":"IREF000914","prepared":"2026-12-10T14:56:31Z","test":false,"contentLanguages":["en","en-US"],"sender":{"id":"1B0","name":"unknown","names":{"en-US":"unknown"}}},"data":{"dataSets":[{"structure":0,"action":"Information","links":[{"urn":"urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ESTAT:NA_MAIN(1.9)","rel":"DataStructure"}],"observations":{"0:0:0:0:0:0:0:0:0:0:0:0:0:0:0":[1382894,0,0,null,null,0,null,null,0,0,null,0,null,null,null,0,null,0,null,null,null,null,null],"0:0:0:0:0:0:0:0:0:0:0:0:0:0:1":[1368587,0,0,null,null,0,null,null,0,0,null,0,null,null,null,0,null,0,null,null,null,null,null],"0:0:0:0:0:0:0:0:0:0:0:0:0:0:2":[1355417,0,0,null,null,0,null,null,0,0,null,0,null,null,null,0,null,0,null,null,null,null,null],"0:0:0:0:0:0:0:0:0:0:0:0:0:0:3":[1341000,0,0,null,null,0,null,null,0,0,null,0,null,null,null,0,null,0,null,null,null,null,null],"0:0:0:0:0:0:0:0:0:0:0:0:0:0:4":[1327000,0,0,null,null,0,null,null,0,0,null,0,null,null,null,0,null,0,null,null,null,null,null],"0:0:0:0:1:0:1:1:0:0:1:1:1:0:0":[164225354,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:0:1:0:1:1:0:0:1:1:1:0:1":[143827040,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:0:1:0:1:1:0:0:1:1:1:0:2":[121304811,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:0:1:0:1:1:0:0:1:1:1:0:3":[122453573,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:0:1:0:1:1:0:0:1:1:1:0:4":[112052964,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:1:0:0:2:2:0:0:0:1:1:0:0":[269496459,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:1:0:0:2:2:0:0:0:1:1:0:1":[235973985,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:1:0:0:2:2:0:0:0:1:1:0:2":[198540960,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:1:0:0:2:2:0:0:0:1:1:0:3":[201035929,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null],"0:0:0:1:0:0:2:2:0:0:0:1:1:0:4":[188996684,0,0,null,null,0,null,null,0,1,null,1,null,null,null,1,null,0,null,null,null,null,null]}}],"structures":[{"name":"NA
+        Main Aggregates","names":{"en":"NA Main Aggregates"},"dimensions":{"dataSet":[],"series":[],"observation":[{"id":"FREQ","name":"Frequency","names":{"en":"Frequency"},"keyPosition":0,"roles":["FREQ"],"values":[{"id":"A","order":0,"name":"Annual","names":{"en":"Annual"}}]},{"id":"ADJUSTMENT","name":"Adjustment
+        indicator","names":{"en":"Adjustment indicator"},"keyPosition":1,"roles":["ADJUSTMENT"],"values":[{"id":"N","order":8,"name":"Neither
+        seasonally adjusted nor calendar adjusted data","names":{"en":"Neither seasonally
+        adjusted nor calendar adjusted data"}}]},{"id":"REF_AREA","name":"Reference
+        area","names":{"en":"Reference area"},"keyPosition":2,"roles":["REF_AREA"],"values":[{"id":"IN","order":461,"name":"India","names":{"en":"India"}}]},{"id":"COUNTERPART_AREA","name":"Counterpart
+        area","names":{"en":"Counterpart area"},"keyPosition":3,"roles":["COUNTERPART_AREA"],"values":[{"id":"W0","order":774,"name":"World
+        (all areas, including reference area, including IO)","names":{"en":"World
+        (all areas, including reference area, including IO)"}},{"id":"W2","order":785,"name":"Domestic
+        (home or reference area)","names":{"en":"Domestic (home or reference area)"}}]},{"id":"REF_SECTOR","name":"Reporting
+        institutional sector","names":{"en":"Reporting institutional sector"},"keyPosition":4,"roles":["REF_SECTOR"],"values":[{"id":"S1","order":1,"name":"Total
+        economy","names":{"en":"Total economy"}},{"id":"S1M","order":171,"name":"Households
+        and non profit institutions serving households (NPISH)","names":{"en":"Households
+        and non profit institutions serving households (NPISH)"}}]},{"id":"COUNTERPART_SECTOR","name":"Counterpart
+        institutional sector","names":{"en":"Counterpart institutional sector"},"keyPosition":5,"roles":["COUNTERPART_SECTOR"],"values":[{"id":"S1","order":1,"name":"Total
+        economy","names":{"en":"Total economy"}}]},{"id":"ACCOUNTING_ENTRY","name":"Accounting
+        Entry","names":{"en":"Accounting Entry"},"keyPosition":6,"roles":["ACCOUNTING_ENTRY"],"values":[{"id":"_Z","order":1,"name":"Not
+        applicable","names":{"en":"Not applicable"}},{"id":"D","order":9,"name":"Debit
+        (Uses)","names":{"en":"Debit (Uses)"}},{"id":"B","order":6,"name":"Balance
+        (Credits minus Debits)","names":{"en":"Balance (Credits minus Debits)"}}]},{"id":"STO","name":"Stocks,
+        Transactions, Other Flows","names":{"en":"Stocks, Transactions, Other Flows"},"keyPosition":7,"roles":["STO"],"values":[{"id":"POP","order":533,"name":"Total
+        population","names":{"en":"Total population"}},{"id":"P31","order":480,"name":"Individual
+        consumption expenditure","names":{"en":"Individual consumption expenditure"}},{"id":"B1GQ","order":20,"name":"Gross
+        domestic product at market prices","names":{"en":"Gross domestic product at
+        market prices"}}]},{"id":"INSTR_ASSET","name":"Instrument and Assets Classification","names":{"en":"Instrument
+        and Assets Classification"},"keyPosition":8,"roles":["INSTR_ASSET"],"values":[{"id":"_Z","order":0,"name":"Not
+        applicable","names":{"en":"Not applicable"}}]},{"id":"ACTIVITY","name":"Activity
+        classification","names":{"en":"Activity classification"},"keyPosition":9,"roles":["ACTIVITY"],"values":[{"id":"_Z","order":2,"name":"Not
+        applicable","names":{"en":"Not applicable"}}]},{"id":"EXPENDITURE","name":"Expenditure
+        (COFOG, COICOP, COPP or COPNI)","names":{"en":"Expenditure (COFOG, COICOP,
+        COPP or COPNI)"},"keyPosition":10,"roles":["EXPENDITURE"],"values":[{"id":"_Z","order":2,"name":"Not
+        applicable","names":{"en":"Not applicable"}},{"id":"_T","order":0,"name":"Total","names":{"en":"Total"}}]},{"id":"UNIT_MEASURE","name":"Unit","names":{"en":"Unit"},"keyPosition":11,"roles":["UNIT_MEASURE"],"values":[{"id":"PS","order":236,"name":"Persons","names":{"en":"Persons"}},{"id":"XDC","order":333,"name":"Domestic
+        currency (incl. conversion to current currency made using a fixed parity)","names":{"en":"Domestic
+        currency (incl. conversion to current currency made using a fixed parity)"}}]},{"id":"PRICES","name":"Prices","names":{"en":"Prices"},"keyPosition":12,"roles":["PRICES"],"values":[{"id":"_Z","order":0,"name":"Not
+        applicable","names":{"en":"Not applicable"}},{"id":"V","order":11,"name":"Current
+        prices","names":{"en":"Current prices"}}]},{"id":"TRANSFORMATION","name":"Transformation","names":{"en":"Transformation"},"keyPosition":13,"roles":["TRANSFORMATION"],"values":[{"id":"N","order":48,"name":"Non
+        transformed data","names":{"en":"Non transformed data"}}]},{"id":"TIME_PERIOD","name":"Time
+        period","names":{"en":"Time period"},"keyPosition":14,"roles":["TIME_PERIOD"],"values":[{"start":"2022-01-01T00:00:00","end":"2022-12-31T23:59:59","id":"2022","name":"2022","names":{"en-US":"2022"}},{"start":"2021-01-01T00:00:00","end":"2021-12-31T23:59:59","id":"2021","name":"2021","names":{"en-US":"2021"}},{"start":"2020-01-01T00:00:00","end":"2020-12-31T23:59:59","id":"2020","name":"2020","names":{"en-US":"2020"}},{"start":"2019-01-01T00:00:00","end":"2019-12-31T23:59:59","id":"2019","name":"2019","names":{"en-US":"2019"}},{"start":"2018-01-01T00:00:00","end":"2018-12-31T23:59:59","id":"2018","name":"2018","names":{"en-US":"2018"}}]}]},"attributes":{"dataSet":[{"id":"COMMENT_DSET","name":"Dataset
+        comment","names":{"en":"Dataset comment"},"roles":["COMMENT_DSET"],"relationship":{"dataflow":{}},"values":[]}],"dimensionGroup":[],"series":[],"observation":[{"id":"OBS_STATUS","name":"Observation
+        status","names":{"en":"Observation status"},"roles":["OBS_STATUS"],"relationship":{"observation":{}},"values":[{"id":"A","order":0,"name":"Normal
+        value","names":{"en":"Normal value"}}]},{"id":"CONF_STATUS","name":"Confidentiality
+        status","names":{"en":"Confidentiality status"},"roles":["CONF_STATUS"],"relationship":{"observation":{}},"values":[{"id":"F","order":0,"name":"Free
+        (free for publication)","names":{"en":"Free (free for publication)"}}]},{"id":"COMMENT_OBS","name":"Comments
+        to the observation value","names":{"en":"Comments to the observation value"},"roles":["COMMENT_OBS"],"relationship":{"observation":{}},"values":[]},{"id":"EMBARGO_DATE","name":"Embargo
+        date","names":{"en":"Embargo date"},"roles":["EMBARGO_DATE"],"relationship":{"observation":{}},"values":[]},{"id":"REF_PERIOD_DETAIL","name":"Reference
+        period detail [deprecated]","names":{"en":"Reference period detail [deprecated]"},"roles":["REF_PERIOD_DETAIL"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[{"id":"F04","order":3,"name":"Fiscal
+        year starting in April","names":{"en":"Fiscal year starting in April"}}]},{"id":"REPYEARSTART","name":"Reference
+        year start","names":{"en":"Reference year start"},"roles":["REPYEARSTART"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"REPYEAREND","name":"Reference
+        year end","names":{"en":"Reference year end"},"roles":["REPYEAREND"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"TIME_FORMAT","name":"Time
+        format","names":{"en":"Time format"},"roles":["TIME_FORMAT"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[{"id":"P1Y","order":16,"name":"Annual","names":{"en":"Annual"}}]},{"id":"TIME_PER_COLLECT","name":"Time
+        period collection","names":{"en":"Time period collection"},"roles":["TIME_PER_COLLECT"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[{"id":"A","order":0,"name":"Average
+        of observations through period","names":{"en":"Average of observations through
+        period"}},{"id":"S","order":6,"name":"Summed through period","names":{"en":"Summed
+        through period"}}]},{"id":"REF_YEAR_PRICE","name":"Reference year (price)","names":{"en":"Reference
+        year (price)"},"roles":["REF_YEAR_PRICE"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"DECIMALS","name":"Decimals","names":{"en":"Decimals"},"roles":["DECIMALS"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[{"id":"1","order":1,"name":"One","names":{"en":"One"}},{"id":"0","order":0,"name":"Zero","names":{"en":"Zero"}}]},{"id":"TABLE_IDENTIFIER","name":"Table
+        identifier","names":{"en":"Table identifier"},"roles":["TABLE_IDENTIFIER"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"TITLE","name":"Title","names":{"en":"Title"},"roles":["TITLE"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"TITLE_COMPL","name":"Title
+        Complement","names":{"en":"Title Complement"},"roles":["TITLE_COMPL"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"UNIT_MULT","name":"Unit
+        multiplier","names":{"en":"Unit multiplier"},"roles":["UNIT_MULT"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[{"id":"3","order":3,"name":"Thousands","names":{"en":"Thousands"}},{"id":"6","order":5,"name":"Millions","names":{"en":"Millions"}}]},{"id":"LAST_UPDATE","name":"Last
+        Update Date","names":{"en":"Last Update Date"},"roles":["LAST_UPDATE"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"COMPILING_ORG","name":"Compiling
+        organisation","names":{"en":"Compiling organisation"},"roles":["COMPILING_ORG"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[{"id":"6O0","order":174,"name":"OECD
+        (Organisation for Economic Co-operation and Development)","names":{"en":"OECD
+        (Organisation for Economic Co-operation and Development)"}}]},{"id":"COMMENT_TS","name":"Series
+        comment","names":{"en":"Series comment"},"roles":["COMMENT_TS"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"PRE_BREAK_VALUE","name":"Pre-break
+        value","names":{"en":"Pre-break value"},"roles":["PRE_BREAK_VALUE"],"relationship":{"observation":{}},"values":[]},{"id":"DATA_COMP","name":"Underlying
+        compilation","names":{"en":"Underlying compilation"},"roles":["DATA_COMP"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"CURRENCY","name":"Currency
+        code used for compilation","names":{"en":"Currency code used for compilation"},"roles":["CURRENCY"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]},{"id":"DISS_ORG","name":"Dissemination
+        organisation","names":{"en":"Dissemination organisation"},"roles":["DISS_ORG"],"relationship":{"dimensions":["FREQ","ADJUSTMENT","REF_AREA","COUNTERPART_AREA","REF_SECTOR","COUNTERPART_SECTOR","ACCOUNTING_ENTRY","STO","INSTR_ASSET","ACTIVITY","EXPENDITURE","UNIT_MEASURE","PRICES","TRANSFORMATION"]},"values":[]}]},"annotations":[],"dataSets":[0]}]},"errors":[]}'
+    headers:
+      accept-ranges:
+      - values
+      alt-svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      api-supported-versions:
+      - '1'
+      cache-control:
+      - no-store,no-cache
+      content-language:
+      - en,en-US
+      content-security-policy:
+      - upgrade-insecure-requests; frame-ancestors 'self';
+      content-type:
+      - application/vnd.sdmx.data+json; version=2; charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 14:56:31 GMT
+      permissions-policy:
+      - camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()
+      pragma:
+      - no-cache
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      set-cookie:
+      - NSC_EFTB_tubutq01_IUUQT_mcwt=ffffffff098a6e2145525d5f4f58455e445a4a423660;Version=1;Max-Age=600;path=/;secure;httponly
+      strict-transport-security:
+      - max-age=31536000
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept,Accept-Encoding
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["office-js", "office-runtime", "custom-functions-runtime"]
+  },
+  "include": ["src"]
+}

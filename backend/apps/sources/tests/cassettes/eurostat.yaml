@@ -1,0 +1,72 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - ec.europa.eu
+    method: GET
+    uri: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sbs_ovw_act?format=JSON&geo=DE&indic_sbs=AV_MEUR&indic_sbs=EMP_NR&indic_sbs=ENT_NR&indic_sbs=NETTUR_MEUR&indic_sbs=SAL_NR&lang=EN&nace_r2=C10&nace_r2=C101&nace_r2=C1011&sinceTimePeriod=2019&untilTimePeriod=2023
+  response:
+    body:
+      string: '{"version":"2.0","class":"dataset","label":"Enterprises by detailed
+        NACE Rev. 2 activity and special aggregates","source":"ESTAT","updated":"2026-09-30T11:00:00+0200","value":{"9":44349.08,"10":48418.83,"11":52070.91,"3":889308,"4":904130,"5":900046,"0":25422,"1":25072,"2":24118,"12":197338.02,"13":238509.63,"14":243602.99,"6":860737,"7":870301,"8":874514,"24":9883.32,"25":10628.90,"26":10979.36,"18":236605,"19":231255,"20":227328,"15":8640,"16":8346,"17":7926,"27":49992.50,"28":57111.25,"29":58202.99,"21":225862,"22":220316,"23":218497,"39":1876.98,"40":2216.54,"41":2085.39,"33":42092,"34":39690,"35":40309,"30":807,"31":796,"32":768,"42":14571.95,"43":17431.41,"44":18389.79,"36":41255,"37":38730,"38":39764},"id":["freq","nace_r2","indic_sbs","geo","time"],"size":[1,3,5,1,3],"dimension":{"freq":{"label":"Time
+        frequency","category":{"index":{"A":0},"label":{"A":"Annual"}}},"nace_r2":{"label":"Statistical
+        classification of economic activities in the European Community (NACE Rev.
+        2)","category":{"index":{"C10":0,"C101":1,"C1011":2},"label":{"C10":"Manufacture
+        of food products","C101":"Processing and preserving of meat and production
+        of meat products","C1011":"Processing and preserving of meat"}}},"indic_sbs":{"label":"Economic
+        indicator for structural business statistics","category":{"index":{"ENT_NR":0,"EMP_NR":1,"SAL_NR":2,"AV_MEUR":3,"NETTUR_MEUR":4},"label":{"ENT_NR":"Enterprises
+        - number","EMP_NR":"Persons employed - number","SAL_NR":"Employees - number","AV_MEUR":"Value
+        added - million euro","NETTUR_MEUR":"Net turnover - million euro"}}},"geo":{"label":"Geopolitical
+        entity (reporting)","category":{"index":{"DE":0},"label":{"DE":"Germany"}}},"time":{"label":"Time","category":{"index":{"2021":0,"2022":1,"2023":2},"label":{"2021":"2021","2022":"2022","2023":"2023"}}}},"extension":{"lang":"EN","id":"SBS_OVW_ACT","agencyId":"ESTAT","version":"1.0","datastructure":{"id":"SBS_OVW_ACT","agencyId":"ESTAT","version":"22.0"},"annotation":[{"type":"CREATED","date":"2023-10-05T14:14:59+0200"},{"type":"DISSEMINATION_DOI_XML","title":"<adms:identifier
+        xmlns:adms=\"http://www.w3.org/ns/adms#\" xmlns:skos=\"http://www.w3.org/2004/02/skos/core.html\"
+        xmlns:dct=\"http://purl.org/dc/terms/\" xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><adms:Identifier
+        rdf:about=\"https://doi.org/10.2908/SBS_OVW_ACT\"><skos:notation rdf:datatype=\"http://purl.org/spar/datacite/doi\">10.2908/SBS_OVW_ACT</skos:notation><dct:creator
+        rdf:resource=\"http://publications.europa.eu/resource/authority/corporate-body/ESTAT\"/><dct:issued
+        rdf:datatype=\"http://www.w3.org/2001/XMLSchema#date\">2023-10-05</dct:issued></adms:Identifier></adms:identifier>"},{"type":"DISSEMINATION_EXPLANATORY_LINK","title":"text-category","href":"https://ec.europa.eu/eurostat/databrowser-backend/api/public/explanatory-notes/get/Info_note_SBS_NACE_Rev21_20261209.pdf"},{"type":"DISSEMINATION_EXPLANATORY_LINK","title":"text-category","href":"https://ec.europa.eu/eurostat/databrowser-backend/api/public/explanatory-notes/get/Info_note_SBS_NACE_Rev21_20261209.pdf"},{"type":"DISSEMINATION_EXPLANATORY_LINK","title":"text-category","href":"https://ec.europa.eu/eurostat/databrowser-backend/api/public/explanatory-notes/get/Info_note_SBS_NACE_Rev21_20261209.pdf","text":"Information
+        note"},{"type":"DISSEMINATION_OBJECT_TYPE","title":"DATASET"},{"type":"DISSEMINATION_TIMESTAMP_DATA","date":"2026-09-30T11:00:00+0200"},{"type":"DISSEMINATION_TIMESTAMP_GLOBAL","date":"2026-12-09T11:00:00+0100"},{"type":"DISSEMINATION_TIMESTAMP_PLANNED","date":"2026-12-09T11:00:00+0100"},{"type":"ESMS_HTML","title":"Explanatory
+        texts (metadata)","href":"https://ec.europa.eu/eurostat/cache/metadata/en/sbs_esms.htm"},{"type":"ESMS_SDMX","title":"Explanatory
+        texts (metadata)","href":"https://ec.europa.eu/eurostat/api/dissemination/files?file=metadata/sbs_esms.sdmx.zip"},{"type":"OBS_COUNT","title":"4413331"},{"type":"OBS_PERIOD_OVERALL_LATEST","title":"2024"},{"type":"OBS_PERIOD_OVERALL_OLDEST","title":"2021"},{"type":"SOURCE_INSTITUTIONS","text":"Eurostat"},{"type":"UPDATE_DATA","date":"2026-09-30T11:00:00+0200"},{"type":"UPDATE_STRUCTURE","date":"2026-09-30T11:00:00+0200"}],"positions-with-no-data":{"freq":[],"nace_r2":[],"indic_sbs":[],"geo":[],"time":[]}}}'
+    headers:
+      access-control-allow-headers:
+      - Content-Type, Accept, X-Requested-With
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      content-type:
+      - application/json
+      date:
+      - Thu, 10 Dec 2026 14:56:08 GMT
+      server:
+      - rps
+      server-timing:
+      - dtSInfo;desc="1"
+      set-cookie:
+      - X-Target-Serv=rps-19;path=/; Secure; HttpOnly; SameSite=Strict;
+      - dtCookie=v_4_srv_70_sn_193628C58F954380C196C922D7CDA8A1_perc_100000_ol_0_mul_1_app-3Ae63eebabdf39f376_1_rcs-3Acss_0;
+        Path=/; Domain=.europa.eu; SameSite=Lax; secure
+      - rps=!SjRs6oghJRJAk2TZCo2BnZR0oTT6qUDwivrgM+C472BE1zm5eUT71buckVmkIqTLSuHPGao3gEwPuf1bPi6g8Ff3ml5NRAT3b+y+Mu1c;
+        path=/; Httponly; Secure
+      transfer-encoding:
+      - chunked
+      x-balanced-by:
+      - v3.8.0-0
+      x-generated-at:
+      - '2026-12-10T14:47:36.206Z'
+      x-powered-by:
+      - v5.12.0
+      x-protected-by:
+      - v1.13.2
+      x-rewrited-by:
+      - v1.29.8
+    status:
+      code: 200
+      message: OK
+version: 1

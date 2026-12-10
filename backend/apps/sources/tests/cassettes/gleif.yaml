@@ -1,0 +1,62 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.gleif.org
+    method: GET
+    uri: https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=GB&filter%5Bentity.status%5D=ACTIVE&filter%5Bregistration.status%5D=ISSUED&page%5Bsize%5D=1
+  response:
+    body:
+      string: '{"meta":{"goldenCopy":{"publishDate":"2026-12-10T08:00:00Z"},"pagination":{"currentPage":1,"perPage":1,"from":1,"to":1,"total":95049,"lastPage":95049}},"links":{"first":"https:\/\/api.gleif.org\/api\/v1\/lei-records?filter%5Bentity.legalAddress.country%5D=GB&filter%5Bentity.status%5D=ACTIVE&filter%5Bregistration.status%5D=ISSUED&page%5Bnumber%5D=1&page%5Bsize%5D=1","next":"https:\/\/api.gleif.org\/api\/v1\/lei-records?filter%5Bentity.legalAddress.country%5D=GB&filter%5Bentity.status%5D=ACTIVE&filter%5Bregistration.status%5D=ISSUED&page%5Bnumber%5D=2&page%5Bsize%5D=1","last":"https:\/\/api.gleif.org\/api\/v1\/lei-records?filter%5Bentity.legalAddress.country%5D=GB&filter%5Bentity.status%5D=ACTIVE&filter%5Bregistration.status%5D=ISSUED&page%5Bnumber%5D=95049&page%5Bsize%5D=1"},"data":[{"type":"lei-records","id":"98450072E36DC9EDXA62","attributes":{"lei":"98450072E36DC9EDXA62","entity":{"legalName":{"name":"JCL
+        AUTOMOTIVE LTD","language":"en"},"otherNames":[{"name":"BRIDGE STREET GARAGE
+        LTD","language":"en","type":"PREVIOUS_LEGAL_NAME"}],"transliteratedOtherNames":[],"legalAddress":{"language":"en","addressLines":["Calamine
+        House","Calamine Street"],"addressNumber":null,"addressNumberWithinBuilding":null,"mailRouting":null,"city":"Macclesfield","region":"GB-CHE","country":"GB","postalCode":"SK11
+        7HU"},"headquartersAddress":{"language":"en","addressLines":["Calamine House","Calamine
+        Street"],"addressNumber":null,"addressNumberWithinBuilding":null,"mailRouting":null,"city":"Macclesfield","region":"GB-CHE","country":"GB","postalCode":"SK11
+        7HU"},"registeredAt":{"id":"RA000585","other":null},"registeredAs":"10208856","jurisdiction":"GB","category":"GENERAL","legalForm":{"id":"H0PO","other":null},"associatedEntity":{"lei":null,"name":null},"status":"ACTIVE","expiration":{"date":null,"reason":null},"successorEntity":{"lei":null,"name":null},"successorEntities":[],"creationDate":"2016-06-01T00:00:00Z","subCategory":null,"otherAddresses":[],"eventGroups":[]},"registration":{"initialRegistrationDate":"2026-12-09T20:37:59Z","lastUpdateDate":"2026-12-09T20:37:59Z","status":"ISSUED","nextRenewalDate":"2027-12-09T20:38:04Z","managingLou":"529900T8BM49AURSDO55","corroborationLevel":"FULLY_CORROBORATED","validatedAt":{"id":"RA000585","other":null},"validatedAs":"10208856","otherValidationAuthorities":[]},"bic":null,"mic":null,"ocid":null,"qcc":null,"gem":null,"permid":null,"openSupplyHub":null,"spglobal":null,"conformityFlag":null},"relationships":{"managing-lou":{"links":{"related":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/98450072E36DC9EDXA62\/managing-lou"}},"lei-issuer":{"links":{"related":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/98450072E36DC9EDXA62\/lei-issuer"}},"field-modifications":{"links":{"related":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/98450072E36DC9EDXA62\/field-modifications"}},"direct-parent":{"links":{"reporting-exception":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/98450072E36DC9EDXA62\/direct-parent-reporting-exception"}},"ultimate-parent":{"links":{"reporting-exception":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/98450072E36DC9EDXA62\/ultimate-parent-reporting-exception"}}},"links":{"self":"https:\/\/api.gleif.org\/api\/v1\/lei-records\/98450072E36DC9EDXA62"}}]}'
+    headers:
+      alt-svc:
+      - h3=":443"; ma=60
+      cache-control:
+      - private, must-revalidate
+      content-security-policy:
+      - default-src 'self' 'unsafe-inline' https://*.gleif.org;
+      content-type:
+      - application/vnd.api+json
+      date:
+      - Thu, 10 Dec 2026 14:54:12 GMT
+      expires:
+      - '-1'
+      pragma:
+      - no-cache
+      set-cookie:
+      - DYNSRV=; Expires=Thu, 01-Jan-1970 00:00:01 GMT; path=/
+      strict-transport-security:
+      - max-age=63072000; includeSubdomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-security:
+      - default-src 'self' 'unsafe-inline' https://*.gleif.org;
+      x-content-type-options:
+      - nosniff
+      x-download-options:
+      - noopen
+      x-frame-options:
+      - SAMEORIGIN
+      x-permitted-cross-domain-policies:
+      - none
+      x-robots-tag:
+      - all
+      x-webkit-csp:
+      - default-src 'self' 'unsafe-inline' https://*.gleif.org;
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -1,0 +1,14 @@
+{
+  "productName": "TamSquare",
+  "companyName": "Preferred Square",
+  "appTitle": "TamSquare · Preferred Square",
+  "tagline": "Every decision better informed",
+  "description": "Evidence-graded market sizing (TAM, SAM, SOM) with every figure traced to its source.",
+  "themeColorVar": "--ps-navy",
+  "backgroundColorVar": "--ps-white",
+  "appIcons": {
+    "icon192": "src/assets/brand/logomark-192.png",
+    "icon512": "src/assets/brand/logomark-512.png",
+    "appleTouch": "src/assets/brand/apple-touch-icon.png"
+  }
+}

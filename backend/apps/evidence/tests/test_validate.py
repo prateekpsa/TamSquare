@@ -121,7 +121,7 @@ def test_count_without_currency() -> None:
         ({"currency": None}, "without a currency"),
         ({"unit": "count", "currency": None}, "carries a currency"),
         ({"period": "recent years"}, "period has no year"),
-        ({"period": "n/a"}, "period is missing"),
+        ({"period": "unknown"}, "period is missing"),
         ({"period": "2023-2025"}, "range of years"),
         ({"scope": "n/a"}, "scope is missing"),
     ],

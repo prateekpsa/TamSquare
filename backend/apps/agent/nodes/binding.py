@@ -8,21 +8,42 @@ binds the slots to the created assumptions to build Estimate.spec["method_plan"]
 A draft (JSON, kept in the graph state):
     {"method": "bottom_up", "formula_id": "bottom_up.v1", "geography": "US",
      "facts": {"buyers": ["<fact uuid>"]},
-     "slots": [{"key": "annual_spend_us", "role": "annual_spend", "required": true}]}
+     "slots": [{"key": "annual_spend_us", "role": "annual_spend", "required": true}],
+     "fx": [{"from": "INR", "to": "USD", "rate": {"fact": "<uuid>"}, "invert": true}]}
+Money facts in another currency are used when the run fetched the official exchange rates
+(World Bank, currency per USD) needed to convert them; "fx" lists those conversions.
 A method is kept only when every geography has the facts it needs (the calculation pipeline
 requires methods to cover the same geographies).
+
+Industry roles (business markets): a confirmed code that matches the market (is_niche false)
+is read as the BUYER industry, a broader one (is_niche true) as the SELLER industry.
+- bottom_up counts buyers (buyer codes first);
+- top_down multiplies the buyer industry's revenue (households' consumption for consumer
+  markets) by the share of it spent on the product (buyer_spend_share_<geo>);
+- supply_side multiplies the seller industry's revenue by the share of that whole industry
+  made up by this product (vertical_share_<geo>), or company revenues from filings;
+- trade_flow is for physical goods only: a goods-producing industry code (agriculture,
+  mining, manufacturing) for production and HS-coded Comtrade imports or exports.
+Each slot carries the value it multiplies (applies_to), the implied result (implied_value)
+and, for shares of a whole industry or of total spending, a hard bound (max_percent) that
+propose_assumptions enforces.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from apps.agent.llm.schemas import MarketSpec
 from apps.agent.nodes.common import geo_key
 from apps.agent.state import FactRef, MappingState, PlannedMethodState
 from apps.ledger.models import Fact, FactStatus
+from apps.sources.connectors.world_bank import INDICATORS, currency_of
+
+# World Bank official exchange rate (local currency per USD), fetched by fetch_official.
+FX_SERIES = INDICATORS["exchange_rate"][0]
 
 # Lower is better. Sources not listed rank last.
 SOURCE_RANK = {
@@ -68,6 +89,63 @@ MONEY_EXCLUDED = (
 
 Rank = Callable[[Fact], int | None]
 
+# Hard upper bounds (percent) on proposed shares: one product category is a small part of its
+# buyers' revenue, of a whole seller industry, or of all household spending.
+MAX_BUYER_SPEND_SHARE = 10
+MAX_VERTICAL_SHARE = 10
+MAX_HOUSEHOLD_SPEND_SHARE = 10
+
+HS_SYSTEM = "hs_2022"
+# Goods-producing activities: agriculture, mining, manufacturing.
+NAICS_GOODS_SECTORS = ("11", "21", "31", "32", "33")
+ISIC_GOODS_SECTIONS = frozenset("ABC")
+ISIC_GOODS_DIVISIONS = range(1, 34)  # divisions 01–33
+
+
+def goods_producing(system: str, code: str) -> bool:
+    """True for HS codes and industry codes of agriculture, mining or manufacturing."""
+    if system == HS_SYSTEM:
+        return True
+    text = code.strip().upper()
+    if system.startswith("naics"):
+        return text[:2] in NAICS_GOODS_SECTORS
+    # ISIC-like systems (ISIC, NACE, NIC, UK SIC): a section letter or a numeric division.
+    if text[:1].isalpha():
+        if len(text) == 1 or not text[1].isdigit():
+            return text[0] in ISIC_GOODS_SECTIONS
+        text = text[1:]
+    division = text.replace(".", "")[:2]
+    return division.isdigit() and int(division) in ISIC_GOODS_DIVISIONS
+
+
+_SCALES = ((10**12, "T"), (10**9, "B"), (10**6, "M"), (10**3, "K"))
+
+
+def _amount(value: Decimal) -> str:
+    for scale, suffix in _SCALES:
+        if abs(value) >= scale:
+            return f"{value / scale:,.1f}{suffix}"
+    return f"{value:,.2f}".rstrip("0").rstrip(".")
+
+
+def _quantity(value: Decimal, unit: str, currency: str | None) -> str:
+    if unit == "money":
+        return f"{currency or ''} {_amount(value)}".strip()
+    return f"{value:,.0f} {unit}"
+
+
+def _magnitude(f: Fact) -> str:
+    """'USD 62.8B (Sales of NAICS 541940 Veterinary services, 2022)'."""
+    return f"{_quantity(f.value, f.unit, f.currency)} ({f.label[:120]}, {f.period_label})"
+
+
+def _total(facts: list[Fact]) -> str:
+    """Sum of the facts when they share unit and currency, else their values joined by +."""
+    if len({(f.unit, f.currency) for f in facts}) == 1:
+        first = facts[0]
+        return _quantity(sum((f.value for f in facts), Decimal(0)), first.unit, first.currency)
+    return " + ".join(_quantity(f.value, f.unit, f.currency) for f in facts)
+
 
 @dataclass
 class Selection:
@@ -97,10 +175,10 @@ def _population_rank(f: Fact) -> int | None:
     return None
 
 
-def _money_rank(currency: str) -> Rank:
+def _money_rank(currencies: frozenset[str]) -> Rank:
     def rank(f: Fact) -> int | None:
         label = _label(f)
-        if f.unit != "money" or f.currency != currency or _has(label, MONEY_EXCLUDED):
+        if f.unit != "money" or f.currency not in currencies or _has(label, MONEY_EXCLUDED):
             return None
         if _has(label, REVENUE_WORDS):
             return 0
@@ -111,15 +189,15 @@ def _money_rank(currency: str) -> Rank:
     return rank
 
 
-def _production_rank(currency: str) -> Rank:
-    money = _money_rank(currency)
+def _production_rank(currencies: frozenset[str]) -> Rank:
+    money = _money_rank(currencies)
     return lambda f: 0 if money(f) == 0 else None
 
 
-def _household_rank(currency: str) -> Rank:
+def _household_rank(currencies: frozenset[str]) -> Rank:
     def rank(f: Fact) -> int | None:
         label = _label(f)
-        if f.unit == "money" and f.currency == currency and "household" in label:
+        if f.unit == "money" and f.currency in currencies and "household" in label:
             return 0 if ("consumption" in label or "expenditure" in label) else None
         return None
 
@@ -139,9 +217,21 @@ class _Pool:
         self.facts = {
             str(f.pk): f
             for f in Fact.objects.filter(pk__in=ids, status=FactStatus.ACTIVE).select_related(
-                "source"
+                "source", "industry_code__system"
             )
         }
+
+    def fx_rates(self) -> dict[str, Fact]:
+        """Official exchange rates in the pool: currency → latest fact (currency per USD)."""
+        rates: dict[str, Fact] = {}
+        for r in self.refs:
+            f = self.facts.get(r["id"])
+            if f is None or f.unit != "ratio" or f.series_id != FX_SERIES:
+                continue
+            currency = currency_of(r["geography"])
+            if currency and (currency not in rates or f.period_end > rates[currency].period_end):
+                rates[currency] = f
+        return rates
 
     def items(self, geography: str, category: str) -> list[tuple[FactRef, Fact]]:
         return [
@@ -157,12 +247,16 @@ class _Pool:
     def per_code(
         self, geography: str, mappings: list[MappingState], rank: Rank
     ) -> list[tuple[Fact, MappingState]]:
-        """Best fact per confirmed code; a code nested in an already chosen one is skipped so
-        values are not counted twice."""
+        """Best fact per confirmed code; the most specific codes are tried first and a code
+        overlapping (ancestor or descendant of) an already chosen one is skipped, so values
+        are never counted twice in one sum."""
         official = self.items(geography, "official")
         chosen: list[tuple[Fact, MappingState]] = []
-        for m in mappings:
-            if any(m["code"].startswith(c["code"]) or c["code"].startswith(m["code"]) for _, c in chosen):
+        for m in sorted(mappings, key=lambda m: (-len(m["code"]), -float(m["confidence"]))):
+            if any(
+                m["code"].startswith(c["code"]) or c["code"].startswith(m["code"])
+                for _, c in chosen
+            ):
                 continue
             fact = self.best([(r, f) for r, f in official if r["code"] == m["code"]], rank)
             if fact is not None:
@@ -180,10 +274,65 @@ class _Builder:
         self.pool = pool
         self.mappings = mappings
         self.selection = Selection()
+        self.rates = pool.fx_rates()
+        self.currencies = frozenset(
+            {spec.currency} | {c for c in {*self.rates, "USD"} if self.fx_entries(c) is not None}
+        )
+
+    def fx_entries(self, currency: str) -> list[dict[str, Any]] | None:
+        """Plan fx entries converting `currency` into the estimate currency (None: no rate).
+
+        Rates are official currency-per-USD facts: X→USD inverts X's rate, USD→Y uses Y's
+        rate as is, and X→Y goes through USD in two traced steps."""
+        target = self.spec.currency
+        if currency == target:
+            return []
+        legs: list[dict[str, Any]] = []
+        if currency != "USD":
+            if currency not in self.rates:
+                return None
+            legs.append({"from": currency, "to": "USD", "fact": self.rates[currency]})
+        if target != "USD":
+            if target not in self.rates:
+                return None
+            legs.append({"from": "USD", "to": target, "fact": self.rates[target]})
+        return [
+            {
+                "from": leg["from"],
+                "to": leg["to"],
+                "rate": {"fact": str(leg["fact"].pk)},
+                "invert": leg["to"] == "USD",
+            }
+            for leg in legs
+        ]
+
+    def fx_for(self, fact_ids: Iterable[str]) -> list[dict[str, Any]]:
+        """fx entries for the foreign-currency money facts among these."""
+        entries: list[dict[str, Any]] = []
+        for fid in fact_ids:
+            f = self.pool.facts.get(fid)
+            if f is None or f.unit != "money" or not f.currency:
+                continue
+            for entry in self.fx_entries(f.currency) or []:
+                if entry not in entries:
+                    entries.append(entry)
+        return entries
 
     def _mappings(self, geography: str) -> list[MappingState]:
         rows = [m for m in self.mappings if m["geography"] == geography]
         return sorted(rows, key=lambda m: -float(m["confidence"]))
+
+    def _buyer_mappings(self, geography: str) -> list[MappingState]:
+        """Codes of the buyers' industry (business markets): those matching the market."""
+        if self.spec.buyer_type == "b2c":
+            return []
+        return [m for m in self._mappings(geography) if not m["is_niche"]]
+
+    def _seller_mappings(self, geography: str) -> list[MappingState]:
+        """Codes of the sellers' industry: the broader (niche) codes of a business market;
+        every code of a consumer market (mapped to the industry that makes or sells it)."""
+        rows = self._mappings(geography)
+        return rows if self.spec.buyer_type == "b2c" else [m for m in rows if m["is_niche"]]
 
     def slot(
         self,
@@ -195,22 +344,29 @@ class _Builder:
         purpose: str,
         required: bool,
         geography: str | None = None,
+        applies_to: str | None = None,
+        implied_value: str | None = None,
+        max_percent: int | None = None,
     ) -> dict[str, Any]:
-        self.selection.slots.setdefault(
-            key,
-            {
-                "key": key,
-                "label": label,
-                "unit": unit,
-                "currency": self.spec.currency if unit == "money" else None,
-                "geography": geography,
-                "purpose": purpose,
-            },
-        )
+        description: dict[str, Any] = {
+            "key": key,
+            "label": label,
+            "unit": unit,
+            "currency": self.spec.currency if unit == "money" else None,
+            "geography": geography,
+            "purpose": purpose,
+        }
+        if applies_to:
+            description["applies_to"] = applies_to[:400]
+        if implied_value:
+            description["implied_value"] = implied_value[:300]
+        if max_percent is not None:
+            description["max_percent"] = max_percent
+        self.selection.slots.setdefault(key, description)
         return {"key": key, "role": role, "required": required}
 
     def niche_slot(
-        self, geography: str, role: str, used: list[MappingState]
+        self, geography: str, role: str, used: list[MappingState], buyers: list[Fact]
     ) -> list[dict[str, Any]]:
         niche = [m for m in used if m["is_niche"]]
         if not niche:
@@ -226,24 +382,31 @@ class _Builder:
                 f"{self.spec.product}; this is the share of them that belongs to it.",
                 required=True,
                 geography=geography,
+                applies_to=" + ".join(_magnitude(f) for f in buyers),
             )
         ]
 
     # Methods ---------------------------------------------------------------------------------
     def bottom_up(self, geography: str) -> dict[str, Any] | str:
-        mappings = self._mappings(geography)
         g = geo_key(geography)
         used: list[MappingState] = []
         buyers: list[Fact] = []
         if self.spec.buyer_type == "b2c":
             person = self.pool.best(self.pool.items(geography, "official"), _population_rank)
             buyers = [person] if person else []
-        if not buyers:
+        # Buyer-industry counts first; seller-industry establishments are not buyers.
+        for mappings in (self._buyer_mappings(geography), self._mappings(geography)):
+            if buyers:
+                break
             chosen = self.pool.per_code(geography, mappings, _count_rank)
             buyers = [f for f, _ in chosen]
             used = [m for _, m in chosen]
         if not buyers:
             return f"no official count of buyers for {geography}"
+        niche = self.niche_slot(geography, "niche_share", used, buyers)
+        count = f"{sum((f.value for f in buyers), Decimal(0)):,.0f}"
+        shares = f" × adoption_share_{g} / 100" + (f" × niche_share_{g} / 100" if niche else "")
+        implied = f"TAM = {count} buyers{shares} × annual_spend_{g}"
         slots = [
             self.slot(
                 f"annual_spend_{g}",
@@ -253,6 +416,8 @@ class _Builder:
                 purpose=f"Multiplied by the number of buyers: {_labels(buyers)}.",
                 required=True,
                 geography=geography,
+                applies_to=" + ".join(_magnitude(f) for f in buyers),
+                implied_value=implied,
             ),
             self.slot(
                 f"adoption_share_{g}",
@@ -263,88 +428,153 @@ class _Builder:
                 f"{_labels(buyers)}.",
                 required=False,
                 geography=geography,
+                applies_to=" + ".join(_magnitude(f) for f in buyers),
+                implied_value=implied,
             ),
-            *self.niche_slot(geography, "niche_share", used),
+            *niche,
         ]
         return {"facts": {"buyers": [str(f.pk) for f in buyers]}, "slots": slots}
 
     def top_down(self, geography: str) -> dict[str, Any] | str:
-        mappings = self._mappings(geography)
-        chosen = self.pool.per_code(geography, mappings, _money_rank(self.spec.currency))
-        parents = [f for f, _ in chosen]
-        used = [m for _, m in chosen]
-        if not parents and self.spec.buyer_type == "b2c":
-            household = self.pool.best(
-                self.pool.items(geography, "official"), _household_rank(self.spec.currency)
-            )
-            parents = [household] if household else []
-        if not parents:
-            return f"no official industry value in {self.spec.currency} for {geography}"
+        """Buyer industry revenue (or household consumption) × share spent on the product.
+
+        The seller industry is not a parent market here: a vertical product is a tiny,
+        hard-to-guess share of all of it (supply_side uses it, with its own bound)."""
         g = geo_key(geography)
-        slots = [
-            self.slot(
-                f"parent_share_{g}",
-                "niche_share",
-                label=f"Share of the parent industry value spent on the product, {geography}",
-                unit="percent",
-                purpose=f"Share of this value that is spent on {self.spec.product}: "
-                f"{_labels(parents)}.",
-                required=True,
-                geography=geography,
-            ),
-            *self.niche_slot(geography, "segment_share", used),
-        ]
-        return {"facts": {"parent_market": [str(f.pk) for f in parents]}, "slots": slots}
+        product = self.spec.product[:150]
+        if self.spec.buyer_type == "b2c":
+            household = self.pool.best(
+                self.pool.items(geography, "official"), _household_rank(self.currencies)
+            )
+            if household is None:
+                return f"no official household consumption in {self.spec.currency} for {geography}"
+            parents = [household]
+            key, max_percent = f"household_spend_share_{g}", MAX_HOUSEHOLD_SPEND_SHARE
+            label = f"Share of {geography} household consumption spent on {product}"
+        else:
+            chosen = self.pool.per_code(
+                geography, self._buyer_mappings(geography), _money_rank(self.currencies)
+            )
+            if not chosen:
+                return (
+                    f"no official revenue of the buyer industry in {self.spec.currency} for "
+                    f"{geography} (seller-industry codes feed supply_side, not top_down)"
+                )
+            parents = [f for f, _ in chosen]
+            titles = ", ".join(m["title"] for _, m in chosen)
+            key, max_percent = f"buyer_spend_share_{g}", MAX_BUYER_SPEND_SHARE
+            label = f"Share of {geography} {titles[:120]} revenue spent on {product}"
+        parent = _total(parents)
+        slot = self.slot(
+            key,
+            "niche_share",
+            label=label,
+            unit="percent",
+            purpose=f"Share of the buyers' total value that is spent on {self.spec.product}: "
+            f"{_labels(parents)}. A single product category is usually a small share "
+            f"(well under 2% of a business's revenue for one software category).",
+            required=True,
+            geography=geography,
+            applies_to=" + ".join(_magnitude(f) for f in parents),
+            implied_value=f"TAM = {parent} × {key} / 100",
+            max_percent=max_percent,
+        )
+        return {"facts": {"parent_market": [str(f.pk) for f in parents]}, "slots": [slot]}
 
     def supply_side(self, geography: str) -> dict[str, Any] | str:
-        money = _money_rank(self.spec.currency)
-        suppliers = [
-            f
-            for r, f in self.pool.items(geography, "official")
-            if r["source"] == "sec_edgar" and money(f) is not None
-        ]
-        if not suppliers:
-            return f"no supplier revenue for {geography}"
+        """Seller industry revenue × share of that whole industry made up by the product;
+        company revenues from filings when there is no seller-industry value."""
+        g = geo_key(geography)
+        product = self.spec.product[:150]
+        money = _money_rank(self.currencies)
+        chosen = self.pool.per_code(geography, self._seller_mappings(geography), money)
+        if chosen:
+            suppliers = [f for f, _ in chosen]
+            titles = ", ".join(m["title"] for _, m in chosen)
+            if self.spec.buyer_type == "b2c":
+                key, max_percent = f"seller_product_share_{g}", None
+                label = f"Share of {geography} {titles[:120]} revenue from {product}"
+            else:
+                key, max_percent = f"vertical_share_{g}", MAX_VERTICAL_SHARE
+                label = f"Share of all {geography} {titles[:120]} revenue made up by {product}"
+            purpose = (
+                f"Share of the whole seller industry's revenue that comes from "
+                f"{self.spec.product}: {_labels(suppliers)}."
+            )
+        else:
+            suppliers = [
+                f
+                for r, f in self.pool.items(geography, "official")
+                if r["source"] == "sec_edgar" and money(f) is not None
+            ]
+            if not suppliers:
+                return f"no seller-industry or supplier revenue for {geography}"
+            key, max_percent = f"supplier_share_{g}", None
+            label = f"Share of supplier revenue from {product}, {geography}"
+            purpose = (
+                f"Share of these revenues that comes from {self.spec.product}: "
+                f"{_labels(suppliers)}."
+            )
         slot = self.slot(
-            f"supplier_share_{geo_key(geography)}",
+            key,
             "product_share",
-            label=f"Share of supplier revenue from the product, {geography}",
+            label=label,
             unit="percent",
-            purpose=f"Share of these revenues that comes from {self.spec.product}: "
-            f"{_labels(suppliers)}.",
-            required=False,
+            purpose=purpose,
+            required=True,  # industry or company revenue is never the market itself
             geography=geography,
+            applies_to=" + ".join(_magnitude(f) for f in suppliers),
+            implied_value=f"TAM = {_total(suppliers)} × {key} / 100",
+            max_percent=max_percent,
         )
         return {"facts": {"supplier_revenue": [str(f.pk) for f in suppliers]}, "slots": [slot]}
 
     def trade_flow(self, geography: str) -> dict[str, Any] | str:
-        mappings = self._mappings(geography)
-        production = [
-            f for f, _ in self.pool.per_code(geography, mappings, _production_rank(self.spec.currency))
-        ]
-        if not production:
-            return f"no official production value for {geography}"
+        """Physical goods only: production of a goods-producing industry + HS-coded imports −
+        exports. Services and software have no meaningful production + trade balance."""
+        goods = [m for m in self._mappings(geography) if goods_producing(m["system"], m["code"])]
+        if not goods:
+            return (
+                f"not a physical good in {geography}: no agriculture, mining or manufacturing "
+                "code is mapped (trade flow needs HS-coded goods)"
+            )
         trade = [
             f
             for r, f in self.pool.items(geography, "official")
-            if r["source"] == "comtrade" and f.unit == "money" and f.currency == self.spec.currency
+            if r["source"] == "comtrade"
+            and f.unit == "money"
+            and f.currency in self.currencies
+            and f.industry_code is not None
+            and f.industry_code.system.slug == HS_SYSTEM
         ]
         imports = [f for f in trade if "import" in _label(f)]
         exports = [f for f in trade if "export" in _label(f)]
+        if not imports and not exports:
+            return f"no HS-coded import or export value for {geography}"
+        production = [
+            f for f, _ in self.pool.per_code(geography, goods, _production_rank(self.currencies))
+        ]
+        if not production:
+            return f"no official production value of a goods-producing industry for {geography}"
         facts = {"production": [str(f.pk) for f in production]}
         if imports:
             facts["imports"] = [str(f.pk) for f in imports]
         if exports:
             facts["exports"] = [str(f.pk) for f in exports]
+        key = f"trade_share_{geo_key(geography)}"
+        flows = f"({_total(production)} + {_total(imports) if imports else '0'} − "
+        flows += f"{_total(exports) if exports else '0'})"
         slot = self.slot(
-            f"trade_share_{geo_key(geography)}",
+            key,
             "product_share",
             label=f"Share of apparent consumption that is the product, {geography}",
             unit="percent",
             purpose=f"Share of production + imports − exports that is {self.spec.product}: "
             f"{_labels(production + imports + exports)}.",
-            required=False,
+            required=True,  # industry output is broader than the product market
             geography=geography,
+            applies_to=" ; ".join(_magnitude(f) for f in production + imports + exports),
+            implied_value=f"TAM = {flows} × {key} / 100",
         )
         return {"facts": facts, "slots": [slot]}
 
@@ -352,7 +582,7 @@ class _Builder:
         items = [
             (r, f)
             for r, f in self.pool.items(geography, "market_size")
-            if f.unit == "money" and f.currency == self.spec.currency
+            if f.unit == "money" and f.currency in self.currencies
         ]
         ranked = sorted(
             (f for _, f in items),
@@ -368,7 +598,7 @@ class _Builder:
             unit="percent",
             purpose=f"Scope match between {self.spec.product} and the published figure: "
             f"{fact.label[:200]} (tier {fact.tier}).",
-            required=False,
+            required=True,  # a published figure rarely has exactly this scope
             geography=geography,
         )
         return {"facts": {"published_value": [str(fact.pk)]}, "slots": [slot]}
@@ -401,6 +631,9 @@ def select(
                     "formula_id": planned["formula_id"],
                     "geography": geography,
                     **result,
+                    # Conversions for foreign-currency money facts (calculate puts them in
+                    # method_plan["fx"]).
+                    "fx": builder.fx_for(fid for ids in result["facts"].values() for fid in ids),
                 }
             )
         if drafts:

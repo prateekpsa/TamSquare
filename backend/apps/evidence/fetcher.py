@@ -426,7 +426,9 @@ class SafeFetcher:
                 if time.monotonic() > deadline:
                     raise FetchError("fetch deadline exceeded")
                 chunks.append(chunk)
-        log.info("web_fetch", url=redact_url(url), status=200, bytes=size, content_type=content_type)
+        log.info(
+            "web_fetch", url=redact_url(url), status=200, bytes=size, content_type=content_type
+        )
         return FetchedPage(
             url=url,
             status_code=200,
@@ -453,14 +455,14 @@ class SafeFetcher:
         except HTTPStatusError as exc:
             if 400 <= exc.status_code < 500:
                 return None  # no robots.txt: no rules (RFC 9309 §2.3.1.3)
-            parser.disallow_all = True
+            parser.disallow_all = True  # type: ignore[attr-defined]
             return parser
         except DisallowedContentType:
             return None
         except BlockedURL:
             raise
         except FetchError as exc:
-            parser.disallow_all = True  # unreachable: assume complete disallow
+            parser.disallow_all = True  # type: ignore[attr-defined]  # unreachable: disallow
             log.info("robots_unavailable", url=robots_url, error=type(exc).__name__)
             return parser
         parser.parse(page.content.decode("utf-8", errors="replace").splitlines())

@@ -72,4 +72,4 @@ def all_formulas() -> dict[str, Formula]:
 
 def _load() -> None:
     # Importing the modules registers their formulas.
-    from apps.calc.formulas import aggregate, sam, som, tam  # noqa: F401
+    from apps.calc.formulas import aggregate, fx, sam, som, tam  # noqa: F401

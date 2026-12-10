@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
 from apps.calc.engine import CalcError, NodeResult, convert_node, run_formula
+from apps.calc.formulas.aggregate import BLEND_V1, blend_role
 from apps.calc.formulas.registry import all_formulas
 from apps.calc.grading import grade
 from apps.calc.ranges import Range
@@ -173,6 +175,34 @@ def test_divergence_flag_names_a_driver() -> None:
     )
     assert result.divergence_flag  # 96M vs 9B
     assert result.divergence_driver and "method" in result.divergence_driver
+
+
+def test_hundredfold_outlier_is_excluded_from_the_central_value(settings: Any) -> None:
+    near = [MethodOutcome("bottom_up", bottom_up()), MethodOutcome("top_down", top_down())]
+    outlier = MethodOutcome("supply_side", top_down(6 * 10**12))  # 9B vs 96M / 90M
+    tier_d = MethodOutcome("published", top_down(6 * 10**13, tier="D"))
+    result = triangulate([*near, outlier, tier_d], target_year=2026)
+
+    weights = {m.method: m.weight for m in result.methods}
+    assert weights["supply_side"] == 0 and weights["published"] == 0
+    assert weights["bottom_up"] > 0 and weights["top_down"] > 0
+    assert result.range == triangulate(near, target_year=2026).range
+    assert result.divergence_flag  # still flagged, and the driver names the exclusion
+    assert "excluded from the central value" in (result.divergence_driver or "")
+    assert [m.method for m in result.methods if m.note] == ["supply_side"]
+    assert result.notes and "supply-side excluded" in result.notes[0]
+    # The blend.v1 node recomputes from the contributing methods and their weights.
+    blend = {
+        blend_role(m.method, m.raw_weight): [m.range] for m in result.methods if m.raw_weight > 0
+    }
+    assert BLEND_V1.fn(blend).quantized() == result.range
+    # Two methods 100× apart: no way to tell which is the outlier, both stay.
+    pair = triangulate([near[0], outlier], target_year=2026)
+    assert all(m.weight > 0 for m in pair.methods) and not pair.notes
+    # Behind a setting.
+    settings.CALC_TRIANGULATION = {"outlier_exclusion": False}
+    plain = triangulate([*near, outlier], target_year=2026)
+    assert all(m.weight > 0 for m in plain.methods)
 
 
 def test_grades() -> None:

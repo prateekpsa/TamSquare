@@ -3,11 +3,20 @@
 weight = tier weight × freshness weight. Tier D inputs can never move the central value:
 a method whose evidence includes a tier D fact gets weight 0 (it is still shown).
 Methods more than 2× apart flag the estimate and name the input that drives the gap.
+
+Robust central value: when the methods are more than `outlier_trigger_ratio` (10×) apart, a
+plain weighted mean would be set by the most extreme value. The central value is then the
+weighted mean of the methods within `outlier_band_ratio` (3×) of the weighted median of the
+weighted methods; the others get weight 0 with a recorded note (still shown, still flagged).
+The median uses only methods with a positive weight, so tier D still cannot set it. With an
+even split and no method near the middle (e.g. two methods 100× apart) the data cannot say
+which is the outlier, and the plain weighted mean is kept. The weights are what the blend.v1
+node records, so lineage recomputes it from its stored inputs either way.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
@@ -23,6 +32,9 @@ DEFAULTS = {
     "freshness": [(1, "1.0"), (3, "0.8"), (5, "0.5")],
     "freshness_floor": "0.3",
     "divergence_ratio": "2",
+    "outlier_exclusion": True,
+    "outlier_trigger_ratio": "10",
+    "outlier_band_ratio": "3",
 }
 
 
@@ -48,6 +60,7 @@ class WeightedMethod:
     raw_weight: Decimal
     tier: str | None
     age_years: int | None
+    note: str | None = None  # why the weight was set to 0 (outlier), if it was
 
 
 @dataclass(frozen=True)
@@ -57,6 +70,7 @@ class Triangulation:
     divergence_flag: bool
     divergence_driver: str | None
     spread_ratio: Decimal
+    notes: tuple[str, ...] = ()
 
 
 def tier_weight(tier: str | None) -> Decimal:
@@ -85,6 +99,58 @@ def _driver(outlier: MethodOutcome) -> str:
     return f"{value.label} ({role}) in the {outlier.method.replace('_', '-')} method"[:300]
 
 
+def weighted_median(items: list[tuple[Decimal, Decimal]]) -> Decimal:
+    """Weighted median of (value, weight > 0) pairs. When the cumulative weight reaches
+    exactly half at a value, the median is the geometric middle of it and the next value."""
+    ordered = sorted(items)
+    half = CONTEXT.divide(sum((w for _, w in ordered), Decimal(0)), Decimal(2))
+    cumulative = Decimal(0)
+    for i, (value, weight) in enumerate(ordered):
+        cumulative += weight
+        if cumulative > half:
+            return value
+        if cumulative == half and i + 1 < len(ordered):
+            nxt = ordered[i + 1][0]
+            return CONTEXT.sqrt(value * nxt) if value > 0 and nxt > 0 else value
+    return ordered[-1][0]
+
+
+def _exclude_outliers(
+    weighted: list[WeightedMethod], spread: Decimal
+) -> tuple[list[WeightedMethod], tuple[str, ...]]:
+    """Weight 0 for methods more than the band ratio from the weighted median (see module
+    docstring); unchanged when the setting is off, the spread is small or no method is near
+    the median."""
+    cfg = _config()
+    trigger = Decimal(str(cfg["outlier_trigger_ratio"]))
+    band = Decimal(str(cfg["outlier_band_ratio"]))
+    positive = [w for w in weighted if w.raw_weight > 0]
+    if not cfg["outlier_exclusion"] or spread <= trigger or len(positive) < 2:
+        return weighted, ()
+    median = weighted_median([(w.range.base, w.raw_weight) for w in positive])
+    if median <= 0:
+        return weighted, ()
+
+    def inside(w: WeightedMethod) -> bool:
+        return CONTEXT.divide(median, band) <= w.range.base <= median * band
+
+    if not any(inside(w) for w in positive):
+        return weighted, ()
+    notes: list[str] = []
+    out: list[WeightedMethod] = []
+    for w in weighted:
+        if w.raw_weight > 0 and not inside(w):
+            note = (
+                f"{w.method.replace('_', '-')} excluded from the central value: its base "
+                f"{w.range.base:.3g} is more than {band.normalize():f}× from the weighted "
+                f"median of the methods ({median:.3g})"
+            )
+            notes.append(note)
+            w = replace(w, raw_weight=Decimal(0), note=note)
+        out.append(w)
+    return out, tuple(notes)
+
+
 def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulation:
     if not outcomes:
         raise InsufficientEvidence("no method produced a result")
@@ -95,19 +161,14 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
         weighted.append(
             WeightedMethod(o.method, o.node.range, Decimal(0), tw * fw, o.node.worst_tier, age)
         )
-    total_weight = sum((w.raw_weight for w in weighted), Decimal(0))
-    if total_weight <= 0:
+    if sum((w.raw_weight for w in weighted), Decimal(0)) <= 0:
         raise InsufficientEvidence("every method relies on tier D evidence")
+    bases = [o.node.range.base for o in outcomes if o.node.range.base > 0]
+    spread = CONTEXT.divide(max(bases), min(bases)) if len(bases) >= 2 else Decimal(1)
+    weighted, notes = _exclude_outliers(weighted, spread)
+    total_weight = sum((w.raw_weight for w in weighted), Decimal(0))
     weighted = [
-        WeightedMethod(
-            w.method,
-            w.range,
-            quantize(CONTEXT.divide(w.raw_weight, total_weight)),
-            w.raw_weight,
-            w.tier,
-            w.age_years,
-        )
-        for w in weighted
+        replace(w, weight=quantize(CONTEXT.divide(w.raw_weight, total_weight))) for w in weighted
     ]
 
     def wavg(attr: str) -> Decimal:
@@ -117,8 +178,6 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
         )
 
     combined = Range(wavg("low"), wavg("base"), wavg("high")).quantized()
-    bases = [o.node.range.base for o in outcomes if o.node.range.base > 0]
-    spread = CONTEXT.divide(max(bases), min(bases)) if len(bases) >= 2 else Decimal(1)
     flag = spread > Decimal(str(_config()["divergence_ratio"]))
     driver = None
     if flag:
@@ -132,4 +191,12 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
             ),
         )
         driver = _driver(outlier)
-    return Triangulation(combined, tuple(weighted), flag, driver, quantize(spread))
+        excluded = [w.method.replace("_", "-") for w in weighted if w.note]
+        if excluded:
+            band = Decimal(str(_config()["outlier_band_ratio"])).normalize()
+            suffix = (
+                f"; excluded from the central value (more than {band:f}× from the weighted "
+                f"median): {', '.join(excluded)}"
+            )[:200]
+            driver = driver[: 300 - len(suffix)] + suffix
+    return Triangulation(combined, tuple(weighted), flag, driver, quantize(spread), notes)

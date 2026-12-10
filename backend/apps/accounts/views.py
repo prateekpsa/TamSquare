@@ -20,6 +20,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.auth.authentication import enforce_csrf
 from apps.accounts.auth.cookies import REFRESH_COOKIE, clear_auth_cookies, set_auth_cookies
+from apps.accounts.models import User
 from apps.accounts.serializers import LoginSerializer, MeSerializer
 from apps.audit.services import record_event
 from core.exceptions import ApiError
@@ -99,16 +100,20 @@ class LogoutView(_AuthView):
         enforce_csrf(request)
         raw = request.COOKIES.get(REFRESH_COOKIE)
         actor_id = "-"
+        actor = None
         if raw:
             try:
                 token = RefreshToken(raw)  # type: ignore[arg-type]
                 actor_id = str(token.payload.get("user_id", "-"))
                 token.blacklist()
+                # The endpoint authenticates nobody (an expired access cookie must still log
+                # out), so name the actor from the verified refresh token for the audit log.
+                actor = User.objects.filter(pk=actor_id).first()
             except TokenError:
                 pass  # already expired or blacklisted: logging out is still fine
         response = Response(status=status.HTTP_204_NO_CONTENT)
         clear_auth_cookies(response)
-        record_event("auth.logout", "user", actor_id, request=request)
+        record_event("auth.logout", "user", actor_id, actor=actor, request=request)
         return response
 
 

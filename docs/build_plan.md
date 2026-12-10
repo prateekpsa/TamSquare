@@ -10,15 +10,17 @@ Related documents: `architecture.md`, `database_schema.md`, `api_contracts.md`, 
 
 ## Overview
 
-| Phase | Name | Estimate | Gate |
-| --- | --- | --- | --- |
-| 0 | Confirm and document | Week 1 | Architecture, schema, contracts, security and plan approved |
-| 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests |
-| 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage |
-| 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export |
-| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane |
-| 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass |
-| S | MCP server (stretch) | Week 7+ | Tools callable from one MCP client with correct permissions |
+| Phase | Name | Estimate | Gate | Status (10 Dec 2026) |
+| --- | --- | --- | --- | --- |
+| 0 | Confirm and document | Week 1 | Architecture, schema, contracts, security and plan approved | ✅ Built; document approval and problem-statement mapping open |
+| 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests | ✅ Done; gate passed |
+| 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage | 🟡 Built and tested; gate not yet passed (10-question evaluation pending) |
+| 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export | 🟡 Built and unit-tested; browser walkthrough, Playwright and Lighthouse pending |
+| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | ⬜ Not started (needs Entra) |
+| 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass | ⬜ Not started |
+| S | MCP server (stretch) | Week 7+ | Tools callable from one MCP client with correct permissions | ⬜ Not started |
+
+Legend: ✅ done · 🟡 partly done · ⬜ not started.
 
 Phases 1–2 and 3–4 overlap by design: frontend work starts once API contracts are stable.
 
@@ -56,7 +58,7 @@ Progress (10 Dec 2026):
 | 4. Register API keys | Configured in `backend/.env` and tested: Census, BEA, BLS, UN Comtrade, Data Commons, OpenAlex, SEC EDGAR (user-agent contact). Not set yet (not needed for Phase 1): data.gov.in, Companies House, Adzuna, Tavily. Variable names in `backend/.env.example` |
 | 5. Licences and `data_source` seed | Seed file `backend/data/sources/data_sources.json` drafted for 21 sources; each licence still to verify (`licence_verified: false`) |
 | 6. Evaluation set | Template `backend/data/benchmarks/cases.csv` created; reference ranges still to research |
-| 7. Repository skeleton | Done: backend settings skeleton (no apps, not migrated), frontend shell, CI workflows, pre-commit config |
+| 7. Repository skeleton | ✅ Done: backend and frontend skeletons, CI workflows, pre-commit config (apps and migrations followed in Phase 1) |
 
 **Gate:** written approval of the documents; open questions closed or explicitly deferred.
 
@@ -114,11 +116,21 @@ Lineage verified: 2 calc nodes, 2 facts, 3 assumptions. The three assumptions (a
 
 Checks: 107 tests pass; ruff, mypy and bandit clean.
 
+Tests status:
+
+| Test item | Status |
+| --- | --- |
+| Model constraint tests | 🟡 Estimate, Fact and Assumption checks covered; many other CHECK/UNIQUE constraints untested (enforced by the database) |
+| Formula property-based tests | ✅ Ranges, and all 11 registered formulas (added in Phase 2) |
+| Connector cassettes and redaction | 🟡 7 connectors with cassettes; Census Nonemployer cassette not recorded (test skips); no test that keys stay out of logs |
+| Permission matrix | ✅ Every `/api/v1` endpoint × role (added in Phase 2) |
+
 Known gaps:
 
 - NIC 2008 national 5-digit sub-classes (only in a MoSPI PDF; levels 1–4 loaded, derived from ISIC).
-- No official NACE Rev. 2.1 ↔ ISIC concordance loaded.
+- No official NACE Rev. 2.1 ↔ ISIC concordance loaded; no HS ↔ industry concordance.
 - Entra sign-in (deferred per AD-13).
+- Append-only audit uses a trigger, not a separate database role.
 - data.gov.in, Companies House, Adzuna and Tavily keys not set (not needed for Phase 1).
 
 ---
@@ -148,6 +160,33 @@ Tests:
 
 **Gate:** 10 evaluation questions run end to end from the CLI; 100% of displayed numbers resolve to ledger records; no tier D value sets a central value.
 
+Status (10 Dec 2026):
+
+| Task | Status |
+| --- | --- |
+| 1. LLM gateway | ✅ LiteLLM with confidentiality routing (confidential → local Ollama only), versioned prompts, schema validation with one retry |
+| 2. LangGraph graph | ✅ All 10 nodes, Postgres checkpointing, interrupt at code confirmation, resume; `run_estimate` and `run_evaluation` commands |
+| 3. Evidence pipeline | ✅ SearXNG (+ Tavily fallback when keyed), safe fetcher with SSRF controls, Trafilatura, value-in-quote and quote-in-page validation. PDFs skipped (no PDF library) |
+| 4. Published research | ✅ `PublishedReport`, tier C/D by `method_disclosed`, 3-year age rule, scope matching |
+| 5. Assumption proposals | ✅ Ranges and rationale; niche-share assumptions linked to code mappings |
+| 6. SAM/SOM layer | ✅ Segments, SOM settings, both routes, divergence flags; multi-geography sums and FX nodes |
+| 7. Citation validator and narrative | ✅ Placeholders → sanitised HTML; template fallback |
+| 8. Remaining connectors | 🟡 Code written for BLS, Eurostat, OECD, ILOSTAT, UNdata, UN Comtrade, data.gov.in, Companies House, GLEIF, OpenAlex, Adzuna; not registered yet; cassettes partly recorded |
+| 9. Estimate API and SSE | ✅ All `api_contracts.md` §4 endpoints, persisted SSE events with `Last-Event-ID` resume |
+
+Tests: ✅ graph tests with a fake LLM (success, insufficient data, cancellation, resume, out-of-candidate codes); ✅ SSRF suite and prompt-injection fixtures; ✅ citation validator; ✅ confidentiality routing; ✅ API tests and permission matrix. Full backend suite: 491 passed (before Phase 3 additions).
+
+Gate: 🟡 not passed yet.
+
+- First live run (US veterinary PM software, local llama3.1:8b on CPU) completed all 10 steps with lineage verified, but gave a wrong TAM (USD 555.75B): LLM calls timed out at 300 s, and one method used an industry total without a share.
+- Fixed: share required for trade-flow / supply-side / published methods; overlapping parent/child codes removed; local LLM timeout 900 s, context 8192, smaller prompts.
+- Next: re-run the live estimate, then `run_evaluation` on all 10 questions.
+
+Open items:
+
+- No exchange-rate connector, so multi-currency estimates drop foreign-currency figures.
+- Local CPU model is slow (several minutes per LLM call); a hosted no-training model would speed up non-confidential runs.
+
 ---
 
 ## Phase 3 — Web chat app (weeks 4–5)
@@ -173,6 +212,25 @@ Tests:
 - Playwright: sign-in (test identity provider in staging), create estimate, confirm codes, edit an assumption, export Excel, open a fact's source.
 
 **Gate:** a new analyst completes a full estimate and export without help; Lighthouse accessibility score ≥ 90 on main pages.
+
+Status (10 Dec 2026):
+
+| Task | Status |
+| --- | --- |
+| 1. Project, API client | ✅ Cookie auth, CSRF, refresh-on-401, error envelope. API types hand-written (not generated) |
+| 2. Auth and protected routes | ✅ Local sign-in page, loading state, role-aware nav |
+| 3. New estimate and progress | ✅ Zod form, duplicate-submit protection (Idempotency-Key), SSE timeline with reconnect and polling fallback |
+| 4. Code confirmation | ✅ Search, niche flag, confirm; 400/409 handling |
+| 5. Results | ✅ TAM/SAM/SOM cards, range chart, published comparison, divergence warnings |
+| 6. Method tree and fact drawer | ✅ |
+| 7. Assumption editor, SAM/SOM settings | ✅ If-Match, 412 conflict dialog, instant recalculation |
+| 8. Exports menu, published-figure form, sources, audit | ✅ (no templates admin page: templates not built) |
+| 9. Exports backend | 🟡 Excel (with hyperlinked Sources sheet) and lineage JSON done; PDF needs the GTK runtime for WeasyPrint (returns 503 until installed) |
+| 10. Accessibility | 🟡 Built in (labels, focus in dialogs/drawers); not yet audited with Lighthouse |
+
+Tests: ✅ Vitest 23 passing (forms, protected routes, API client, narrative sanitising, assumption conflicts); ✅ exports backend 6 passing; ⬜ Playwright end-to-end not written.
+
+Gate: ⬜ not yet attempted (needs API, worker and web app run together in a browser).
 
 ---
 

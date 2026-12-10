@@ -11,7 +11,7 @@ from typing import Any
 
 from django.core.cache import cache
 from django.core.handlers.asgi import ASGIRequest
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Count, Prefetch, QuerySet
 from django.http import StreamingHttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -40,7 +40,8 @@ from apps.estimates.serializers import (
     method_tree,
     results_for,
 )
-from apps.ledger.models import Assumption
+from apps.ledger.models import Assumption, Fact
+from core.decimal_utils import to_api
 from core.exceptions import ApiError
 from core.models import Measure
 from core.pagination import EnvelopeCursorPagination
@@ -402,3 +403,58 @@ class SomSettingsView(_EditView):
             request=request,
         )
         return Response(_revision_payload(estimate))
+
+
+# --- Top sources for the Excel add-in (api_contracts.md §12) --------------------------------
+
+SOURCES_DEFAULT_LIMIT = 10
+SOURCES_MAX_LIMIT = 50
+
+
+def _sources_limit(request: Request) -> int:
+    raw = request.query_params.get("limit")
+    if raw is None:
+        return SOURCES_DEFAULT_LIMIT
+    try:
+        limit = int(raw)
+    except ValueError:
+        raise ValidationError({"limit": ["Must be an integer."]}) from None
+    if limit < 1:
+        raise ValidationError({"limit": ["Must be at least 1."]})
+    return min(limit, SOURCES_MAX_LIMIT)
+
+
+class EstimateSourcesView(_EstimateView):
+    """Facts used by the current revision's calc inputs: by tier, then by number of nodes."""
+
+    @extend_schema(parameters=[OpenApiParameter("limit", int)])
+    def get(self, request: Request, estimate_id: uuid.UUID) -> Response:
+        estimate = self.get_estimate(request, estimate_id)
+        facts = (
+            Fact.objects.filter(
+                calc_inputs__node__estimate=estimate,
+                calc_inputs__node__revision=estimate.current_revision,
+            )
+            .annotate(uses=Count("calc_inputs__node", distinct=True))
+            .select_related("source")
+            .order_by("tier", "-uses", "label", "pk")[: _sources_limit(request)]
+        )
+        return Response(
+            {
+                "results": [
+                    {
+                        "fact_id": str(f.pk),
+                        "label": f.label,
+                        "value": to_api(f.value),
+                        "unit": f.unit,
+                        "currency": f.currency,
+                        "period": f.period_label,
+                        "geography": f.geography,
+                        "tier": f.tier,
+                        "source_name": f.source.name,
+                        "source_url": f.source_url,
+                    }
+                    for f in facts
+                ]
+            }
+        )

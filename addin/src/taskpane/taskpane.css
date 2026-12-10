@@ -1,0 +1,223 @@
+:root {
+  --fg: #1b1b1b;
+  --muted: #5c5c5c;
+  --bg: #ffffff;
+  --card: #f6f7f8;
+  --border: #d0d4d8;
+  --accent: #0f766e;
+  --accent-fg: #ffffff;
+  --error: #b3261e;
+  --success: #1e6b2f;
+  --focus: #005fb8;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  padding: 12px;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+h3 {
+  font-size: 14px;
+  margin: 12px 0 6px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.card.attention {
+  border-color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+.success {
+  color: var(--success);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  flex: 1;
+}
+
+.field-row {
+  display: flex;
+  gap: 8px;
+}
+
+label {
+  font-weight: 600;
+}
+
+label.checkbox {
+  font-weight: 400;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  text-decoration: underline;
+}
+
+a {
+  color: var(--focus);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+ul.sources li,
+ul.mappings li,
+ul.hits li,
+.card.attention li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+table.results {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+table.results caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+
+table.results th,
+table.results td {
+  text-align: right;
+  padding: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+table.results th[scope="row"],
+table.results thead th:first-child {
+  text-align: left;
+}
+
+.tier {
+  display: inline-block;
+  min-width: 1.6em;
+  text-align: center;
+  font-weight: 700;
+  border-radius: 3px;
+  padding: 0 4px;
+  color: #fff;
+}
+
+.tier-a {
+  background: #1e6b2f;
+}
+
+.tier-b {
+  background: #1f5fa8;
+}
+
+.tier-c {
+  background: #8a5a00;
+}
+
+.tier-d {
+  background: #6b6b6b;
+}
+
+.source-label {
+  flex: 1;
+}
+
+.account {
+  margin-bottom: 12px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

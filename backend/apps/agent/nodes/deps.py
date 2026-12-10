@@ -7,7 +7,8 @@ one of them without touching the graph:
     available_connectors / ingest_series                                 apps.sources
     gather_evidence                                                      apps.evidence.pipeline
     run_calculation                                                      apps.calc.pipeline
-    validate_narrative / store_narrative      apps.agent.citation_validator, apps.estimates.narrative
+    validate_narrative                    apps.agent.citation_validator
+    store_narrative                       apps.estimates.narrative
 """
 
 from __future__ import annotations

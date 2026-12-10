@@ -1,0 +1,128 @@
+"""Celery entry points (Contract 5) and the plain functions behind them.
+
+run_estimate.delay(id)     start the graph; it stops at await_confirmation (codes_proposed)
+resume_estimate.delay(id)  continue after services.confirm_codes
+run_graph(id, auto_confirm=False)   same as run_estimate, synchronous (CLI, tests);
+                                    auto_confirm accepts the proposed codes and finishes
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from celery import shared_task
+from django.db import transaction
+
+from apps.agent.graph import INTERRUPT_BEFORE, build_graph, checkpointer
+from apps.agent.nodes import deps
+from apps.agent.state import initial_state
+from apps.audit.services import record_event
+from apps.estimates.models import CodeMapping, Estimate, EstimateStatus
+from core.logging import get_logger
+
+log = get_logger(__name__)
+
+TERMINAL = frozenset({EstimateStatus.COMPLETED, EstimateStatus.FAILED, EstimateStatus.CANCELLED})
+
+
+def _thread_id(estimate: Estimate) -> str:
+    if not estimate.langgraph_thread_id:
+        estimate.langgraph_thread_id = f"estimate-{estimate.pk}"
+        estimate.save(update_fields=["langgraph_thread_id", "updated_at"])
+    return estimate.langgraph_thread_id
+
+
+def _waiting_for_codes(snapshot: Any) -> bool:
+    return bool(snapshot.next) and tuple(snapshot.next) == INTERRUPT_BEFORE
+
+
+def auto_confirm_codes(estimate: Estimate) -> None:
+    """Accept the agent's proposals as the owner would (CLI --auto-confirm, evaluation)."""
+    from apps.agent.nodes.map_codes import most_specific
+
+    rows = list(
+        CodeMapping.objects.filter(estimate=estimate).select_related("industry_code__system")
+    )
+    groups: dict[tuple[str, str], list[str]] = {}
+    for m in rows:
+        groups.setdefault((m.geography, m.industry_code.system.slug), []).append(
+            m.industry_code.code
+        )
+    keep = {g: most_specific(codes) for g, codes in groups.items()}
+    # A code is confirmed only if no more specific code of it is mapped for that geography.
+    ids = [
+        m.pk
+        for m in rows
+        if not m.confirmed
+        and m.industry_code.code in keep[(m.geography, m.industry_code.system.slug)]
+    ]
+    with transaction.atomic():
+        CodeMapping.objects.filter(pk__in=ids).update(
+            confirmed=True, confirmed_by=estimate.created_by
+        )
+        deps.set_status(estimate, EstimateStatus.RUNNING)
+        record_event(
+            "estimate.codes_confirmed",
+            "estimate",
+            str(estimate.pk),
+            actor=estimate.created_by,
+            data={"auto_confirm": True},
+        )
+
+
+def run_graph(
+    estimate_id: str, *, auto_confirm: bool = False, resume: bool = False
+) -> dict[str, Any]:
+    """Run (or continue) the graph for one estimate; returns the final graph state values.
+
+    Stops at the code-confirmation interrupt unless auto_confirm (or resume, used after
+    services.confirm_codes) is set. A run that stopped inside a step resumes from its last
+    checkpoint without redoing earlier steps.
+    """
+    estimate = Estimate.objects.get(pk=estimate_id)
+    if estimate.status in TERMINAL:
+        log.info("agent_run_skipped", estimate=estimate_id, status=estimate.status)
+        return {}
+    config = {"configurable": {"thread_id": _thread_id(estimate)}}
+    with checkpointer() as saver:
+        graph = build_graph(saver)
+        snapshot = graph.get_state(config)
+        if not snapshot.values:
+            graph.invoke(initial_state(str(estimate.pk)), config)
+        elif snapshot.next and not _waiting_for_codes(snapshot):
+            graph.invoke(None, config)  # continue after a crash inside a step
+        snapshot = graph.get_state(config)
+        if _waiting_for_codes(snapshot) and (auto_confirm or resume):
+            estimate.refresh_from_db()
+            if estimate.status == EstimateStatus.AWAITING_CONFIRMATION and auto_confirm:
+                auto_confirm_codes(estimate)
+            if estimate.status == EstimateStatus.AWAITING_CONFIRMATION and not auto_confirm:
+                log.info("agent_resume_waiting", estimate=estimate_id)
+                return dict(snapshot.values)
+            graph.invoke(None, config)
+            snapshot = graph.get_state(config)
+        return dict(snapshot.values)
+
+
+def resume_graph(estimate_id: str) -> dict[str, Any]:
+    return run_graph(estimate_id, resume=True)
+
+
+def _safely(fn: Any, estimate_id: str) -> None:
+    try:
+        fn(estimate_id)
+    except Exception:
+        log.exception("agent_run_failed", estimate=estimate_id)
+        estimate = Estimate.objects.filter(pk=estimate_id).first()
+        if estimate is not None and estimate.status not in TERMINAL:
+            deps.set_status(estimate, EstimateStatus.FAILED, error_code="internal_error")
+
+
+@shared_task(name="agent.run_estimate")
+def run_estimate(estimate_id: str) -> None:
+    _safely(run_graph, estimate_id)
+
+
+@shared_task(name="agent.resume_estimate")
+def resume_estimate(estimate_id: str) -> None:
+    _safely(resume_graph, estimate_id)

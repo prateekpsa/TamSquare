@@ -3,6 +3,8 @@
 Connectors are chosen by geography (only those present in the source registry); each query
 goes through apps.sources.ingest.ingest, which snapshots the response and records ledger
 facts. One failing source is recorded in the step detail and the step continues.
+Official exchange rates (World Bank, local currency per USD) are fetched for the currencies
+the estimate needs to convert (see fx_targets); binding turns them into plan fx entries.
 """
 
 from __future__ import annotations
@@ -17,7 +19,9 @@ from apps.agent.nodes.common import StepOutput, check_cancelled, market_spec
 from apps.agent.nodes.map_codes import EU_COUNTRIES
 from apps.agent.state import AgentState, FactRef, MappingState
 from apps.estimates.models import Estimate
+from apps.ledger.models import Fact
 from apps.sources.connectors.base import SeriesQuery
+from apps.sources.connectors.world_bank import EXCHANGE_RATE, country_for_currency, currency_of
 from apps.taxonomy.models import IndustryCode
 from apps.taxonomy.services import crosswalk
 from core.logging import get_logger
@@ -64,7 +68,7 @@ def _queries(
     if slug == "data_commons":
         return [(SeriesQuery(geography), None)]
     if slug in TRADE_SOURCES:
-        out = []
+        out: list[tuple[SeriesQuery, str | None]] = []
         for m in mappings:
             code = IndustryCode.objects.filter(system__slug=m["system"], code=m["code"]).first()
             if code is None:
@@ -73,6 +77,40 @@ def _queries(
                 out.append((SeriesQuery(geography, "hs_2022", row.to_code.code), m["code"]))
         return out
     return [(SeriesQuery(geography, m["system"], m["code"]), m["code"]) for m in mappings]
+
+
+def fx_targets(spec: MarketSpec) -> dict[str, str]:
+    """Currency → country to query for its official rate (local currency per USD).
+
+    Every geography's currency other than the estimate's, and the estimate currency itself
+    when it is not USD (for USD facts, and for cross rates via USD)."""
+    targets: dict[str, str] = {}
+    wanted = [(currency_of(g), country_of(g)) for g in spec.geographies]
+    if spec.currency != "USD":
+        home = next((c for cur, c in wanted if cur == spec.currency), None)
+        wanted.append((spec.currency, home or country_for_currency(spec.currency) or ""))
+    for currency, country in wanted:
+        if currency and currency != "USD" and country:
+            targets.setdefault(currency, country)
+    return targets
+
+
+def _ingest(
+    slug: str, query: SeriesQuery, geography: str, failures: list[dict[str, str]]
+) -> list[Fact] | None:
+    """Facts from one query, or None (failure recorded) when the source fails."""
+    try:
+        return deps.ingest_series(slug, query)
+    except Exception as exc:
+        log.warning("agent_source_failed", source=slug, error=type(exc).__name__)
+        failures.append(
+            {
+                "source": slug,
+                "geography": geography,
+                "error": f"{type(exc).__name__}: {str(exc)[:200]}",
+            }
+        )
+        return None
 
 
 def run(estimate: Estimate, state: AgentState) -> StepOutput:
@@ -94,17 +132,8 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
                 continue  # world_bank already gave the consumer series
             for query, code in _queries(slug, geography, spec, mappings):
                 check_cancelled(estimate)
-                try:
-                    found = deps.ingest_series(slug, query)
-                except Exception as exc:
-                    log.warning("agent_source_failed", source=slug, error=type(exc).__name__)
-                    failures.append(
-                        {
-                            "source": slug,
-                            "geography": geography,
-                            "error": f"{type(exc).__name__}: {str(exc)[:200]}",
-                        }
-                    )
+                found = _ingest(slug, query, geography, failures)
+                if found is None:
                     continue
                 if found and slug not in used:
                     used.append(slug)
@@ -122,5 +151,28 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
                             code=code,
                         )
                     )
-    detail: dict[str, Any] = {"sources": used, "facts": len(facts), "failures": failures}
+    fx_rates: dict[str, str] = {}
+    if "world_bank" in available:
+        for currency, country in fx_targets(spec).items():
+            check_cancelled(estimate)
+            query = SeriesQuery(country, year=spec.target_year, measures=(EXCHANGE_RATE,))
+            for fact in _ingest("world_bank", query, country, failures) or []:
+                fx_rates[currency] = str(fact.pk)
+                if str(fact.pk) not in seen:
+                    seen.add(str(fact.pk))
+                    facts.append(
+                        FactRef(
+                            id=str(fact.pk),
+                            geography=country,
+                            category="official",
+                            source="world_bank",
+                            code=None,
+                        )
+                    )
+    detail: dict[str, Any] = {
+        "sources": used,
+        "facts": len(facts),
+        "failures": failures,
+        "fx_rates": fx_rates,
+    }
     return StepOutput(update={"facts": facts}, detail=detail)

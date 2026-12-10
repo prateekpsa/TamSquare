@@ -20,6 +20,7 @@ from apps.sources.connectors.base import BaseConnector, FactDraft, RawResponse, 
 from apps.sources.models import DataSource
 from apps.sources.registry import get_connector
 from apps.taxonomy.models import IndustryCode
+from core.decimal_utils import quantize
 from core.logging import get_logger
 from core.storage import get_storage
 
@@ -107,8 +108,15 @@ def ingest(slug: str, query: SeriesQuery, connector: BaseConnector | None = None
     return result
 
 
-# Unit scales sources publish in ($1,000s, ₹ lakhs, ₹ crore, $ billions); labels name them.
-KNOWN_SCALES = (Decimal(1), Decimal(1000), Decimal(100_000), Decimal(10_000_000), Decimal(10**9))
+# Unit scales sources publish in ($1,000s, ₹ lakhs, millions, ₹ crore, $ billions).
+KNOWN_SCALES = (
+    Decimal(1),
+    Decimal(1000),
+    Decimal(100_000),
+    Decimal(10**6),
+    Decimal(10_000_000),
+    Decimal(10**9),
+)
 
 
 def verify_fact(fact: Fact) -> bool:
@@ -124,4 +132,5 @@ def verify_fact(fact: Fact) -> bool:
             ",", ""
         )
     )
-    return any(stored * scale == fact.value for scale in KNOWN_SCALES)
+    # Facts are stored with 6 decimals (ledger.services quantizes on create).
+    return any(quantize(stored * scale) == fact.value for scale in KNOWN_SCALES)

@@ -80,7 +80,16 @@ Tests: a permission test matrix covers every endpoint × role × ownership case 
 
 ### 4.3 Excel add-in and MCP (bearer tokens)
 
-Not available yet: bearer tokens depend on Entra ID, which is planned (AD-13).
+**Current: interim local bearer mode for the Excel add-in** (AD-14, `api_contracts.md` §2.2). MCP bearer access still waits for Entra.
+
+- The add-in signs in with the same local email + password (`POST /auth/addin/token`): same generic `401`, `auth` throttle (30/minute per IP) and audit events (`auth.login` / `auth.login_failed` with `{"client": "addin"}`) as the web sign-in.
+- The backend returns an access token (10 minutes) and a refresh token (8 hours) in the response body (`Cache-Control: no-store`). `POST /auth/addin/refresh` rotates the refresh token and blacklists the used one; reuse returns `401`.
+- Add-in tokens have their own token types (`addin_access`, `addin_refresh`) and audience (`aud: tamsquare-addin`). Bearer authentication accepts only add-in access tokens, and cookie authentication rejects them, so a stolen cookie token cannot be replayed as a bearer token and vice versa.
+- The add-in keeps tokens in memory only (never `localStorage`, `sessionStorage` or Office settings) and signs in again when the task pane reloads.
+- Bearer requests skip CSRF; a request carrying both `Authorization: Bearer` and the `tam_access` cookie returns `401`.
+- Code: `apps/accounts/auth/bearer.py`, `apps/accounts/addin_views.py`.
+
+**Planned: Entra ID** (replaces the local add-in tokens; AD-13, AD-14):
 
 - Office SSO (`OfficeRuntime.auth.getAccessToken`) obtains an Entra token for this API's app registration; MCP clients use Entra OAuth.
 - The API validates signature (JWKS, cached), issuer, audience, tenant ID, expiry and `scp`/`roles` on every request.
@@ -91,6 +100,7 @@ Not available yet: bearer tokens depend on Entra ID, which is planned (AD-13).
 
 - Web app is served from the same origin as the API: no CORS needed.
 - The Excel add-in origin is the only allowed cross-origin caller: `CORS_ALLOWED_ORIGINS` lists its exact HTTPS origin; `CORS_ALLOW_CREDENTIALS=False` (bearer only). Wildcards are never used.
+- Set the add-in origins in `ADDIN_ALLOWED_ORIGINS` (local default `https://localhost:3000`). CORS applies to `/api/v1/` only, with methods `GET`, `POST`, `PATCH`, `PUT` and headers `Authorization`, `Content-Type`, `Idempotency-Key`.
 
 ---
 

@@ -1,0 +1,81 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - sdmx.ilo.org
+    method: GET
+    uri: https://sdmx.ilo.org/rest/data/ILO,DF_EMP_TEMP_SEX_EC2_NB,1.0/FRA.A.EMP_TEMP_NB.SEX_T.EC2_ISIC4_J62?dimensionAtObservation=AllDimensions&format=jsondata&lastNObservations=5
+  response:
+    body:
+      string: "{\"meta\":{\"schema\":\"https://raw.githubusercontent.com/sdmx-twg/sdmx-json/master/data-message/tools/schemas/2.0.0/sdmx-json-data-schema.json\",\"id\":\"a7bbe38b-aa96-4714-900b-55080afc7684\",\"prepared\":\"2026-12-10T14:56:25Z\",\"test\":false,\"contentLanguages\":[\"en\",\"en-GB\"],\"sender\":{\"id\":\"ILO\",\"name\":\"ILOSTAT\",\"names\":{\"en\":\"ILOSTAT\"}}},\"data\":{\"dataSets\":[{\"structure\":0,\"action\":\"Information\",\"links\":[{\"urn\":\"urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ILO:EMP_TEMP_SEX_EC2_NB(1.0)\",\"rel\":\"DataStructure\"}],\"annotations\":[0,1,2,3,4,5],\"observations\":{\"0:0:0:0:0:0\":[511.679,null,0,0,0,0,0,null,null,0,null,null],\"0:0:0:0:0:1\":[499.167,null,0,0,0,0,0,null,null,0,null,null],\"0:0:0:0:0:2\":[547.433,null,0,0,0,0,0,null,null,0,null,null],\"0:0:0:0:0:3\":[563.344,null,0,0,0,0,0,null,null,0,null,null],\"0:0:0:0:0:4\":[616.699,null,0,0,0,0,0,null,null,0,null,null]}}],\"structures\":[{\"name\":\"Employment
+        by sex and economic activity - ISIC level 2\",\"names\":{\"en\":\"Employment
+        by sex and economic activity - ISIC level 2\"},\"description\":\"<strong>With\_the\_aim\_of\_promoting\_international\_comparability,\_statistics\_presented\_on\_ILOSTAT\_are\_based\_on\_standard\_international\_definitions\_wherever\_feasible\_and\_may\_differ\_from\_official\_national\_figures.\_</strong>This\_series\_is\_based\_on\_the\_13th\_ICLS\_definitions.\_For\_time\_series\_comparability,\_it\_includes\_countries\_that\_have\_implemented\_the\_19th\_ICLS\_standards,\_for\_which\_data\_are\_also\_available\_in\_the\_Work\_Statistics\_--\_19th\_ICLS\_(WORK)\_database.\_The\_employed\_comprise\_all\_persons\_of\_working\_age\_who,\_during\_a\_specified\_brief\_period,\_were\_in\_one\_of\_the\_following\_categories:\_a)\_paid\_employment\_(whether\_at\_work\_or\_with\_a\_job\_but\_not\_at\_work);\_or\_b)\_self-employment\_(whether\_at\_work\_or\_with\_an\_enterprise\_but\_not\_at\_work).\_Data\_disaggregated\_by\_economic\_activity\_are\_provided\_according\_to\_the\_latest\_version\_of\_the\_International\_Standard\_Industrial\_Classification\_of\_All\_Economic\_Activities\_(ISIC)\_available\_for\_that\_year.\_Data\_may\_have\_been\_regrouped\_from\_national\_classifications,\_which\_may\_not\_be\_strictly\_compatible\_with\_ISIC.\_For\_more\_information,\_refer\_to\_the\_<a\_href\_=\_\\\"https://ilostat.ilo.org/databases/lfs/description/\\\">Labour\_Force\_Statistics\_(LFS\_and\_STLFS)\_database\_description</a>.\",\"descriptions\":{\"en\":\"<strong>With\_the\_aim\_of\_promoting\_international\_comparability,\_statistics\_presented\_on\_ILOSTAT\_are\_based\_on\_standard\_international\_definitions\_wherever\_feasible\_and\_may\_differ\_from\_official\_national\_figures.\_</strong>This\_series\_is\_based\_on\_the\_13th\_ICLS\_definitions.\_For\_time\_series\_comparability,\_it\_includes\_countries\_that\_have\_implemented\_the\_19th\_ICLS\_standards,\_for\_which\_data\_are\_also\_available\_in\_the\_Work\_Statistics\_--\_19th\_ICLS\_(WORK)\_database.\_The\_employed\_comprise\_all\_persons\_of\_working\_age\_who,\_during\_a\_specified\_brief\_period,\_were\_in\_one\_of\_the\_following\_categories:\_a)\_paid\_employment\_(whether\_at\_work\_or\_with\_a\_job\_but\_not\_at\_work);\_or\_b)\_self-employment\_(whether\_at\_work\_or\_with\_an\_enterprise\_but\_not\_at\_work).\_Data\_disaggregated\_by\_economic\_activity\_are\_provided\_according\_to\_the\_latest\_version\_of\_the\_International\_Standard\_Industrial\_Classification\_of\_All\_Economic\_Activities\_(ISIC)\_available\_for\_that\_year.\_Data\_may\_have\_been\_regrouped\_from\_national\_classifications,\_which\_may\_not\_be\_strictly\_compatible\_with\_ISIC.\_For\_more\_information,\_refer\_to\_the\_<a\_href\_=\_\\\"https://ilostat.ilo.org/databases/lfs/description/\\\">Labour\_Force\_Statistics\_(LFS\_and\_STLFS)\_database\_description</a>.\"},\"dimensions\":{\"dataSet\":[],\"series\":[],\"observation\":[{\"id\":\"REF_AREA\",\"name\":\"Reference
+        area\",\"names\":{\"en\":\"Reference area\"},\"keyPosition\":0,\"roles\":[\"REF_AREA\"],\"values\":[{\"id\":\"FRA\",\"order\":191,\"name\":\"France\",\"names\":{\"en\":\"France\"},\"annotations\":[6,7,8,9,10,11]}]},{\"id\":\"FREQ\",\"name\":\"Frequency\",\"names\":{\"en\":\"Frequency\"},\"keyPosition\":1,\"roles\":[\"FREQ\"],\"values\":[{\"id\":\"A\",\"order\":1,\"name\":\"Annual\",\"names\":{\"en\":\"Annual\"},\"annotations\":[12]}]},{\"id\":\"MEASURE\",\"name\":\"Measure\",\"names\":{\"en\":\"Measure\"},\"keyPosition\":2,\"roles\":[\"MEASURE\"],\"values\":[{\"id\":\"EMP_TEMP_NB\",\"order\":91,\"name\":\"Employment
+        (previous ILO definition - ICLS13)\",\"names\":{\"en\":\"Employment (previous
+        ILO definition - ICLS13)\"},\"annotations\":[13,14]}]},{\"id\":\"SEX\",\"name\":\"Sex\",\"names\":{\"en\":\"Sex\"},\"keyPosition\":3,\"roles\":[\"SEX\"],\"values\":[{\"id\":\"SEX_T\",\"order\":0,\"name\":\"Total\",\"names\":{\"en\":\"Total\"},\"annotations\":[15,16]}]},{\"id\":\"EC2\",\"name\":\"Economic
+        activity - ISIC level 2\",\"names\":{\"en\":\"Economic activity - ISIC level
+        2\"},\"keyPosition\":4,\"roles\":[\"EC2\"],\"values\":[{\"id\":\"EC2_ISIC4_J62\",\"order\":57,\"name\":\"62
+        - Computer programming, consultancy and related activities\",\"names\":{\"en\":\"62
+        - Computer programming, consultancy and related activities\"},\"parent\":\"EC2_ISIC4\",\"annotations\":[17,18]}]},{\"id\":\"TIME_PERIOD\",\"name\":\"Time
+        period\",\"names\":{\"en\":\"Time period\"},\"keyPosition\":5,\"roles\":[\"TIME_PERIOD\"],\"values\":[{\"start\":\"2021-01-01T00:00:00\",\"end\":\"2021-12-31T23:59:59\",\"id\":\"2021\",\"name\":\"2021\",\"names\":{\"en-GB\":\"2021\"}},{\"start\":\"2022-01-01T00:00:00\",\"end\":\"2022-12-31T23:59:59\",\"id\":\"2022\",\"name\":\"2022\",\"names\":{\"en-GB\":\"2022\"}},{\"start\":\"2023-01-01T00:00:00\",\"end\":\"2023-12-31T23:59:59\",\"id\":\"2023\",\"name\":\"2023\",\"names\":{\"en-GB\":\"2023\"}},{\"start\":\"2024-01-01T00:00:00\",\"end\":\"2024-12-31T23:59:59\",\"id\":\"2024\",\"name\":\"2024\",\"names\":{\"en-GB\":\"2024\"}},{\"start\":\"2025-01-01T00:00:00\",\"end\":\"2025-12-31T23:59:59\",\"id\":\"2025\",\"name\":\"2025\",\"names\":{\"en-GB\":\"2025\"}}]}]},\"attributes\":{\"dataSet\":[],\"dimensionGroup\":[],\"series\":[],\"observation\":[{\"id\":\"OBS_STATUS\",\"name\":\"Observation
+        status\",\"names\":{\"en\":\"Observation status\"},\"roles\":[\"OBS_STATUS\"],\"relationship\":{\"observation\":{}},\"values\":[]},{\"id\":\"UNIT_MEASURE_TYPE\",\"name\":\"Unit
+        of measure type\",\"names\":{\"en\":\"Unit of measure type\"},\"roles\":[\"UNIT_MEASURE_TYPE\"],\"relationship\":{\"dimensions\":[\"MEASURE\"]},\"values\":[{\"id\":\"NB\",\"order\":0,\"name\":\"Number\",\"names\":{\"en\":\"Number\"},\"annotations\":[12]}]},{\"id\":\"UNIT_MEASURE\",\"name\":\"Unit
+        of measure\",\"names\":{\"en\":\"Unit of measure\"},\"roles\":[\"UNIT_MEASURE\"],\"relationship\":{\"dimensions\":[\"MEASURE\"]},\"values\":[{\"id\":\"PS\",\"order\":0,\"name\":\"Persons\",\"names\":{\"en\":\"Persons\"},\"annotations\":[12]}]},{\"id\":\"UNIT_MULT\",\"name\":\"Unit
+        multiplier\",\"names\":{\"en\":\"Unit multiplier\"},\"roles\":[\"UNIT_MULT\"],\"relationship\":{\"dimensions\":[\"MEASURE\"]},\"values\":[{\"id\":\"3\",\"order\":1,\"name\":\"Thousands\",\"names\":{\"en\":\"Thousands\"},\"annotations\":[19]}]},{\"id\":\"SOURCE\",\"name\":\"Source\",\"names\":{\"en\":\"Source\"},\"roles\":[\"SOURCE\"],\"relationship\":{\"dimensions\":[\"REF_AREA\",\"MEASURE\",\"TIME_PERIOD\"]},\"values\":[{\"value\":\"LFS
+        - Enqu\xEAte sur l'emploi\"}]},{\"id\":\"NOTE_SOURCE\",\"name\":\"Source Notes\",\"names\":{\"en\":\"Source
+        Notes\"},\"roles\":[\"NOTE_SOURCE\"],\"relationship\":{\"dimensions\":[\"REF_AREA\",\"MEASURE\",\"TIME_PERIOD\"]},\"values\":[{\"value\":\"Repository:
+        ILO-STATISTICS - Micro data processing\"}]},{\"id\":\"NOTE_INDICATOR\",\"name\":\"Indicator
+        Notes\",\"names\":{\"en\":\"Indicator Notes\"},\"roles\":[\"NOTE_INDICATOR\"],\"relationship\":{\"dimensions\":[\"REF_AREA\",\"MEASURE\",\"TIME_PERIOD\"]},\"values\":[]},{\"id\":\"NOTE_CLASSIF\",\"name\":\"Classification
+        Notes\",\"names\":{\"en\":\"Classification Notes\"},\"roles\":[\"NOTE_CLASSIF\"],\"relationship\":{\"observation\":{}},\"values\":[]},{\"id\":\"DECIMALS\",\"name\":\"Decimals\",\"names\":{\"en\":\"Decimals\"},\"roles\":[\"DECIMALS\"],\"relationship\":{\"observation\":{}},\"values\":[{\"id\":\"1\",\"order\":1,\"name\":\"1\",\"names\":{\"en\":\"1\"},\"annotations\":[20]}]},{\"id\":\"UPPER_BOUND\",\"name\":\"Upper
+        bound of Observation Value\",\"names\":{\"en\":\"Upper bound of Observation
+        Value\"},\"roles\":[\"UPPER_BOUND\"],\"relationship\":{\"observation\":{}},\"values\":[]},{\"id\":\"LOWER_BOUND\",\"name\":\"Lower
+        bound of Observation Value\",\"names\":{\"en\":\"Lower bound of Observation
+        Value\"},\"roles\":[\"LOWER_BOUND\"],\"relationship\":{\"observation\":{}},\"values\":[]}]},\"annotations\":[{\"title\":\"24/11/2026
+        07:34:33\",\"type\":\"LAST_UPDATE\"},{\"title\":\"EC2\",\"type\":\"LAYOUT_COLUMN\"},{\"title\":\"REF_AREA,SEX,TIME_PERIOD\",\"type\":\"LAYOUT_ROW\"},{\"title\":\"FREQ=A,endPeriod=2025-12-31,EC2=EC2_ISIC4_TOTAL+EC2_ISIC4_A01+EC2_ISIC4_A02+EC2_ISIC4_A03+EC2_ISIC4_B05+EC2_ISIC4_B06+EC2_ISIC4_B07+EC2_ISIC4_B08+EC2_ISIC4_B09+EC2_ISIC4_C10+EC2_ISIC4_C11+EC2_ISIC4_C12+EC2_ISIC4_C13+EC2_ISIC4_C14+EC2_ISIC4_C15+EC2_ISIC4_C16+EC2_ISIC4_C17+EC2_ISIC4_C18+EC2_ISIC4_C19+EC2_ISIC4_C20+EC2_ISIC4_C21+EC2_ISIC4_C22+EC2_ISIC4_C23+EC2_ISIC4_C24+EC2_ISIC4_C25+EC2_ISIC4_C26+EC2_ISIC4_C27+EC2_ISIC4_C28+EC2_ISIC4_C29+EC2_ISIC4_C30+EC2_ISIC4_C31+EC2_ISIC4_C32+EC2_ISIC4_C33+EC2_ISIC4_D35+EC2_ISIC4_E36+EC2_ISIC4_E37+EC2_ISIC4_E38+EC2_ISIC4_E39+EC2_ISIC4_F41+EC2_ISIC4_F42+EC2_ISIC4_F43+EC2_ISIC4_G45+EC2_ISIC4_G46+EC2_ISIC4_G47+EC2_ISIC4_H49+EC2_ISIC4_H50+EC2_ISIC4_H51+EC2_ISIC4_H52+EC2_ISIC4_H53+EC2_ISIC4_I55+EC2_ISIC4_I56+EC2_ISIC4_J58+EC2_ISIC4_J59+EC2_ISIC4_J60+EC2_ISIC4_J61+EC2_ISIC4_J62+EC2_ISIC4_J63+EC2_ISIC4_K64+EC2_ISIC4_K65+EC2_ISIC4_K66+EC2_ISIC4_L68+EC2_ISIC4_M69+EC2_ISIC4_M70+EC2_ISIC4_M71+EC2_ISIC4_M72+EC2_ISIC4_M73+EC2_ISIC4_M74+EC2_ISIC4_M75+EC2_ISIC4_N77+EC2_ISIC4_N78+EC2_ISIC4_N79+EC2_ISIC4_N80+EC2_ISIC4_N81+EC2_ISIC4_N82+EC2_ISIC4_O84+EC2_ISIC4_P85+EC2_ISIC4_Q86+EC2_ISIC4_Q87+EC2_ISIC4_Q88+EC2_ISIC4_R90+EC2_ISIC4_R91+EC2_ISIC4_R92+EC2_ISIC4_R93+EC2_ISIC4_S94+EC2_ISIC4_S95+EC2_ISIC4_S96+EC2_ISIC4_T97+EC2_ISIC4_T98+EC2_ISIC4_U99+EC2_ISIC4_X,SEX=SEX_T,LASTNOBSERVATIONS=1\",\"type\":\"DEFAULT\"},{\"title\":\"169500\",\"type\":\"ORDER\"},{\"title\":\"830500\",\"type\":\"SEARCH_WEIGHT\"},{\"type\":\"ORDER\",\"text\":\"10360\",\"texts\":{\"en\":\"10360\"}},{\"title\":\"N\",\"type\":\"GROUP\"},{\"title\":\"FR\",\"type\":\"ISO2Code\"},{\"title\":\"250\",\"type\":\"M49Code\"},{\"title\":\"X60\",\"type\":\"ILO_REGION\"},{\"title\":\"X05\",\"type\":\"WB_INCOME_GROUP\"},{\"title\":\"20\",\"type\":\"ORDER\"},{\"title\":\"1600\",\"type\":\"ORDER\"},{\"type\":\"NAME_COMPLEMENT\"},{\"title\":\"10010\",\"type\":\"ORDER\"},{\"title\":\"Y\",\"type\":\"IS_TOTAL\"},{\"title\":\"18020\",\"type\":\"ORDER\"},{\"title\":\"N\",\"type\":\"IS_TOTAL\"},{\"title\":\"40\",\"type\":\"ORDER\"},{\"title\":\"1\",\"type\":\"ORDER\"}],\"dataSets\":[0]}]},\"errors\":[]}"
+    headers:
+      alt-svc:
+      - h3=":443"; ma=86400
+      cache-control:
+      - no-store,no-cache
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a67d18998b48a82d-DEL
+      connection:
+      - keep-alive
+      content-language:
+      - en,en-GB
+      content-length:
+      - '10210'
+      content-type:
+      - application/vnd.sdmx.data+json; charset=utf-8; version=2
+      date:
+      - Thu, 10 Dec 2026 14:56:25 GMT
+      pragma:
+      - no-cache
+      server:
+      - cloudflare
+      set-cookie:
+      - frontier-backend-https=srv-hematite-dmz; path=/; HttpOnly; Secure
+      - __cf_bm=WfvOrYGVchzVeoJ.0OfYb6j8mtRVwwIi99HiUVeLiEM-1796914584.562184-1.0.1.1-jAPvLO9kVf2LTDx3dpWAKKoyRW5qd96t418TW0rlQ7liziZB2LUp70cqTcQYRROYo0U5fE7zXlOqI8iRd75_j84ZIHzgrhnoSk0XgNOydrY973OcYaZaflYQ1ZZ_xRva;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=ilo.org; Expires=Thu,
+        10 Dec 2026 15:26:25 GMT
+      strict-transport-security:
+      - max-age=31536000
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept,Accept-Encoding
+      x-powered-by:
+      - ASP.NET
+    status:
+      code: 200
+      message: OK
+version: 1

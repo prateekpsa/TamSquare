@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      Add-in CSP (security.md §8). frame-ancestors cannot be set in a meta tag; the production host
+      must send it as a header limited to Office origins. connect-src is filled in at build time with
+      the API origin.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="<%= csp %>" />
+    <title>TamSquare</title>
+    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+    <link rel="stylesheet" href="taskpane.css" />
+  </head>
+  <body>
+    <div id="root"><main><p class="muted">Loading TamSquare…</p></main></div>
+  </body>
+</html>

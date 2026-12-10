@@ -59,8 +59,51 @@ INDICATORS: dict[str, Indicator] = {
 _GEO_ALIASES = {"GR": "EL", "GB": "UK", "EU": "EU27_2020"}
 # Countries SBS covers: EU-27, EFTA, and candidate / neighbouring countries that report.
 COVERED = frozenset(
-    "AT BE BG HR CY CZ DK EE FI FR DE EL HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE "
-    "NO IS CH LI UK ME MK AL RS TR BA XK UA MD GE EU27_2020".split()
+    [
+        "AT",
+        "BE",
+        "BG",
+        "HR",
+        "CY",
+        "CZ",
+        "DK",
+        "EE",
+        "FI",
+        "FR",
+        "DE",
+        "EL",
+        "HU",
+        "IE",
+        "IT",
+        "LV",
+        "LT",
+        "LU",
+        "MT",
+        "NL",
+        "PL",
+        "PT",
+        "RO",
+        "SK",
+        "SI",
+        "ES",
+        "SE",
+        "NO",
+        "IS",
+        "CH",
+        "LI",
+        "UK",
+        "ME",
+        "MK",
+        "AL",
+        "RS",
+        "TR",
+        "BA",
+        "XK",
+        "UA",
+        "MD",
+        "GE",
+        "EU27_2020",
+    ]
 )
 
 

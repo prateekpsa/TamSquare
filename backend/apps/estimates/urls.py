@@ -10,6 +10,7 @@ urlpatterns = [
     path("estimates", views.EstimateListCreateView.as_view(), name="estimate-list"),
     path(E, views.EstimateDetailView.as_view(), name="estimate-detail"),
     path(f"{E}/summary", views.EstimateSummaryView.as_view(), name="estimate-summary"),
+    path(f"{E}/sources", views.EstimateSourcesView.as_view(), name="estimate-sources"),
     path(f"{E}/events", views.EstimateEventsView.as_view(), name="estimate-events"),
     path(f"{E}/code-mappings", views.CodeMappingListView.as_view(), name="code-mappings"),
     path(

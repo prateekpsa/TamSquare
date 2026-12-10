@@ -6,7 +6,15 @@ useDefault = true
 # Example files hold dummy values only; cassettes are redacted before commit
 # (security.md §5). Anything else that matches a rule fails CI.
 [allowlist]
-description = "Dummy values in example env files"
+description = "Dummy values in example env files and test placeholders; local runtime data"
 paths = [
   '''(^|/)\.env\.example$''',
+  # Local storage and test output (snapshots, exports); git-ignored, never committed.
+  '''^backend/var/''',
+]
+# Exact placeholder strings used by tests (not real credentials). Keep this list exact: a
+# broad pattern here would hide real leaks.
+regexes = [
+  '''secret-key-12345''',                # backend/core/tests/test_http_and_limits.py
+  '''correct-horse-battery-staple-1''',  # backend/tests/factories.py (test user password)
 ]

@@ -286,7 +286,9 @@ def parse_sdmx_json(body: Any) -> list[Observation]:
                 obs,
                 ({**s_codes, **o_codes}, {**s_names, **o_names}, period),
                 s_attrs,
-                json_pointer("data", "dataSets", 0, "series", series_key, "observations", obs_key, 0),
+                json_pointer(
+                    "data", "dataSets", 0, "series", series_key, "observations", obs_key, 0
+                ),
             )
             if built:
                 results.append(built)
@@ -409,9 +411,9 @@ class SdmxConnector(BaseConnector):
         return [raw]
 
     @staticmethod
-    def time_params(year: int | None, *, latest: tuple[tuple[str, str], ...]) -> list[
-        tuple[str, str]
-    ]:
+    def time_params(
+        year: int | None, *, latest: tuple[tuple[str, str], ...]
+    ) -> list[tuple[str, str]]:
         """A five-year window ending at the requested year, or the connector's 'latest' params."""
         if year is None:
             return list(latest)

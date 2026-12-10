@@ -206,6 +206,23 @@ def routes_for(confidentiality: str) -> list[ModelRoute]:
     return [*hosted_routes(confidentiality), local_route()]
 
 
+def _strip_titles(node: Any) -> Any:
+    if isinstance(node, dict):
+        return {
+            k: _strip_titles(v)
+            for k, v in node.items()
+            if not (k == "title" and isinstance(v, str))
+        }
+    if isinstance(node, list):
+        return [_strip_titles(v) for v in node]
+    return node
+
+
+def _compact_schema(json_schema: dict[str, Any]) -> str:
+    """The schema for the system prompt: no titles, no whitespace (fewer prompt tokens)."""
+    return json.dumps(_strip_titles(json_schema), ensure_ascii=False, separators=(",", ":"))
+
+
 def _supports_schema(litellm: Any, model: str) -> bool:
     try:
         return bool(litellm.supports_response_schema(model=model))
@@ -262,7 +279,7 @@ class LiteLLMGateway:
         json_schema = schema.model_json_schema()
         system = (
             f"{rendered.system}\n\nReply with a single JSON object only, matching this JSON "
-            f"schema:\n{json.dumps(json_schema, ensure_ascii=False)}"
+            f"schema:\n{_compact_schema(json_schema)}"
         )
         messages = [
             {"role": "system", "content": system},
@@ -345,6 +362,8 @@ class LiteLLMGateway:
         }
         if route.local:
             kwargs["api_base"] = route.api_base
+            # Ollama's default context (2k-4k tokens) silently truncates longer prompts.
+            kwargs["num_ctx"] = int(getattr(settings, "OLLAMA_NUM_CTX", 8192))
         if route.local or _supports_schema(litellm, route.model):
             # Ollama turns this into its `format` (structured output) parameter.
             kwargs["response_format"] = {

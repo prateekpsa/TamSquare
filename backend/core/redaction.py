@@ -22,6 +22,7 @@ SECRET_PARAM_NAMES: frozenset[str] = frozenset(
         "key",
         "api_key",
         "apikey",
+        "api-key",
         "userid",
         "registrationkey",
         "subscription-key",
@@ -46,11 +47,39 @@ _SECRET_ENV_PATTERN = re.compile(r"(KEY|SECRET|PASSWORD|TOKEN|USER_ID|APP_ID)$")
 _MIN_SECRET_LENGTH = 8
 
 
+# Substrings that mark a name as secret: covers *_secret, *-api-key (X-Goog-Api-Key), private_key.
+_SECRET_NAME_PARTS = (
+    "password",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "api-key",
+    "private_key",
+    "private-key",
+    "privatekey",
+    "credential",
+)
+
+
 def is_secret_name(name: str) -> bool:
     lowered = name.lower()
-    return lowered in SECRET_PARAM_NAMES or any(
-        part in lowered for part in ("password", "secret", "token", "api_key", "apikey")
-    )
+    return lowered in SECRET_PARAM_NAMES or any(part in lowered for part in _SECRET_NAME_PARTS)
+
+
+# name=value pairs inside free text (URLs in log fields, messages): `?api_key=...&x=1`.
+_QUERY_PAIR = re.compile(r"(?P<lead>[?&;]|\b)(?P<name>[A-Za-z0-9_.\-]+)=(?P<value>[^&#\s\"'<>]+)")
+
+
+def redact_query_pairs(text: str) -> str:
+    """Replace the value of every `name=value` pair whose name looks secret, in any text."""
+
+    def replace(match: re.Match[str]) -> str:
+        if not is_secret_name(match["name"]):
+            return match.group(0)
+        return f"{match['lead']}{match['name']}={REDACTED}"
+
+    return _QUERY_PAIR.sub(replace, text)
 
 
 @lru_cache(maxsize=1)
@@ -122,5 +151,10 @@ def scrub_mapping(data: Any) -> Any:
     if isinstance(data, list | tuple):
         return [scrub_mapping(v) for v in data]
     if isinstance(data, str):
-        return redact_text(data)
+        return redact_query_pairs(redact_text(data))
+    if isinstance(data, bytes | bytearray):
+        return redact_bytes(bytes(data))
+    if isinstance(data, BaseException):
+        # Rendered as text here, so a key in the message cannot reach the log through repr().
+        return redact_query_pairs(redact_text(f"{type(data).__name__}: {data}"))
     return data

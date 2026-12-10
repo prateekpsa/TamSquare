@@ -41,6 +41,7 @@ dependencies = [
     "structlog>=24.4",
     # MCP server (stretch)
     "mcp>=1.2",
+    "pypdf>=7.3.1",
 ]
 
 [dependency-groups]

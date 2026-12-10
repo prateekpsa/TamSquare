@@ -24,8 +24,9 @@ from apps.taxonomy.services import CodeMatch, search_codes
 PROMPT_ID = "map_codes.v1"
 
 EU_COUNTRIES = frozenset(
-    "AT BE BG HR CY CZ DK EE FI FR DE GR EL HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split()
-)
+    {"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "EL", "HU",
+     "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"}
+)  # fmt: skip
 SYSTEM_BY_COUNTRY = {"US": "naics_2022", "IN": "nic_2008", "GB": "uk_sic_2007", "UK": "uk_sic_2007"}
 
 
@@ -36,6 +37,18 @@ def system_for(geography: str) -> str:
     if country in EU_COUNTRIES or country == "EU":
         return "nace_r2_1"
     return "isic_r4"
+
+
+def overlaps(a: str, b: str) -> bool:
+    """True when one code is the other or an ancestor of it (codes nest by prefix)."""
+    return a.startswith(b) or b.startswith(a)
+
+
+def most_specific(codes: list[str]) -> set[str]:
+    """Codes with no descendant in the list: of a parent/child pair only the child is kept,
+    so the same activity is never counted twice."""
+    unique = set(codes)
+    return {c for c in unique if not any(o != c and o.startswith(c) for o in unique)}
 
 
 def candidates(spec: MarketSpec, system: str) -> list[CodeMatch]:
@@ -78,7 +91,8 @@ def _rank(
             CodeRanking,
         )
     except LLMError:
-        reply, error = None, "language model unavailable; used the top search match"
+        reply = None
+        error: str | None = "language model unavailable; used the top search match"
     else:
         error = None
     accepted: list[CodeChoice] = []
@@ -88,6 +102,13 @@ def _rank(
             rejected.append({"system": choice.system, "code": choice.code})
         elif all(c.code != choice.code for c in accepted):
             accepted.append(choice)
+    keep = most_specific([c.code for c in accepted])
+    for choice in accepted:
+        if choice.code not in keep:
+            rejected.append(
+                {"system": choice.system, "code": choice.code, "reason": "ancestor of a kept code"}
+            )
+    accepted = [c for c in accepted if c.code in keep]
     if not accepted and found:
         top = found[0]
         accepted.append(

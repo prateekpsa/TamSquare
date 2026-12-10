@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -14,6 +15,7 @@ from apps.agent.llm.schemas import NarrativeDraft
 from apps.audit.models import AuditEvent
 from apps.estimates import narrative
 from apps.estimates.models import (
+    CalcInput,
     CodeMapping,
     Estimate,
     EstimateStatus,
@@ -27,7 +29,6 @@ from apps.estimates.tests.helpers import (
     node,
     patch_background,
 )
-from apps.estimates.models import CalcInput
 from tests.factories import EstimateFactory
 from tests.fixtures import csrf_token
 
@@ -246,7 +247,7 @@ def test_confirm_codes_sets_running_and_resumes(
     assert response.json()["status"] == "running"
     estimate.refresh_from_db()
     assert estimate.status == "running" and estimate.target_year == 2027
-    assert estimate.spec["target_year"] == 2027
+    assert estimate.spec is not None and estimate.spec["target_year"] == 2027
     rows = CodeMapping.objects.filter(estimate=estimate, confirmed=True)
     assert {r.industry_code.code for r in rows} == {"541940", "541511"}
     assert all(r.confirmed_by == analyst for r in rows)
@@ -334,7 +335,7 @@ def test_method_tree_truncates_below_depth_six(
     built: Built, analyst: User, client_for: Client
 ) -> None:
     chain = [node(built.estimate, f"chain_{i}", "count", "10") for i in range(8)]
-    for parent, child in zip(chain, chain[1:], strict=False):
+    for parent, child in itertools.pairwise(chain):
         CalcInput.objects.create(node=parent, role="part", input_node=child)
     client = client_for(analyst)
     body = client.get(url(built.estimate, f"/calc-nodes/{chain[0].pk}")).json()
@@ -442,7 +443,12 @@ def test_put_som_settings(
             "horizon_years": 3,
             "share": {"low": "1", "base": "3", "high": "6"},
             "conversion_rate": {"low": "5", "base": "10", "high": "15"},
-            "revenue_per_customer": {"low": "900", "base": "1200", "high": "1500", "currency": "USD"},
+            "revenue_per_customer": {
+                "low": "900",
+                "base": "1200",
+                "high": "1500",
+                "currency": "USD",
+            },
         },
     )
     assert response.status_code == 200, response.json()

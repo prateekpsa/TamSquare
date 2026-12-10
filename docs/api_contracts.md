@@ -75,7 +75,8 @@ Web sign-in is local email + password for now; Microsoft Entra ID is planned (AD
 | --- | --- | --- |
 | Web app | Email + password sign-in (`POST /auth/login`) → backend issues JWTs in **HttpOnly, Secure** cookies. Access token: 10 minutes, `SameSite=Lax`. Refresh token: 8 hours, `SameSite=Strict`, rotated on use, cookie path restricted to `/api/v1/auth/`. Details in `security.md` §4.1. Unsafe methods require the `X-CSRFToken` header. | Current |
 | Web app | Entra ID OIDC sign-in, issuing the same cookies | Planned (AD-13) |
-| Excel add-in, MCP | `Authorization: Bearer <Entra access token>` for this API's app registration. Validated on every request (signature, issuer, audience, expiry, tenant). No cookies. | Planned (AD-13); needs Entra |
+| Excel add-in | Email + password sign-in (`POST /auth/addin/token`) → backend returns JWTs in the response body; the add-in holds them in memory only and sends `Authorization: Bearer <access>`. Access token: 10 minutes; refresh token: 8 hours, rotated on use. Add-in tokens carry `aud: tamsquare-addin`. No cookies, no CSRF. §2.2. | Current (AD-14) |
+| Excel add-in, MCP | `Authorization: Bearer <Entra access token>` for this API's app registration. Validated on every request (signature, issuer, audience, expiry, tenant). No cookies. Replaces the add-in's local tokens. | Planned (AD-13, AD-14); needs Entra |
 
 ### 2.1 Auth endpoints
 
@@ -129,6 +130,38 @@ A missing or malformed field (for example an invalid email) returns `400` `valid
 ```
 
 The frontend uses `permissions` only to shape the UI; the backend enforces every check.
+
+### 2.2 Excel add-in tokens (current, AD-14)
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/auth/addin/token` | None (no CSRF) | Email + password sign-in for the add-in. `200` with tokens and the `/auth/me` body. No cookies. |
+| POST | `/auth/addin/refresh` | Refresh token in body | Rotates tokens; the used refresh token is blacklisted. `200`. |
+
+Both are throttled at 30/minute per client IP (`auth` scope) and send `Cache-Control: no-store`.
+
+`POST /auth/addin/token {"email", "password"}` → `200`
+
+```json
+{
+  "access": "<jwt>",
+  "refresh": "<jwt>",
+  "expires_in": 600,
+  "user": { "id": "1b5c…", "email": "prateek@example.com", "display_name": "Prateek", "roles": ["analyst"], "permissions": ["…"] }
+}
+```
+
+Bad credentials return the same generic `401` `not_authenticated` as `/auth/login`, audited as `auth.login_failed`; success is audited as `auth.login` with `{"client": "addin"}`.
+
+`POST /auth/addin/refresh {"refresh": "<jwt>"}` → `200 {"access", "refresh", "expires_in"}`. An invalid, expired or already-used refresh token returns `401` `not_authenticated` (sign in again); a missing field returns `400`.
+
+Using the tokens:
+
+- `Authorization: Bearer <access>` works on every `/api/v1` endpoint, with the same roles and object checks as the web app, and needs no `X-CSRFToken`.
+- An expired or invalid bearer token returns `401` `not_authenticated`: refresh, then retry.
+- A cookie (web) token sent as a bearer token is rejected, and an add-in token sent as a cookie is rejected.
+- A request carrying both `Authorization: Bearer` and the `tam_access` cookie returns `401` `not_authenticated` (mixed mode).
+- CORS (`security.md` §4.4): only the origins in `ADDIN_ALLOWED_ORIGINS`, only `/api/v1/`, methods `GET`/`POST`/`PATCH`/`PUT`, headers `Authorization`, `Content-Type`, `Idempotency-Key`, no credentials.
 
 ---
 
@@ -609,7 +642,28 @@ MCP tools never confirm code mappings automatically: if an estimate reaches `awa
 | `TAM.RANGE(estimate_id, [measure])` | UUID, `TAM`/`SAM`/`SOM` | Spilled array: low, base, high |
 | `TAM.SOURCE(estimate_id)` | UUID | Spilled table of top sources: label, value, tier, URL |
 
-Custom functions call `POST /estimates` and `GET /estimates/{id}/summary`; code confirmation happens in the task pane.
+Custom functions call `POST /estimates` and `GET /estimates/{id}/summary`; code confirmation happens in the task pane. All calls use the add-in bearer token (§2.2).
+
+`GET /api/v1/estimates/{id}/sources?limit=10` — any role that can view the estimate (hidden → `404`), used by `TAM.SOURCE`. Returns the facts used by the current revision's calc inputs, ordered by tier (A first), then by how many calc nodes use them (most first), then label. `limit` defaults to 10; values above 50 are treated as 50; a non-integer or a value below 1 returns `400`.
+
+```json
+{
+  "results": [
+    {
+      "fact_id": "3f1a…",
+      "label": "Veterinary establishments",
+      "value": "34512",
+      "unit": "count",
+      "currency": null,
+      "period": "2023",
+      "geography": "US",
+      "tier": "A",
+      "source_name": "US Census Bureau County Business Patterns",
+      "source_url": "https://api.census.gov/data/2023/cbp?…"
+    }
+  ]
+}
+```
 
 ---
 
