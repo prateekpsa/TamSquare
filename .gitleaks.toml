@@ -1,0 +1,12 @@
+title = "TamSquare gitleaks config"
+
+[extend]
+useDefault = true
+
+# Example files hold dummy values only; cassettes are redacted before commit
+# (security.md §5). Anything else that matches a rule fails CI.
+[allowlist]
+description = "Dummy values in example env files"
+paths = [
+  '''(^|/)\.env\.example$''',
+]

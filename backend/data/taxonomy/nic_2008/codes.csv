@@ -1,0 +1,767 @@
+code,title,level,parent,description
+A,"Agriculture, forestry and fishing",1,,Same as ISIC Rev. 4 at this level.
+01,"Crop and animal production, hunting and related service activities",2,A,Same as ISIC Rev. 4 at this level.
+011,Growing of non-perennial crops,3,01,Same as ISIC Rev. 4 at this level.
+0111,"Growing of cereals (except rice), leguminous crops and oil seeds",4,011,Same as ISIC Rev. 4 at this level.
+0112,Growing of rice,4,011,Same as ISIC Rev. 4 at this level.
+0113,"Growing of vegetables and melons, roots and tubers",4,011,Same as ISIC Rev. 4 at this level.
+0114,Growing of sugar cane,4,011,Same as ISIC Rev. 4 at this level.
+0115,Growing of tobacco,4,011,Same as ISIC Rev. 4 at this level.
+0116,Growing of fibre crops,4,011,Same as ISIC Rev. 4 at this level.
+0119,Growing of other non-perennial crops,4,011,Same as ISIC Rev. 4 at this level.
+012,Growing of perennial crops,3,01,Same as ISIC Rev. 4 at this level.
+0121,Growing of grapes,4,012,Same as ISIC Rev. 4 at this level.
+0122,Growing of tropical and subtropical fruits,4,012,Same as ISIC Rev. 4 at this level.
+0123,Growing of citrus fruits,4,012,Same as ISIC Rev. 4 at this level.
+0124,Growing of pome fruits and stone fruits,4,012,Same as ISIC Rev. 4 at this level.
+0125,Growing of other tree and bush fruits and nuts,4,012,Same as ISIC Rev. 4 at this level.
+0126,Growing of oleaginous fruits,4,012,Same as ISIC Rev. 4 at this level.
+0127,Growing of beverage crops,4,012,Same as ISIC Rev. 4 at this level.
+0128,"Growing of spices, aromatic, drug and pharmaceutical crops",4,012,Same as ISIC Rev. 4 at this level.
+0129,Growing of other perennial crops,4,012,Same as ISIC Rev. 4 at this level.
+013,Plant propagation,3,01,Same as ISIC Rev. 4 at this level.
+0130,Plant propagation,4,013,Same as ISIC Rev. 4 at this level.
+014,Animal production,3,01,Same as ISIC Rev. 4 at this level.
+0141,Raising of cattle and buffaloes,4,014,Same as ISIC Rev. 4 at this level.
+0142,Raising of horses and other equines,4,014,Same as ISIC Rev. 4 at this level.
+0143,Raising of camels and camelids,4,014,Same as ISIC Rev. 4 at this level.
+0144,Raising of sheep and goats,4,014,Same as ISIC Rev. 4 at this level.
+0145,Raising of swine/pigs,4,014,Same as ISIC Rev. 4 at this level.
+0146,Raising of poultry,4,014,Same as ISIC Rev. 4 at this level.
+0149,Raising of other animals,4,014,Same as ISIC Rev. 4 at this level.
+015,Mixed farming,3,01,Same as ISIC Rev. 4 at this level.
+0150,Mixed farming,4,015,Same as ISIC Rev. 4 at this level.
+016,Support activities to agriculture and post-harvest crop activities,3,01,Same as ISIC Rev. 4 at this level.
+0161,Support activities for crop production,4,016,Same as ISIC Rev. 4 at this level.
+0162,Support activities for animal production,4,016,Same as ISIC Rev. 4 at this level.
+0163,Post-harvest crop activities,4,016,Same as ISIC Rev. 4 at this level.
+0164,Seed processing for propagation,4,016,Same as ISIC Rev. 4 at this level.
+017,"Hunting, trapping and related service activities",3,01,Same as ISIC Rev. 4 at this level.
+0170,"Hunting, trapping and related service activities",4,017,Same as ISIC Rev. 4 at this level.
+02,Forestry and logging,2,A,Same as ISIC Rev. 4 at this level.
+021,Silviculture and other forestry activities,3,02,Same as ISIC Rev. 4 at this level.
+0210,Silviculture and other forestry activities,4,021,Same as ISIC Rev. 4 at this level.
+022,Logging,3,02,Same as ISIC Rev. 4 at this level.
+0220,Logging,4,022,Same as ISIC Rev. 4 at this level.
+023,Gathering of non-wood forest products,3,02,Same as ISIC Rev. 4 at this level.
+0230,Gathering of non-wood forest products,4,023,Same as ISIC Rev. 4 at this level.
+024,Support services to forestry,3,02,Same as ISIC Rev. 4 at this level.
+0240,Support services to forestry,4,024,Same as ISIC Rev. 4 at this level.
+03,Fishing and aquaculture,2,A,Same as ISIC Rev. 4 at this level.
+031,Fishing,3,03,Same as ISIC Rev. 4 at this level.
+0311,Marine fishing,4,031,Same as ISIC Rev. 4 at this level.
+0312,Freshwater fishing,4,031,Same as ISIC Rev. 4 at this level.
+032,Aquaculture,3,03,Same as ISIC Rev. 4 at this level.
+0321,Marine aquaculture,4,032,Same as ISIC Rev. 4 at this level.
+0322,Freshwater aquaculture,4,032,Same as ISIC Rev. 4 at this level.
+B,Mining and quarrying,1,,Same as ISIC Rev. 4 at this level.
+05,Mining of coal and lignite,2,B,Same as ISIC Rev. 4 at this level.
+051,Mining of hard coal,3,05,Same as ISIC Rev. 4 at this level.
+0510,Mining of hard coal,4,051,Same as ISIC Rev. 4 at this level.
+052,Mining of lignite,3,05,Same as ISIC Rev. 4 at this level.
+0520,Mining of lignite,4,052,Same as ISIC Rev. 4 at this level.
+06,Extraction of crude petroleum and natural gas,2,B,Same as ISIC Rev. 4 at this level.
+061,Extraction of crude petroleum,3,06,Same as ISIC Rev. 4 at this level.
+0610,Extraction of crude petroleum,4,061,Same as ISIC Rev. 4 at this level.
+062,Extraction of natural gas,3,06,Same as ISIC Rev. 4 at this level.
+0620,Extraction of natural gas,4,062,Same as ISIC Rev. 4 at this level.
+07,Mining of metal ores,2,B,Same as ISIC Rev. 4 at this level.
+071,Mining of iron ores,3,07,Same as ISIC Rev. 4 at this level.
+0710,Mining of iron ores,4,071,Same as ISIC Rev. 4 at this level.
+072,Mining of non-ferrous metal ores,3,07,Same as ISIC Rev. 4 at this level.
+0721,Mining of uranium and thorium ores,4,072,Same as ISIC Rev. 4 at this level.
+0729,Mining of other non-ferrous metal ores,4,072,Same as ISIC Rev. 4 at this level.
+08,Other mining and quarrying,2,B,Same as ISIC Rev. 4 at this level.
+081,"Quarrying of stone, sand and clay",3,08,Same as ISIC Rev. 4 at this level.
+0810,"Quarrying of stone, sand and clay",4,081,Same as ISIC Rev. 4 at this level.
+089,Mining and quarrying n.e.c.,3,08,Same as ISIC Rev. 4 at this level.
+0891,Mining of chemical and fertilizer minerals,4,089,Same as ISIC Rev. 4 at this level.
+0892,Extraction of peat,4,089,Same as ISIC Rev. 4 at this level.
+0893,Extraction of salt,4,089,Same as ISIC Rev. 4 at this level.
+0899,Other mining and quarrying n.e.c.,4,089,Same as ISIC Rev. 4 at this level.
+09,Mining support service activities,2,B,Same as ISIC Rev. 4 at this level.
+091,Support activities for petroleum and natural gas extraction,3,09,Same as ISIC Rev. 4 at this level.
+0910,Support activities for petroleum and natural gas extraction,4,091,Same as ISIC Rev. 4 at this level.
+099,Support activities for other mining and quarrying,3,09,Same as ISIC Rev. 4 at this level.
+0990,Support activities for other mining and quarrying,4,099,Same as ISIC Rev. 4 at this level.
+C,Manufacturing,1,,Same as ISIC Rev. 4 at this level.
+10,Manufacture of food products,2,C,Same as ISIC Rev. 4 at this level.
+101,Processing and preserving of meat,3,10,Same as ISIC Rev. 4 at this level.
+1010,Processing and preserving of meat,4,101,Same as ISIC Rev. 4 at this level.
+102,"Processing and preserving of fish, crustaceans and molluscs",3,10,Same as ISIC Rev. 4 at this level.
+1020,"Processing and preserving of fish, crustaceans and molluscs",4,102,Same as ISIC Rev. 4 at this level.
+103,Processing and preserving of fruit and vegetables,3,10,Same as ISIC Rev. 4 at this level.
+1030,Processing and preserving of fruit and vegetables,4,103,Same as ISIC Rev. 4 at this level.
+104,Manufacture of vegetable and animal oils and fats,3,10,Same as ISIC Rev. 4 at this level.
+1040,Manufacture of vegetable and animal oils and fats,4,104,Same as ISIC Rev. 4 at this level.
+105,Manufacture of dairy products,3,10,Same as ISIC Rev. 4 at this level.
+1050,Manufacture of dairy products,4,105,Same as ISIC Rev. 4 at this level.
+106,"Manufacture of grain mill products, starches and starch products",3,10,Same as ISIC Rev. 4 at this level.
+1061,Manufacture of grain mill products,4,106,Same as ISIC Rev. 4 at this level.
+1062,Manufacture of starches and starch products,4,106,Same as ISIC Rev. 4 at this level.
+107,Manufacture of other food products,3,10,Same as ISIC Rev. 4 at this level.
+1071,Manufacture of bakery products,4,107,Same as ISIC Rev. 4 at this level.
+1072,Manufacture of sugar,4,107,Same as ISIC Rev. 4 at this level.
+1073,"Manufacture of cocoa, chocolate and sugar confectionery",4,107,Same as ISIC Rev. 4 at this level.
+1074,"Manufacture of macaroni, noodles, couscous and similar farinaceous products",4,107,Same as ISIC Rev. 4 at this level.
+1075,Manufacture of prepared meals and dishes,4,107,Same as ISIC Rev. 4 at this level.
+1079,Manufacture of other food products n.e.c.,4,107,Same as ISIC Rev. 4 at this level.
+108,Manufacture of prepared animal feeds,3,10,Same as ISIC Rev. 4 at this level.
+1080,Manufacture of prepared animal feeds,4,108,Same as ISIC Rev. 4 at this level.
+11,Manufacture of beverages,2,C,Same as ISIC Rev. 4 at this level.
+110,Manufacture of beverages,3,11,Same as ISIC Rev. 4 at this level.
+1101,"Distilling, rectifying and blending of spirits",4,110,Same as ISIC Rev. 4 at this level.
+1102,Manufacture of wines,4,110,Same as ISIC Rev. 4 at this level.
+1103,Manufacture of malt liquors and malt,4,110,Same as ISIC Rev. 4 at this level.
+1104,Manufacture of soft drinks; production of mineral waters and other bottled waters,4,110,Same as ISIC Rev. 4 at this level.
+12,Manufacture of tobacco products,2,C,Same as ISIC Rev. 4 at this level.
+120,Manufacture of tobacco products,3,12,Same as ISIC Rev. 4 at this level.
+1200,Manufacture of tobacco products,4,120,Same as ISIC Rev. 4 at this level.
+13,Manufacture of textiles,2,C,Same as ISIC Rev. 4 at this level.
+131,"Spinning, weaving and finishing of textiles",3,13,Same as ISIC Rev. 4 at this level.
+1311,Preparation and spinning of textile fibres,4,131,Same as ISIC Rev. 4 at this level.
+1312,Weaving of textiles,4,131,Same as ISIC Rev. 4 at this level.
+1313,Finishing of textiles,4,131,Same as ISIC Rev. 4 at this level.
+139,Manufacture of other textiles,3,13,Same as ISIC Rev. 4 at this level.
+1391,Manufacture of knitted and crocheted fabrics,4,139,Same as ISIC Rev. 4 at this level.
+1392,"Manufacture of made-up textile articles, except apparel",4,139,Same as ISIC Rev. 4 at this level.
+1393,Manufacture of carpets and rugs,4,139,Same as ISIC Rev. 4 at this level.
+1394,"Manufacture of cordage, rope, twine and netting",4,139,Same as ISIC Rev. 4 at this level.
+1399,Manufacture of other textiles n.e.c.,4,139,Same as ISIC Rev. 4 at this level.
+14,Manufacture of wearing apparel,2,C,Same as ISIC Rev. 4 at this level.
+141,"Manufacture of wearing apparel, except fur apparel",3,14,Same as ISIC Rev. 4 at this level.
+1410,"Manufacture of wearing apparel, except fur apparel",4,141,Same as ISIC Rev. 4 at this level.
+142,Manufacture of articles of fur,3,14,Same as ISIC Rev. 4 at this level.
+1420,Manufacture of articles of fur,4,142,Same as ISIC Rev. 4 at this level.
+143,Manufacture of knitted and crocheted apparel,3,14,Same as ISIC Rev. 4 at this level.
+1430,Manufacture of knitted and crocheted apparel,4,143,Same as ISIC Rev. 4 at this level.
+15,Manufacture of leather and related products,2,C,Same as ISIC Rev. 4 at this level.
+151,"Tanning and dressing of leather; manufacture of luggage, handbags, saddlery and harness; dressing and dyeing of fur",3,15,Same as ISIC Rev. 4 at this level.
+1511,Tanning and dressing of leather; dressing and dyeing of fur,4,151,Same as ISIC Rev. 4 at this level.
+1512,"Manufacture of luggage, handbags and the like, saddlery and harness",4,151,Same as ISIC Rev. 4 at this level.
+152,Manufacture of footwear,3,15,Same as ISIC Rev. 4 at this level.
+1520,Manufacture of footwear,4,152,Same as ISIC Rev. 4 at this level.
+16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2,C,Same as ISIC Rev. 4 at this level.
+161,Sawmilling and planing of wood,3,16,Same as ISIC Rev. 4 at this level.
+1610,Sawmilling and planing of wood,4,161,Same as ISIC Rev. 4 at this level.
+162,"Manufacture of products of wood, cork, straw and plaiting materials",3,16,Same as ISIC Rev. 4 at this level.
+1621,Manufacture of veneer sheets and wood-based panels,4,162,Same as ISIC Rev. 4 at this level.
+1622,Manufacture of builders' carpentry and joinery,4,162,Same as ISIC Rev. 4 at this level.
+1623,Manufacture of wooden containers,4,162,Same as ISIC Rev. 4 at this level.
+1629,"Manufacture of other products of wood; manufacture of articles of cork, straw and plaiting materials",4,162,Same as ISIC Rev. 4 at this level.
+17,Manufacture of paper and paper products,2,C,Same as ISIC Rev. 4 at this level.
+170,Manufacture of paper and paper products,3,17,Same as ISIC Rev. 4 at this level.
+1701,"Manufacture of pulp, paper and paperboard",4,170,Same as ISIC Rev. 4 at this level.
+1702,Manufacture of corrugated paper and paperboard and of containers of paper and paperboard,4,170,Same as ISIC Rev. 4 at this level.
+1709,Manufacture of other articles of paper and paperboard,4,170,Same as ISIC Rev. 4 at this level.
+18,Printing and reproduction of recorded media,2,C,Same as ISIC Rev. 4 at this level.
+181,Printing and service activities related to printing,3,18,Same as ISIC Rev. 4 at this level.
+1811,Printing,4,181,Same as ISIC Rev. 4 at this level.
+1812,Service activities related to printing,4,181,Same as ISIC Rev. 4 at this level.
+182,Reproduction of recorded media,3,18,Same as ISIC Rev. 4 at this level.
+1820,Reproduction of recorded media,4,182,Same as ISIC Rev. 4 at this level.
+19,Manufacture of coke and refined petroleum products,2,C,Same as ISIC Rev. 4 at this level.
+191,Manufacture of coke oven products,3,19,Same as ISIC Rev. 4 at this level.
+1910,Manufacture of coke oven products,4,191,Same as ISIC Rev. 4 at this level.
+192,Manufacture of refined petroleum products,3,19,Same as ISIC Rev. 4 at this level.
+1920,Manufacture of refined petroleum products,4,192,Same as ISIC Rev. 4 at this level.
+20,Manufacture of chemicals and chemical products,2,C,Same as ISIC Rev. 4 at this level.
+201,"Manufacture of basic chemicals, fertilizers and nitrogen compounds, plastics and synthetic rubber in primary forms",3,20,Same as ISIC Rev. 4 at this level.
+2011,Manufacture of basic chemicals,4,201,Same as ISIC Rev. 4 at this level.
+2012,Manufacture of fertilizers and nitrogen compounds,4,201,Same as ISIC Rev. 4 at this level.
+2013,Manufacture of plastics and synthetic rubber in primary forms,4,201,Same as ISIC Rev. 4 at this level.
+202,Manufacture of other chemical products,3,20,Same as ISIC Rev. 4 at this level.
+2021,Manufacture of pesticides and other agrochemical products,4,202,Same as ISIC Rev. 4 at this level.
+2022,"Manufacture of paints, varnishes and similar coatings, printing ink and mastics",4,202,Same as ISIC Rev. 4 at this level.
+2023,"Manufacture of soap and detergents, cleaning and polishing preparations, perfumes and toilet preparations",4,202,Same as ISIC Rev. 4 at this level.
+2029,Manufacture of other chemical products n.e.c.,4,202,Same as ISIC Rev. 4 at this level.
+203,Manufacture of man-made fibres,3,20,Same as ISIC Rev. 4 at this level.
+2030,Manufacture of man-made fibres,4,203,Same as ISIC Rev. 4 at this level.
+21,Manufacture of basic pharmaceutical products and pharmaceutical preparations,2,C,Same as ISIC Rev. 4 at this level.
+210,"Manufacture of pharmaceuticals, medicinal chemical and botanical products",3,21,Same as ISIC Rev. 4 at this level.
+2100,"Manufacture of pharmaceuticals, medicinal chemical and botanical products",4,210,Same as ISIC Rev. 4 at this level.
+22,Manufacture of rubber and plastics products,2,C,Same as ISIC Rev. 4 at this level.
+221,Manufacture of rubber products,3,22,Same as ISIC Rev. 4 at this level.
+2211,Manufacture of rubber tyres and tubes; retreading and rebuilding of rubber tyres,4,221,Same as ISIC Rev. 4 at this level.
+2219,Manufacture of other rubber products,4,221,Same as ISIC Rev. 4 at this level.
+222,Manufacture of plastics products,3,22,Same as ISIC Rev. 4 at this level.
+2220,Manufacture of plastics products,4,222,Same as ISIC Rev. 4 at this level.
+23,Manufacture of other non-metallic mineral products,2,C,Same as ISIC Rev. 4 at this level.
+231,Manufacture of glass and glass products,3,23,Same as ISIC Rev. 4 at this level.
+2310,Manufacture of glass and glass products,4,231,Same as ISIC Rev. 4 at this level.
+239,Manufacture of non-metallic mineral products n.e.c.,3,23,Same as ISIC Rev. 4 at this level.
+2391,Manufacture of refractory products,4,239,Same as ISIC Rev. 4 at this level.
+2392,Manufacture of clay building materials,4,239,Same as ISIC Rev. 4 at this level.
+2393,Manufacture of other porcelain and ceramic products,4,239,Same as ISIC Rev. 4 at this level.
+2394,"Manufacture of cement, lime and plaster",4,239,Same as ISIC Rev. 4 at this level.
+2395,"Manufacture of articles of concrete, cement and plaster",4,239,Same as ISIC Rev. 4 at this level.
+2396,"Cutting, shaping and finishing of stone",4,239,Same as ISIC Rev. 4 at this level.
+2399,Manufacture of other non-metallic mineral products n.e.c.,4,239,Same as ISIC Rev. 4 at this level.
+24,Manufacture of basic metals,2,C,Same as ISIC Rev. 4 at this level.
+241,Manufacture of basic iron and steel,3,24,Same as ISIC Rev. 4 at this level.
+2410,Manufacture of basic iron and steel,4,241,Same as ISIC Rev. 4 at this level.
+242,Manufacture of basic precious and other non-ferrous metals,3,24,Same as ISIC Rev. 4 at this level.
+2420,Manufacture of basic precious and other non-ferrous metals,4,242,Same as ISIC Rev. 4 at this level.
+243,Casting of metals,3,24,Same as ISIC Rev. 4 at this level.
+2431,Casting of iron and steel,4,243,Same as ISIC Rev. 4 at this level.
+2432,Casting of non-ferrous metals,4,243,Same as ISIC Rev. 4 at this level.
+25,"Manufacture of fabricated metal products, except machinery and equipment",2,C,Same as ISIC Rev. 4 at this level.
+251,"Manufacture of structural metal products, tanks, reservoirs and steam generators",3,25,Same as ISIC Rev. 4 at this level.
+2511,Manufacture of structural metal products,4,251,Same as ISIC Rev. 4 at this level.
+2512,"Manufacture of tanks, reservoirs and containers of metal",4,251,Same as ISIC Rev. 4 at this level.
+2513,"Manufacture of steam generators, except central heating hot water boilers",4,251,Same as ISIC Rev. 4 at this level.
+252,Manufacture of weapons and ammunition,3,25,Same as ISIC Rev. 4 at this level.
+2520,Manufacture of weapons and ammunition,4,252,Same as ISIC Rev. 4 at this level.
+259,Manufacture of other fabricated metal products; metalworking service activities,3,25,Same as ISIC Rev. 4 at this level.
+2591,"Forging, pressing, stamping and roll-forming of metal; powder metallurgy",4,259,Same as ISIC Rev. 4 at this level.
+2592,Treatment and coating of metals; machining,4,259,Same as ISIC Rev. 4 at this level.
+2593,"Manufacture of cutlery, hand tools and general hardware",4,259,Same as ISIC Rev. 4 at this level.
+2599,Manufacture of other fabricated metal products n.e.c.,4,259,Same as ISIC Rev. 4 at this level.
+26,"Manufacture of computer, electronic and optical products",2,C,Same as ISIC Rev. 4 at this level.
+261,Manufacture of electronic components and boards,3,26,Same as ISIC Rev. 4 at this level.
+2610,Manufacture of electronic components and boards,4,261,Same as ISIC Rev. 4 at this level.
+262,Manufacture of computers and peripheral equipment,3,26,Same as ISIC Rev. 4 at this level.
+2620,Manufacture of computers and peripheral equipment,4,262,Same as ISIC Rev. 4 at this level.
+263,Manufacture of communication equipment,3,26,Same as ISIC Rev. 4 at this level.
+2630,Manufacture of communication equipment,4,263,Same as ISIC Rev. 4 at this level.
+264,Manufacture of consumer electronics,3,26,Same as ISIC Rev. 4 at this level.
+2640,Manufacture of consumer electronics,4,264,Same as ISIC Rev. 4 at this level.
+265,"Manufacture of measuring, testing, navigating and control equipment; watches and clocks",3,26,Same as ISIC Rev. 4 at this level.
+2651,"Manufacture of measuring, testing, navigating and control equipment",4,265,Same as ISIC Rev. 4 at this level.
+2652,Manufacture of watches and clocks,4,265,Same as ISIC Rev. 4 at this level.
+266,"Manufacture of irradiation, electromedical and electrotherapeutic equipment",3,26,Same as ISIC Rev. 4 at this level.
+2660,"Manufacture of irradiation, electromedical and electrotherapeutic equipment",4,266,Same as ISIC Rev. 4 at this level.
+267,Manufacture of optical instruments and photographic equipment,3,26,Same as ISIC Rev. 4 at this level.
+2670,Manufacture of optical instruments and photographic equipment,4,267,Same as ISIC Rev. 4 at this level.
+268,Manufacture of magnetic and optical media,3,26,Same as ISIC Rev. 4 at this level.
+2680,Manufacture of magnetic and optical media,4,268,Same as ISIC Rev. 4 at this level.
+27,Manufacture of electrical equipment,2,C,Same as ISIC Rev. 4 at this level.
+271,"Manufacture of electric motors, generators, transformers and electricity distribution and control apparatus",3,27,Same as ISIC Rev. 4 at this level.
+2710,"Manufacture of electric motors, generators, transformers and electricity distribution and control apparatus",4,271,Same as ISIC Rev. 4 at this level.
+272,Manufacture of batteries and accumulators,3,27,Same as ISIC Rev. 4 at this level.
+2720,Manufacture of batteries and accumulators,4,272,Same as ISIC Rev. 4 at this level.
+273,Manufacture of wiring and wiring devices,3,27,Same as ISIC Rev. 4 at this level.
+2731,Manufacture of fibre optic cables,4,273,Same as ISIC Rev. 4 at this level.
+2732,Manufacture of other electronic and electric wires and cables,4,273,Same as ISIC Rev. 4 at this level.
+2733,Manufacture of wiring devices,4,273,Same as ISIC Rev. 4 at this level.
+274,Manufacture of electric lighting equipment,3,27,Same as ISIC Rev. 4 at this level.
+2740,Manufacture of electric lighting equipment,4,274,Same as ISIC Rev. 4 at this level.
+275,Manufacture of domestic appliances,3,27,Same as ISIC Rev. 4 at this level.
+2750,Manufacture of domestic appliances,4,275,Same as ISIC Rev. 4 at this level.
+279,Manufacture of other electrical equipment,3,27,Same as ISIC Rev. 4 at this level.
+2790,Manufacture of other electrical equipment,4,279,Same as ISIC Rev. 4 at this level.
+28,Manufacture of machinery and equipment n.e.c.,2,C,Same as ISIC Rev. 4 at this level.
+281,Manufacture of general-purpose machinery,3,28,Same as ISIC Rev. 4 at this level.
+2811,"Manufacture of engines and turbines, except aircraft, vehicle and cycle engines",4,281,Same as ISIC Rev. 4 at this level.
+2812,Manufacture of fluid power equipment,4,281,Same as ISIC Rev. 4 at this level.
+2813,"Manufacture of other pumps, compressors, taps and valves",4,281,Same as ISIC Rev. 4 at this level.
+2814,"Manufacture of bearings, gears, gearing and driving elements",4,281,Same as ISIC Rev. 4 at this level.
+2815,"Manufacture of ovens, furnaces and furnace burners",4,281,Same as ISIC Rev. 4 at this level.
+2816,Manufacture of lifting and handling equipment,4,281,Same as ISIC Rev. 4 at this level.
+2817,Manufacture of office machinery and equipment (except computers and peripheral equipment),4,281,Same as ISIC Rev. 4 at this level.
+2818,Manufacture of power-driven hand tools,4,281,Same as ISIC Rev. 4 at this level.
+2819,Manufacture of other general-purpose machinery,4,281,Same as ISIC Rev. 4 at this level.
+282,Manufacture of special-purpose machinery,3,28,Same as ISIC Rev. 4 at this level.
+2821,Manufacture of agricultural and forestry machinery,4,282,Same as ISIC Rev. 4 at this level.
+2822,Manufacture of metal-forming machinery and machine tools,4,282,Same as ISIC Rev. 4 at this level.
+2823,Manufacture of machinery for metallurgy,4,282,Same as ISIC Rev. 4 at this level.
+2824,"Manufacture of machinery for mining, quarrying and construction",4,282,Same as ISIC Rev. 4 at this level.
+2825,"Manufacture of machinery for food, beverage and tobacco processing",4,282,Same as ISIC Rev. 4 at this level.
+2826,"Manufacture of machinery for textile, apparel and leather production",4,282,Same as ISIC Rev. 4 at this level.
+2829,Manufacture of other special-purpose machinery,4,282,Same as ISIC Rev. 4 at this level.
+29,"Manufacture of motor vehicles, trailers and semi-trailers",2,C,Same as ISIC Rev. 4 at this level.
+291,Manufacture of motor vehicles,3,29,Same as ISIC Rev. 4 at this level.
+2910,Manufacture of motor vehicles,4,291,Same as ISIC Rev. 4 at this level.
+292,Manufacture of bodies (coachwork) for motor vehicles; manufacture of trailers and semi-trailers,3,29,Same as ISIC Rev. 4 at this level.
+2920,Manufacture of bodies (coachwork) for motor vehicles; manufacture of trailers and semi-trailers,4,292,Same as ISIC Rev. 4 at this level.
+293,Manufacture of parts and accessories for motor vehicles,3,29,Same as ISIC Rev. 4 at this level.
+2930,Manufacture of parts and accessories for motor vehicles,4,293,Same as ISIC Rev. 4 at this level.
+30,Manufacture of other transport equipment,2,C,Same as ISIC Rev. 4 at this level.
+301,Building of ships and boats,3,30,Same as ISIC Rev. 4 at this level.
+3011,Building of ships and floating structures,4,301,Same as ISIC Rev. 4 at this level.
+3012,Building of pleasure and sporting boats,4,301,Same as ISIC Rev. 4 at this level.
+302,Manufacture of railway locomotives and rolling stock,3,30,Same as ISIC Rev. 4 at this level.
+3020,Manufacture of railway locomotives and rolling stock,4,302,Same as ISIC Rev. 4 at this level.
+303,Manufacture of air and spacecraft and related machinery,3,30,Same as ISIC Rev. 4 at this level.
+3030,Manufacture of air and spacecraft and related machinery,4,303,Same as ISIC Rev. 4 at this level.
+304,Manufacture of military fighting vehicles,3,30,Same as ISIC Rev. 4 at this level.
+3040,Manufacture of military fighting vehicles,4,304,Same as ISIC Rev. 4 at this level.
+309,Manufacture of transport equipment n.e.c.,3,30,Same as ISIC Rev. 4 at this level.
+3091,Manufacture of motorcycles,4,309,Same as ISIC Rev. 4 at this level.
+3092,Manufacture of bicycles and invalid carriages,4,309,Same as ISIC Rev. 4 at this level.
+3099,Manufacture of other transport equipment n.e.c.,4,309,Same as ISIC Rev. 4 at this level.
+31,Manufacture of furniture,2,C,Same as ISIC Rev. 4 at this level.
+310,Manufacture of furniture,3,31,Same as ISIC Rev. 4 at this level.
+3100,Manufacture of furniture,4,310,Same as ISIC Rev. 4 at this level.
+32,Other manufacturing,2,C,Same as ISIC Rev. 4 at this level.
+321,"Manufacture of jewellery, bijouterie and related articles",3,32,Same as ISIC Rev. 4 at this level.
+3211,Manufacture of jewellery and related articles,4,321,Same as ISIC Rev. 4 at this level.
+3212,Manufacture of imitation jewellery and related articles,4,321,Same as ISIC Rev. 4 at this level.
+322,Manufacture of musical instruments,3,32,Same as ISIC Rev. 4 at this level.
+3220,Manufacture of musical instruments,4,322,Same as ISIC Rev. 4 at this level.
+323,Manufacture of sports goods,3,32,Same as ISIC Rev. 4 at this level.
+3230,Manufacture of sports goods,4,323,Same as ISIC Rev. 4 at this level.
+324,Manufacture of games and toys,3,32,Same as ISIC Rev. 4 at this level.
+3240,Manufacture of games and toys,4,324,Same as ISIC Rev. 4 at this level.
+325,Manufacture of medical and dental instruments and supplies,3,32,Same as ISIC Rev. 4 at this level.
+3250,Manufacture of medical and dental instruments and supplies,4,325,Same as ISIC Rev. 4 at this level.
+329,Other manufacturing n.e.c.,3,32,Same as ISIC Rev. 4 at this level.
+3290,Other manufacturing n.e.c.,4,329,Same as ISIC Rev. 4 at this level.
+33,Repair and installation of machinery and equipment,2,C,Same as ISIC Rev. 4 at this level.
+331,"Repair of fabricated metal products, machinery and equipment",3,33,Same as ISIC Rev. 4 at this level.
+3311,Repair of fabricated metal products,4,331,Same as ISIC Rev. 4 at this level.
+3312,Repair of machinery,4,331,Same as ISIC Rev. 4 at this level.
+3313,Repair of electronic and optical equipment,4,331,Same as ISIC Rev. 4 at this level.
+3314,Repair of electrical equipment,4,331,Same as ISIC Rev. 4 at this level.
+3315,"Repair of transport equipment, except motor vehicles",4,331,Same as ISIC Rev. 4 at this level.
+3319,Repair of other equipment,4,331,Same as ISIC Rev. 4 at this level.
+332,Installation of industrial machinery and equipment,3,33,Same as ISIC Rev. 4 at this level.
+3320,Installation of industrial machinery and equipment,4,332,Same as ISIC Rev. 4 at this level.
+D,"Electricity, gas, steam and air conditioning supply",1,,Same as ISIC Rev. 4 at this level.
+35,"Electricity, gas, steam and air conditioning supply",2,D,Same as ISIC Rev. 4 at this level.
+351,"Electric power generation, transmission and distribution",3,35,Same as ISIC Rev. 4 at this level.
+3510,"Electric power generation, transmission and distribution",4,351,Same as ISIC Rev. 4 at this level.
+352,Manufacture of gas; distribution of gaseous fuels through mains,3,35,Same as ISIC Rev. 4 at this level.
+3520,Manufacture of gas; distribution of gaseous fuels through mains,4,352,Same as ISIC Rev. 4 at this level.
+353,Steam and air conditioning supply,3,35,Same as ISIC Rev. 4 at this level.
+3530,Steam and air conditioning supply,4,353,Same as ISIC Rev. 4 at this level.
+E,"Water supply; sewerage, waste management and remediation activities",1,,Same as ISIC Rev. 4 at this level.
+36,"Water collection, treatment and supply",2,E,Same as ISIC Rev. 4 at this level.
+360,"Water collection, treatment and supply",3,36,Same as ISIC Rev. 4 at this level.
+3600,"Water collection, treatment and supply",4,360,Same as ISIC Rev. 4 at this level.
+37,Sewerage,2,E,Same as ISIC Rev. 4 at this level.
+370,Sewerage,3,37,Same as ISIC Rev. 4 at this level.
+3700,Sewerage,4,370,Same as ISIC Rev. 4 at this level.
+38,"Waste collection, treatment and disposal activities; materials recovery",2,E,Same as ISIC Rev. 4 at this level.
+381,Waste collection,3,38,Same as ISIC Rev. 4 at this level.
+3811,Collection of non-hazardous waste,4,381,Same as ISIC Rev. 4 at this level.
+3812,Collection of hazardous waste,4,381,Same as ISIC Rev. 4 at this level.
+382,Waste treatment and disposal,3,38,Same as ISIC Rev. 4 at this level.
+3821,Treatment and disposal of non-hazardous waste,4,382,Same as ISIC Rev. 4 at this level.
+3822,Treatment and disposal of hazardous waste,4,382,Same as ISIC Rev. 4 at this level.
+383,Materials recovery,3,38,Same as ISIC Rev. 4 at this level.
+3830,Materials recovery,4,383,Same as ISIC Rev. 4 at this level.
+39,Remediation activities and other waste management services,2,E,Same as ISIC Rev. 4 at this level.
+390,Remediation activities and other waste management services,3,39,Same as ISIC Rev. 4 at this level.
+3900,Remediation activities and other waste management services,4,390,Same as ISIC Rev. 4 at this level.
+F,Construction,1,,Same as ISIC Rev. 4 at this level.
+41,Construction of buildings,2,F,Same as ISIC Rev. 4 at this level.
+410,Construction of buildings,3,41,Same as ISIC Rev. 4 at this level.
+4100,Construction of buildings,4,410,Same as ISIC Rev. 4 at this level.
+42,Civil engineering,2,F,Same as ISIC Rev. 4 at this level.
+421,Construction of roads and railways,3,42,Same as ISIC Rev. 4 at this level.
+4210,Construction of roads and railways,4,421,Same as ISIC Rev. 4 at this level.
+422,Construction of utility projects,3,42,Same as ISIC Rev. 4 at this level.
+4220,Construction of utility projects,4,422,Same as ISIC Rev. 4 at this level.
+429,Construction of other civil engineering projects,3,42,Same as ISIC Rev. 4 at this level.
+4290,Construction of other civil engineering projects,4,429,Same as ISIC Rev. 4 at this level.
+43,Specialized construction activities,2,F,Same as ISIC Rev. 4 at this level.
+431,Demolition and site preparation,3,43,Same as ISIC Rev. 4 at this level.
+4311,Demolition,4,431,Same as ISIC Rev. 4 at this level.
+4312,Site preparation,4,431,Same as ISIC Rev. 4 at this level.
+432,"Electrical, plumbing and other construction installation activities",3,43,Same as ISIC Rev. 4 at this level.
+4321,Electrical installation,4,432,Same as ISIC Rev. 4 at this level.
+4322,"Plumbing, heat and air-conditioning installation",4,432,Same as ISIC Rev. 4 at this level.
+4329,Other construction installation,4,432,Same as ISIC Rev. 4 at this level.
+433,Building completion and finishing,3,43,Same as ISIC Rev. 4 at this level.
+4330,Building completion and finishing,4,433,Same as ISIC Rev. 4 at this level.
+439,Other specialized construction activities,3,43,Same as ISIC Rev. 4 at this level.
+4390,Other specialized construction activities,4,439,Same as ISIC Rev. 4 at this level.
+G,Wholesale and retail trade; repair of motor vehicles and motorcycles,1,,Same as ISIC Rev. 4 at this level.
+45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2,G,Same as ISIC Rev. 4 at this level.
+451,Sale of motor vehicles,3,45,Same as ISIC Rev. 4 at this level.
+4510,Sale of motor vehicles,4,451,Same as ISIC Rev. 4 at this level.
+452,Maintenance and repair of motor vehicles,3,45,Same as ISIC Rev. 4 at this level.
+4520,Maintenance and repair of motor vehicles,4,452,Same as ISIC Rev. 4 at this level.
+453,Sale of motor vehicle parts and accessories,3,45,Same as ISIC Rev. 4 at this level.
+4530,Sale of motor vehicle parts and accessories,4,453,Same as ISIC Rev. 4 at this level.
+454,"Sale, maintenance and repair of motorcycles and related parts and accessories",3,45,Same as ISIC Rev. 4 at this level.
+4540,"Sale, maintenance and repair of motorcycles and related parts and accessories",4,454,Same as ISIC Rev. 4 at this level.
+46,"Wholesale trade, except of motor vehicles and motorcycles",2,G,Same as ISIC Rev. 4 at this level.
+461,Wholesale on a fee or contract basis,3,46,Same as ISIC Rev. 4 at this level.
+4610,Wholesale on a fee or contract basis,4,461,Same as ISIC Rev. 4 at this level.
+462,Wholesale of agricultural raw materials and live animals,3,46,Same as ISIC Rev. 4 at this level.
+4620,Wholesale of agricultural raw materials and live animals,4,462,Same as ISIC Rev. 4 at this level.
+463,"Wholesale of food, beverages and tobacco",3,46,Same as ISIC Rev. 4 at this level.
+4630,"Wholesale of food, beverages and tobacco",4,463,Same as ISIC Rev. 4 at this level.
+464,Wholesale of household goods,3,46,Same as ISIC Rev. 4 at this level.
+4641,"Wholesale of textiles, clothing and footwear",4,464,Same as ISIC Rev. 4 at this level.
+4649,Wholesale of other household goods,4,464,Same as ISIC Rev. 4 at this level.
+465,"Wholesale of machinery, equipment and supplies",3,46,Same as ISIC Rev. 4 at this level.
+4651,"Wholesale of computers, computer peripheral equipment and software",4,465,Same as ISIC Rev. 4 at this level.
+4652,Wholesale of electronic and telecommunications equipment and parts,4,465,Same as ISIC Rev. 4 at this level.
+4653,"Wholesale of agricultural machinery, equipment and supplies",4,465,Same as ISIC Rev. 4 at this level.
+4659,Wholesale of other machinery and equipment,4,465,Same as ISIC Rev. 4 at this level.
+466,Other specialized wholesale,3,46,Same as ISIC Rev. 4 at this level.
+4661,"Wholesale of solid, liquid and gaseous fuels and related products",4,466,Same as ISIC Rev. 4 at this level.
+4662,Wholesale of metals and metal ores,4,466,Same as ISIC Rev. 4 at this level.
+4663,"Wholesale of construction materials, hardware, plumbing and heating equipment and supplies",4,466,Same as ISIC Rev. 4 at this level.
+4669,Wholesale of waste and scrap and other products n.e.c.,4,466,Same as ISIC Rev. 4 at this level.
+469,Non-specialized wholesale trade,3,46,Same as ISIC Rev. 4 at this level.
+4690,Non-specialized wholesale trade,4,469,Same as ISIC Rev. 4 at this level.
+47,"Retail trade, except of motor vehicles and motorcycles",2,G,Same as ISIC Rev. 4 at this level.
+471,Retail sale in non-specialized stores,3,47,Same as ISIC Rev. 4 at this level.
+4711,"Retail sale in non-specialized stores with food, beverages or tobacco predominating",4,471,Same as ISIC Rev. 4 at this level.
+4719,Other retail sale in non-specialized stores,4,471,Same as ISIC Rev. 4 at this level.
+472,"Retail sale of food, beverages and tobacco in specialized stores",3,47,Same as ISIC Rev. 4 at this level.
+4721,Retail sale of food in specialized stores,4,472,Same as ISIC Rev. 4 at this level.
+4722,Retail sale of beverages in specialized stores,4,472,Same as ISIC Rev. 4 at this level.
+4723,Retail sale of tobacco products in specialized stores,4,472,Same as ISIC Rev. 4 at this level.
+473,Retail sale of automotive fuel in specialized stores,3,47,Same as ISIC Rev. 4 at this level.
+4730,Retail sale of automotive fuel in specialized stores,4,473,Same as ISIC Rev. 4 at this level.
+474,Retail sale of information and communications equipment in specialized stores,3,47,Same as ISIC Rev. 4 at this level.
+4741,"Retail sale of computers, peripheral units, software and telecommunications equipment in specialized stores",4,474,Same as ISIC Rev. 4 at this level.
+4742,Retail sale of audio and video equipment in specialized stores,4,474,Same as ISIC Rev. 4 at this level.
+475,Retail sale of other household equipment in specialized stores,3,47,Same as ISIC Rev. 4 at this level.
+4751,Retail sale of textiles in specialized stores,4,475,Same as ISIC Rev. 4 at this level.
+4752,"Retail sale of hardware, paints and glass in specialized stores",4,475,Same as ISIC Rev. 4 at this level.
+4753,"Retail sale of carpets, rugs, wall and floor coverings in specialized stores",4,475,Same as ISIC Rev. 4 at this level.
+4759,"Retail sale of electrical household appliances, furniture, lighting equipment and other household articles in specialized stores",4,475,Same as ISIC Rev. 4 at this level.
+476,Retail sale of cultural and recreation goods in specialized stores,3,47,Same as ISIC Rev. 4 at this level.
+4761,"Retail sale of books, newspapers and stationary in specialized stores",4,476,Same as ISIC Rev. 4 at this level.
+4762,Retail sale of music and video recordings in specialized stores,4,476,Same as ISIC Rev. 4 at this level.
+4763,Retail sale of sporting equipment in specialized stores,4,476,Same as ISIC Rev. 4 at this level.
+4764,Retail sale of games and toys in specialized stores,4,476,Same as ISIC Rev. 4 at this level.
+477,Retail sale of other goods in specialized stores,3,47,Same as ISIC Rev. 4 at this level.
+4771,"Retail sale of clothing, footwear and leather articles in specialized stores",4,477,Same as ISIC Rev. 4 at this level.
+4772,"Retail sale of pharmaceutical and medical goods, cosmetic and toilet articles in specialized stores",4,477,Same as ISIC Rev. 4 at this level.
+4773,Other retail sale of new goods in specialized stores,4,477,Same as ISIC Rev. 4 at this level.
+4774,Retail sale of second-hand goods,4,477,Same as ISIC Rev. 4 at this level.
+478,Retail sale via stalls and markets,3,47,Same as ISIC Rev. 4 at this level.
+4781,"Retail sale via stalls and markets of food, beverages and tobacco products",4,478,Same as ISIC Rev. 4 at this level.
+4782,"Retail sale via stalls and markets of textiles, clothing and footwear",4,478,Same as ISIC Rev. 4 at this level.
+4789,Retail sale via stalls and markets of other goods,4,478,Same as ISIC Rev. 4 at this level.
+479,"Retail trade not in stores, stalls or markets",3,47,Same as ISIC Rev. 4 at this level.
+4791,Retail sale via mail order houses or via Internet,4,479,Same as ISIC Rev. 4 at this level.
+4799,"Other retail sale not in stores, stalls or markets",4,479,Same as ISIC Rev. 4 at this level.
+H,Transportation and storage,1,,Same as ISIC Rev. 4 at this level.
+49,Land transport and transport via pipelines,2,H,Same as ISIC Rev. 4 at this level.
+491,Transport via railways,3,49,Same as ISIC Rev. 4 at this level.
+4911,"Passenger rail transport, interurban",4,491,Same as ISIC Rev. 4 at this level.
+4912,Freight rail transport,4,491,Same as ISIC Rev. 4 at this level.
+492,Other land transport,3,49,Same as ISIC Rev. 4 at this level.
+4921,Urban and suburban passenger land transport,4,492,Same as ISIC Rev. 4 at this level.
+4922,Other passenger land transport,4,492,Same as ISIC Rev. 4 at this level.
+4923,Freight transport by road,4,492,Same as ISIC Rev. 4 at this level.
+493,Transport via pipeline,3,49,Same as ISIC Rev. 4 at this level.
+4930,Transport via pipeline,4,493,Same as ISIC Rev. 4 at this level.
+50,Water transport,2,H,Same as ISIC Rev. 4 at this level.
+501,Sea and coastal water transport,3,50,Same as ISIC Rev. 4 at this level.
+5011,Sea and coastal passenger water transport,4,501,Same as ISIC Rev. 4 at this level.
+5012,Sea and coastal freight water transport,4,501,Same as ISIC Rev. 4 at this level.
+502,Inland water transport,3,50,Same as ISIC Rev. 4 at this level.
+5021,Inland passenger water transport,4,502,Same as ISIC Rev. 4 at this level.
+5022,Inland freight water transport,4,502,Same as ISIC Rev. 4 at this level.
+51,Air transport,2,H,Same as ISIC Rev. 4 at this level.
+511,Passenger air transport,3,51,Same as ISIC Rev. 4 at this level.
+5110,Passenger air transport,4,511,Same as ISIC Rev. 4 at this level.
+512,Freight air transport,3,51,Same as ISIC Rev. 4 at this level.
+5120,Freight air transport,4,512,Same as ISIC Rev. 4 at this level.
+52,Warehousing and support activities for transportation,2,H,Same as ISIC Rev. 4 at this level.
+521,Warehousing and storage,3,52,Same as ISIC Rev. 4 at this level.
+5210,Warehousing and storage,4,521,Same as ISIC Rev. 4 at this level.
+522,Support activities for transportation,3,52,Same as ISIC Rev. 4 at this level.
+5221,Service activities incidental to land transportation,4,522,Same as ISIC Rev. 4 at this level.
+5222,Service activities incidental to water transportation,4,522,Same as ISIC Rev. 4 at this level.
+5223,Service activities incidental to air transportation,4,522,Same as ISIC Rev. 4 at this level.
+5224,Cargo handling,4,522,Same as ISIC Rev. 4 at this level.
+5229,Other transportation support activities,4,522,Same as ISIC Rev. 4 at this level.
+53,Postal and courier activities,2,H,Same as ISIC Rev. 4 at this level.
+531,Postal activities,3,53,Same as ISIC Rev. 4 at this level.
+5310,Postal activities,4,531,Same as ISIC Rev. 4 at this level.
+532,Courier activities,3,53,Same as ISIC Rev. 4 at this level.
+5320,Courier activities,4,532,Same as ISIC Rev. 4 at this level.
+I,Accommodation and food service activities,1,,Same as ISIC Rev. 4 at this level.
+55,Accommodation,2,I,Same as ISIC Rev. 4 at this level.
+551,Short term accommodation activities,3,55,Same as ISIC Rev. 4 at this level.
+5510,Short term accommodation activities,4,551,Same as ISIC Rev. 4 at this level.
+552,"Camping grounds, recreational vehicle parks and trailer parks",3,55,Same as ISIC Rev. 4 at this level.
+5520,"Camping grounds, recreational vehicle parks and trailer parks",4,552,Same as ISIC Rev. 4 at this level.
+559,Other accommodation,3,55,Same as ISIC Rev. 4 at this level.
+5590,Other accommodation,4,559,Same as ISIC Rev. 4 at this level.
+56,Food and beverage service activities,2,I,Same as ISIC Rev. 4 at this level.
+561,Restaurants and mobile food service activities,3,56,Same as ISIC Rev. 4 at this level.
+5610,Restaurants and mobile food service activities,4,561,Same as ISIC Rev. 4 at this level.
+562,Event catering and other food service activities,3,56,Same as ISIC Rev. 4 at this level.
+5621,Event catering,4,562,Same as ISIC Rev. 4 at this level.
+5629,Other food service activities,4,562,Same as ISIC Rev. 4 at this level.
+563,Beverage serving activities,3,56,Same as ISIC Rev. 4 at this level.
+5630,Beverage serving activities,4,563,Same as ISIC Rev. 4 at this level.
+J,Information and communication,1,,Same as ISIC Rev. 4 at this level.
+58,Publishing activities,2,J,Same as ISIC Rev. 4 at this level.
+581,"Publishing of books, periodicals and other publishing activities",3,58,Same as ISIC Rev. 4 at this level.
+5811,Book publishing,4,581,Same as ISIC Rev. 4 at this level.
+5812,Publishing of directories and mailing lists,4,581,Same as ISIC Rev. 4 at this level.
+5813,"Publishing of newspapers, journals and periodicals",4,581,Same as ISIC Rev. 4 at this level.
+5819,Other publishing activities,4,581,Same as ISIC Rev. 4 at this level.
+582,Software publishing,3,58,Same as ISIC Rev. 4 at this level.
+5820,Software publishing,4,582,Same as ISIC Rev. 4 at this level.
+59,"Motion picture, video and television programme production, sound recording and music publishing activities",2,J,Same as ISIC Rev. 4 at this level.
+591,"Motion picture, video and television programme activities",3,59,Same as ISIC Rev. 4 at this level.
+5911,"Motion picture, video and television programme production activities",4,591,Same as ISIC Rev. 4 at this level.
+5912,"Motion picture, video and television programme post-production activities",4,591,Same as ISIC Rev. 4 at this level.
+5913,"Motion picture, video and television programme distribution activities",4,591,Same as ISIC Rev. 4 at this level.
+5914,Motion picture projection activities,4,591,Same as ISIC Rev. 4 at this level.
+592,Sound recording and music publishing activities,3,59,Same as ISIC Rev. 4 at this level.
+5920,Sound recording and music publishing activities,4,592,Same as ISIC Rev. 4 at this level.
+60,Programming and broadcasting activities,2,J,Same as ISIC Rev. 4 at this level.
+601,Radio broadcasting,3,60,Same as ISIC Rev. 4 at this level.
+6010,Radio broadcasting,4,601,Same as ISIC Rev. 4 at this level.
+602,Television programming and broadcasting activities,3,60,Same as ISIC Rev. 4 at this level.
+6020,Television programming and broadcasting activities,4,602,Same as ISIC Rev. 4 at this level.
+61,Telecommunications,2,J,Same as ISIC Rev. 4 at this level.
+611,Wired telecommunications activities,3,61,Same as ISIC Rev. 4 at this level.
+6110,Wired telecommunications activities,4,611,Same as ISIC Rev. 4 at this level.
+612,Wireless telecommunications activities,3,61,Same as ISIC Rev. 4 at this level.
+6120,Wireless telecommunications activities,4,612,Same as ISIC Rev. 4 at this level.
+613,Satellite telecommunications activities,3,61,Same as ISIC Rev. 4 at this level.
+6130,Satellite telecommunications activities,4,613,Same as ISIC Rev. 4 at this level.
+619,Other telecommunications activities,3,61,Same as ISIC Rev. 4 at this level.
+6190,Other telecommunications activities,4,619,Same as ISIC Rev. 4 at this level.
+62,"Computer programming, consultancy and related activities",2,J,Same as ISIC Rev. 4 at this level.
+620,"Computer programming, consultancy and related activities",3,62,Same as ISIC Rev. 4 at this level.
+6201,Computer programming activities,4,620,Same as ISIC Rev. 4 at this level.
+6202,Computer consultancy and computer facilities management activities,4,620,Same as ISIC Rev. 4 at this level.
+6209,Other information technology and computer service activities,4,620,Same as ISIC Rev. 4 at this level.
+63,Information service activities,2,J,Same as ISIC Rev. 4 at this level.
+631,"Data processing, hosting and related activities; web portals",3,63,Same as ISIC Rev. 4 at this level.
+6311,"Data processing, hosting and related activities",4,631,Same as ISIC Rev. 4 at this level.
+6312,Web portals,4,631,Same as ISIC Rev. 4 at this level.
+639,Other information service activities,3,63,Same as ISIC Rev. 4 at this level.
+6391,News agency activities,4,639,Same as ISIC Rev. 4 at this level.
+6399,Other information service activities n.e.c.,4,639,Same as ISIC Rev. 4 at this level.
+K,Financial and insurance activities,1,,Same as ISIC Rev. 4 at this level.
+64,"Financial service activities, except insurance and pension funding",2,K,Same as ISIC Rev. 4 at this level.
+641,Monetary intermediation,3,64,Same as ISIC Rev. 4 at this level.
+6411,Central banking,4,641,Same as ISIC Rev. 4 at this level.
+6419,Other monetary intermediation,4,641,Same as ISIC Rev. 4 at this level.
+642,Activities of holding companies,3,64,Same as ISIC Rev. 4 at this level.
+6420,Activities of holding companies,4,642,Same as ISIC Rev. 4 at this level.
+643,"Trusts, funds and similar financial entities",3,64,Same as ISIC Rev. 4 at this level.
+6430,"Trusts, funds and similar financial entities",4,643,Same as ISIC Rev. 4 at this level.
+649,"Other financial service activities, except insurance and pension funding activities",3,64,Same as ISIC Rev. 4 at this level.
+6491,Financial leasing,4,649,Same as ISIC Rev. 4 at this level.
+6492,Other credit granting,4,649,Same as ISIC Rev. 4 at this level.
+6499,"Other financial service activities, except insurance and pension funding activities, n.e.c.",4,649,Same as ISIC Rev. 4 at this level.
+65,"Insurance, reinsurance and pension funding, except compulsory social security",2,K,Same as ISIC Rev. 4 at this level.
+651,Insurance,3,65,Same as ISIC Rev. 4 at this level.
+6511,Life insurance,4,651,Same as ISIC Rev. 4 at this level.
+6512,Non-life insurance,4,651,Same as ISIC Rev. 4 at this level.
+652,Reinsurance,3,65,Same as ISIC Rev. 4 at this level.
+6520,Reinsurance,4,652,Same as ISIC Rev. 4 at this level.
+653,Pension funding,3,65,Same as ISIC Rev. 4 at this level.
+6530,Pension funding,4,653,Same as ISIC Rev. 4 at this level.
+66,Activities auxiliary to financial service and insurance activities,2,K,Same as ISIC Rev. 4 at this level.
+661,"Activities auxiliary to financial service activities, except insurance and pension funding",3,66,Same as ISIC Rev. 4 at this level.
+6611,Administration of financial markets,4,661,Same as ISIC Rev. 4 at this level.
+6612,Security and commodity contracts brokerage,4,661,Same as ISIC Rev. 4 at this level.
+6619,Other activities auxiliary to financial service activities,4,661,Same as ISIC Rev. 4 at this level.
+662,Activities auxiliary to insurance and pension funding,3,66,Same as ISIC Rev. 4 at this level.
+6621,Risk and damage evaluation,4,662,Same as ISIC Rev. 4 at this level.
+6622,Activities of insurance agents and brokers,4,662,Same as ISIC Rev. 4 at this level.
+6629,Other activities auxiliary to insurance and pension funding,4,662,Same as ISIC Rev. 4 at this level.
+663,Fund management activities,3,66,Same as ISIC Rev. 4 at this level.
+6630,Fund management activities,4,663,Same as ISIC Rev. 4 at this level.
+L,Real estate activities,1,,Same as ISIC Rev. 4 at this level.
+68,Real estate activities,2,L,Same as ISIC Rev. 4 at this level.
+681,Real estate activities with own or leased property,3,68,Same as ISIC Rev. 4 at this level.
+6810,Real estate activities with own or leased property,4,681,Same as ISIC Rev. 4 at this level.
+682,Real estate activities on a fee or contract basis,3,68,Same as ISIC Rev. 4 at this level.
+6820,Real estate activities on a fee or contract basis,4,682,Same as ISIC Rev. 4 at this level.
+M,"Professional, scientific and technical activities",1,,Same as ISIC Rev. 4 at this level.
+69,Legal and accounting activities,2,M,Same as ISIC Rev. 4 at this level.
+691,Legal activities,3,69,Same as ISIC Rev. 4 at this level.
+6910,Legal activities,4,691,Same as ISIC Rev. 4 at this level.
+692,"Accounting, bookkeeping and auditing activities; tax consultancy",3,69,Same as ISIC Rev. 4 at this level.
+6920,"Accounting, bookkeeping and auditing activities; tax consultancy",4,692,Same as ISIC Rev. 4 at this level.
+70,Activities of head offices; management consultancy activities,2,M,Same as ISIC Rev. 4 at this level.
+701,Activities of head offices,3,70,Same as ISIC Rev. 4 at this level.
+7010,Activities of head offices,4,701,Same as ISIC Rev. 4 at this level.
+702,Management consultancy activities,3,70,Same as ISIC Rev. 4 at this level.
+7020,Management consultancy activities,4,702,Same as ISIC Rev. 4 at this level.
+71,Architectural and engineering activities; technical testing and analysis,2,M,Same as ISIC Rev. 4 at this level.
+711,Architectural and engineering activities and related technical consultancy,3,71,Same as ISIC Rev. 4 at this level.
+7110,Architectural and engineering activities and related technical consultancy,4,711,Same as ISIC Rev. 4 at this level.
+712,Technical testing and analysis,3,71,Same as ISIC Rev. 4 at this level.
+7120,Technical testing and analysis,4,712,Same as ISIC Rev. 4 at this level.
+72,Scientific research and development,2,M,Same as ISIC Rev. 4 at this level.
+721,Research and experimental development on natural sciences and engineering,3,72,Same as ISIC Rev. 4 at this level.
+7210,Research and experimental development on natural sciences and engineering,4,721,Same as ISIC Rev. 4 at this level.
+722,Research and experimental development on social sciences and humanities,3,72,Same as ISIC Rev. 4 at this level.
+7220,Research and experimental development on social sciences and humanities,4,722,Same as ISIC Rev. 4 at this level.
+73,Advertising and market research,2,M,Same as ISIC Rev. 4 at this level.
+731,Advertising,3,73,Same as ISIC Rev. 4 at this level.
+7310,Advertising,4,731,Same as ISIC Rev. 4 at this level.
+732,Market research and public opinion polling,3,73,Same as ISIC Rev. 4 at this level.
+7320,Market research and public opinion polling,4,732,Same as ISIC Rev. 4 at this level.
+74,"Other professional, scientific and technical activities",2,M,Same as ISIC Rev. 4 at this level.
+741,Specialized design activities,3,74,Same as ISIC Rev. 4 at this level.
+7410,Specialized design activities,4,741,Same as ISIC Rev. 4 at this level.
+742,Photographic activities,3,74,Same as ISIC Rev. 4 at this level.
+7420,Photographic activities,4,742,Same as ISIC Rev. 4 at this level.
+749,"Other professional, scientific and technical activities n.e.c.",3,74,Same as ISIC Rev. 4 at this level.
+7490,"Other professional, scientific and technical activities n.e.c.",4,749,Same as ISIC Rev. 4 at this level.
+75,Veterinary activities,2,M,Same as ISIC Rev. 4 at this level.
+750,Veterinary activities,3,75,Same as ISIC Rev. 4 at this level.
+7500,Veterinary activities,4,750,Same as ISIC Rev. 4 at this level.
+N,Administrative and support service activities,1,,Same as ISIC Rev. 4 at this level.
+77,Rental and leasing activities,2,N,Same as ISIC Rev. 4 at this level.
+771,Renting and leasing of motor vehicles,3,77,Same as ISIC Rev. 4 at this level.
+7710,Renting and leasing of motor vehicles,4,771,Same as ISIC Rev. 4 at this level.
+772,Renting and leasing of personal and household goods,3,77,Same as ISIC Rev. 4 at this level.
+7721,Renting and leasing of recreational and sports goods,4,772,Same as ISIC Rev. 4 at this level.
+7722,Renting of video tapes and disks,4,772,Same as ISIC Rev. 4 at this level.
+7729,Renting and leasing of other personal and household goods,4,772,Same as ISIC Rev. 4 at this level.
+773,"Renting and leasing of other machinery, equipment and tangible goods",3,77,Same as ISIC Rev. 4 at this level.
+7730,"Renting and leasing of other machinery, equipment and tangible goods",4,773,Same as ISIC Rev. 4 at this level.
+774,"Leasing of intellectual property and similar products, except copyrighted works",3,77,Same as ISIC Rev. 4 at this level.
+7740,"Leasing of intellectual property and similar products, except copyrighted works",4,774,Same as ISIC Rev. 4 at this level.
+78,Employment activities,2,N,Same as ISIC Rev. 4 at this level.
+781,Activities of employment placement agencies,3,78,Same as ISIC Rev. 4 at this level.
+7810,Activities of employment placement agencies,4,781,Same as ISIC Rev. 4 at this level.
+782,Temporary employment agency activities,3,78,Same as ISIC Rev. 4 at this level.
+7820,Temporary employment agency activities,4,782,Same as ISIC Rev. 4 at this level.
+783,Other human resources provision,3,78,Same as ISIC Rev. 4 at this level.
+7830,Other human resources provision,4,783,Same as ISIC Rev. 4 at this level.
+79,"Travel agency, tour operator, reservation service and related activities",2,N,Same as ISIC Rev. 4 at this level.
+791,Travel agency and tour operator activities,3,79,Same as ISIC Rev. 4 at this level.
+7911,Travel agency activities,4,791,Same as ISIC Rev. 4 at this level.
+7912,Tour operator activities,4,791,Same as ISIC Rev. 4 at this level.
+799,Other reservation service and related activities,3,79,Same as ISIC Rev. 4 at this level.
+7990,Other reservation service and related activities,4,799,Same as ISIC Rev. 4 at this level.
+80,Security and investigation activities,2,N,Same as ISIC Rev. 4 at this level.
+801,Private security activities,3,80,Same as ISIC Rev. 4 at this level.
+8010,Private security activities,4,801,Same as ISIC Rev. 4 at this level.
+802,Security systems service activities,3,80,Same as ISIC Rev. 4 at this level.
+8020,Security systems service activities,4,802,Same as ISIC Rev. 4 at this level.
+803,Investigation activities,3,80,Same as ISIC Rev. 4 at this level.
+8030,Investigation activities,4,803,Same as ISIC Rev. 4 at this level.
+81,Services to buildings and landscape activities,2,N,Same as ISIC Rev. 4 at this level.
+811,Combined facilities support activities,3,81,Same as ISIC Rev. 4 at this level.
+8110,Combined facilities support activities,4,811,Same as ISIC Rev. 4 at this level.
+812,Cleaning activities,3,81,Same as ISIC Rev. 4 at this level.
+8121,General cleaning of buildings,4,812,Same as ISIC Rev. 4 at this level.
+8129,Other building and industrial cleaning activities,4,812,Same as ISIC Rev. 4 at this level.
+813,Landscape care and maintenance service activities,3,81,Same as ISIC Rev. 4 at this level.
+8130,Landscape care and maintenance service activities,4,813,Same as ISIC Rev. 4 at this level.
+82,"Office administrative, office support and other business support activities",2,N,Same as ISIC Rev. 4 at this level.
+821,Office administrative and support activities,3,82,Same as ISIC Rev. 4 at this level.
+8211,Combined office administrative service activities,4,821,Same as ISIC Rev. 4 at this level.
+8219,"Photocopying, document preparation and other specialized office support activities",4,821,Same as ISIC Rev. 4 at this level.
+822,Activities of call centres,3,82,Same as ISIC Rev. 4 at this level.
+8220,Activities of call centres,4,822,Same as ISIC Rev. 4 at this level.
+823,Organization of conventions and trade shows,3,82,Same as ISIC Rev. 4 at this level.
+8230,Organization of conventions and trade shows,4,823,Same as ISIC Rev. 4 at this level.
+829,Business support service activities n.e.c.,3,82,Same as ISIC Rev. 4 at this level.
+8291,Activities of collection agencies and credit bureaus,4,829,Same as ISIC Rev. 4 at this level.
+8292,Packaging activities,4,829,Same as ISIC Rev. 4 at this level.
+8299,Other business support service activities n.e.c.,4,829,Same as ISIC Rev. 4 at this level.
+O,Public administration and defence; compulsory social security,1,,Same as ISIC Rev. 4 at this level.
+84,Public administration and defence; compulsory social security,2,O,Same as ISIC Rev. 4 at this level.
+841,Administration of the State and the economic and social policy of the community,3,84,Same as ISIC Rev. 4 at this level.
+8411,General public administration activities,4,841,Same as ISIC Rev. 4 at this level.
+8412,"Regulation of the activities of providing health care, education, cultural services and other social services, excluding social security",4,841,Same as ISIC Rev. 4 at this level.
+8413,Regulation of and contribution to more efficient operation of businesses,4,841,Same as ISIC Rev. 4 at this level.
+842,Provision of services to the community as a whole,3,84,Same as ISIC Rev. 4 at this level.
+8421,Foreign affairs,4,842,Same as ISIC Rev. 4 at this level.
+8422,Defence activities,4,842,Same as ISIC Rev. 4 at this level.
+8423,Public order and safety activities,4,842,Same as ISIC Rev. 4 at this level.
+843,Compulsory social security activities,3,84,Same as ISIC Rev. 4 at this level.
+8430,Compulsory social security activities,4,843,Same as ISIC Rev. 4 at this level.
+P,Education,1,,Same as ISIC Rev. 4 at this level.
+85,Education,2,P,Same as ISIC Rev. 4 at this level.
+851,Pre-primary and primary education,3,85,Same as ISIC Rev. 4 at this level.
+8510,Pre-primary and primary education,4,851,Same as ISIC Rev. 4 at this level.
+852,Secondary education,3,85,Same as ISIC Rev. 4 at this level.
+8521,General secondary education,4,852,Same as ISIC Rev. 4 at this level.
+8522,Technical and vocational secondary education,4,852,Same as ISIC Rev. 4 at this level.
+853,Higher education,3,85,Same as ISIC Rev. 4 at this level.
+8530,Higher education,4,853,Same as ISIC Rev. 4 at this level.
+854,Other education,3,85,Same as ISIC Rev. 4 at this level.
+8541,Sports and recreation education,4,854,Same as ISIC Rev. 4 at this level.
+8542,Cultural education,4,854,Same as ISIC Rev. 4 at this level.
+8549,Other education n.e.c.,4,854,Same as ISIC Rev. 4 at this level.
+855,Educational support activities,3,85,Same as ISIC Rev. 4 at this level.
+8550,Educational support activities,4,855,Same as ISIC Rev. 4 at this level.
+Q,Human health and social work activities,1,,Same as ISIC Rev. 4 at this level.
+86,Human health activities,2,Q,Same as ISIC Rev. 4 at this level.
+861,Hospital activities,3,86,Same as ISIC Rev. 4 at this level.
+8610,Hospital activities,4,861,Same as ISIC Rev. 4 at this level.
+862,Medical and dental practice activities,3,86,Same as ISIC Rev. 4 at this level.
+8620,Medical and dental practice activities,4,862,Same as ISIC Rev. 4 at this level.
+869,Other human health activities,3,86,Same as ISIC Rev. 4 at this level.
+8690,Other human health activities,4,869,Same as ISIC Rev. 4 at this level.
+87,Residential care activities,2,Q,Same as ISIC Rev. 4 at this level.
+871,Residential nursing care facilities,3,87,Same as ISIC Rev. 4 at this level.
+8710,Residential nursing care facilities,4,871,Same as ISIC Rev. 4 at this level.
+872,"Residential care activities for mental retardation, mental health and substance abuse",3,87,Same as ISIC Rev. 4 at this level.
+8720,"Residential care activities for mental retardation, mental health and substance abuse",4,872,Same as ISIC Rev. 4 at this level.
+873,Residential care activities for the elderly and disabled,3,87,Same as ISIC Rev. 4 at this level.
+8730,Residential care activities for the elderly and disabled,4,873,Same as ISIC Rev. 4 at this level.
+879,Other residential care activities,3,87,Same as ISIC Rev. 4 at this level.
+8790,Other residential care activities,4,879,Same as ISIC Rev. 4 at this level.
+88,Social work activities without accommodation,2,Q,Same as ISIC Rev. 4 at this level.
+881,Social work activities without accommodation for the elderly and disabled,3,88,Same as ISIC Rev. 4 at this level.
+8810,Social work activities without accommodation for the elderly and disabled,4,881,Same as ISIC Rev. 4 at this level.
+889,Other social work activities without accommodation,3,88,Same as ISIC Rev. 4 at this level.
+8890,Other social work activities without accommodation,4,889,Same as ISIC Rev. 4 at this level.
+R,"Arts, entertainment and recreation",1,,Same as ISIC Rev. 4 at this level.
+90,"Creative, arts and entertainment activities",2,R,Same as ISIC Rev. 4 at this level.
+900,"Creative, arts and entertainment activities",3,90,Same as ISIC Rev. 4 at this level.
+9000,"Creative, arts and entertainment activities",4,900,Same as ISIC Rev. 4 at this level.
+91,"Libraries, archives, museums and other cultural activities",2,R,Same as ISIC Rev. 4 at this level.
+910,"Libraries, archives, museums and other cultural activities",3,91,Same as ISIC Rev. 4 at this level.
+9101,Library and archives activities,4,910,Same as ISIC Rev. 4 at this level.
+9102,Museums activities and operation of historical sites and buildings,4,910,Same as ISIC Rev. 4 at this level.
+9103,Botanical and zoological gardens and nature reserves activities,4,910,Same as ISIC Rev. 4 at this level.
+92,Gambling and betting activities,2,R,Same as ISIC Rev. 4 at this level.
+920,Gambling and betting activities,3,92,Same as ISIC Rev. 4 at this level.
+9200,Gambling and betting activities,4,920,Same as ISIC Rev. 4 at this level.
+93,Sports activities and amusement and recreation activities,2,R,Same as ISIC Rev. 4 at this level.
+931,Sports activities,3,93,Same as ISIC Rev. 4 at this level.
+9311,Operation of sports facilities,4,931,Same as ISIC Rev. 4 at this level.
+9312,Activities of sports clubs,4,931,Same as ISIC Rev. 4 at this level.
+9319,Other sports activities,4,931,Same as ISIC Rev. 4 at this level.
+932,Other amusement and recreation activities,3,93,Same as ISIC Rev. 4 at this level.
+9321,Activities of amusement parks and theme parks,4,932,Same as ISIC Rev. 4 at this level.
+9329,Other amusement and recreation activities n.e.c.,4,932,Same as ISIC Rev. 4 at this level.
+S,Other service activities,1,,Same as ISIC Rev. 4 at this level.
+94,Activities of membership organizations,2,S,Same as ISIC Rev. 4 at this level.
+941,"Activities of business, employers and professional membership organizations",3,94,Same as ISIC Rev. 4 at this level.
+9411,Activities of business and employers membership organizations,4,941,Same as ISIC Rev. 4 at this level.
+9412,Activities of professional membership organizations,4,941,Same as ISIC Rev. 4 at this level.
+942,Activities of trade unions,3,94,Same as ISIC Rev. 4 at this level.
+9420,Activities of trade unions,4,942,Same as ISIC Rev. 4 at this level.
+949,Activities of other membership organizations,3,94,Same as ISIC Rev. 4 at this level.
+9491,Activities of religious organizations,4,949,Same as ISIC Rev. 4 at this level.
+9492,Activities of political organizations,4,949,Same as ISIC Rev. 4 at this level.
+9499,Activities of other membership organizations n.e.c.,4,949,Same as ISIC Rev. 4 at this level.
+95,Repair of computers and personal and household goods,2,S,Same as ISIC Rev. 4 at this level.
+951,Repair of computers and communication equipment,3,95,Same as ISIC Rev. 4 at this level.
+9511,Repair of computers and peripheral equipment,4,951,Same as ISIC Rev. 4 at this level.
+9512,Repair of communication equipment,4,951,Same as ISIC Rev. 4 at this level.
+952,Repair of personal and household goods,3,95,Same as ISIC Rev. 4 at this level.
+9521,Repair of consumer electronics,4,952,Same as ISIC Rev. 4 at this level.
+9522,Repair of household appliances and home and garden equipment,4,952,Same as ISIC Rev. 4 at this level.
+9523,Repair of footwear and leather goods,4,952,Same as ISIC Rev. 4 at this level.
+9524,Repair of furniture and home furnishings,4,952,Same as ISIC Rev. 4 at this level.
+9529,Repair of other personal and household goods,4,952,Same as ISIC Rev. 4 at this level.
+96,Other personal service activities,2,S,Same as ISIC Rev. 4 at this level.
+960,Other personal service activities,3,96,Same as ISIC Rev. 4 at this level.
+9601,Washing and (dry-) cleaning of textile and fur products,4,960,Same as ISIC Rev. 4 at this level.
+9602,Hairdressing and other beauty treatment,4,960,Same as ISIC Rev. 4 at this level.
+9603,Funeral and related activities,4,960,Same as ISIC Rev. 4 at this level.
+9609,Other personal service activities n.e.c.,4,960,Same as ISIC Rev. 4 at this level.
+T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,1,,Same as ISIC Rev. 4 at this level.
+97,Activities of households as employers of domestic personnel,2,T,Same as ISIC Rev. 4 at this level.
+970,Activities of households as employers of domestic personnel,3,97,Same as ISIC Rev. 4 at this level.
+9700,Activities of households as employers of domestic personnel,4,970,Same as ISIC Rev. 4 at this level.
+98,Undifferentiated goods- and services-producing activities of private households for own use,2,T,Same as ISIC Rev. 4 at this level.
+981,Undifferentiated goods-producing activities of private households for own use,3,98,Same as ISIC Rev. 4 at this level.
+9810,Undifferentiated goods-producing activities of private households for own use,4,981,Same as ISIC Rev. 4 at this level.
+982,Undifferentiated service-producing activities of private households for own use,3,98,Same as ISIC Rev. 4 at this level.
+9820,Undifferentiated service-producing activities of private households for own use,4,982,Same as ISIC Rev. 4 at this level.
+U,Activities of extraterritorial organizations and bodies,1,,Same as ISIC Rev. 4 at this level.
+99,Activities of extraterritorial organizations and bodies,2,U,Same as ISIC Rev. 4 at this level.
+990,Activities of extraterritorial organizations and bodies,3,99,Same as ISIC Rev. 4 at this level.
+9900,Activities of extraterritorial organizations and bodies,4,990,Same as ISIC Rev. 4 at this level.

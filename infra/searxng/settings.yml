@@ -1,0 +1,21 @@
+# SearXNG for TamSquare's web evidence pipeline (local development).
+# secret_key is overridden by the SEARXNG_SECRET environment variable.
+use_default_settings: true
+
+general:
+  instance_name: "TamSquare search"
+
+server:
+  secret_key: "overridden-by-SEARXNG_SECRET"
+  limiter: false          # single trusted caller (our backend) on localhost
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json                # the backend calls /search?format=json
+
+ui:
+  static_use_hash: true

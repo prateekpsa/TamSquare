@@ -1,0 +1,61 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: tamsquare
+          POSTGRES_PASSWORD: tamsquare
+          POSTGRES_DB: tamsquare
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U tamsquare"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      VCR_RECORD_MODE: none  # connector tests replay recorded responses; no network
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Type-check
+        run: uv run mypy .
+      - name: Django system check
+        run: uv run python manage.py check
+      - name: Migrations are complete
+        run: uv run python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: uv run pytest --cov --cov-report=term-missing
+      - name: Bandit
+        run: uv run bandit -c pyproject.toml -r . -q
+      - name: Dependency audit
+        run: uv run pip-audit --progress-spinner off

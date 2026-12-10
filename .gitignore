@@ -1,0 +1,59 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.hypothesis/
+
+# --- Django / app runtime ---
+backend/media/
+backend/staticfiles/
+backend/var/
+*.sqlite3
+*.duckdb
+*.duckdb.wal
+celerybeat-schedule*
+
+# --- Node ---
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# --- Office add-in dev certificates ---
+.office-addin-dev-certs/
+
+# --- Editors / OS ---
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Taxonomy: raw official downloads are re-fetched by fetch_taxonomy (manifest.json records hashes).
+# HS 2022 text is WCO-copyrighted: keep it local until its licence is verified.
+backend/data/taxonomy/raw/
+backend/data/taxonomy/hs_2022/

@@ -1,0 +1,47 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - apps.bea.gov
+    method: GET
+    uri: https://apps.bea.gov/api/data?DataSetName=GDPbyIndustry&Frequency=A&Industry=54&ResultFormat=JSON&TableID=1&Year=2024&method=GetData
+  response:
+    body:
+      string: '{"BEAAPI":{"Request":{"RequestParam":[{"ParameterName":"METHOD","ParameterValue":"GETDATA"},{"ParameterName":"DATASETNAME","ParameterValue":"GDPBYINDUSTRY"},{"ParameterName":"TABLEID","ParameterValue":"1"},{"ParameterName":"FREQUENCY","ParameterValue":"A"},{"ParameterName":"YEAR","ParameterValue":"2024"},{"ParameterName":"INDUSTRY","ParameterValue":"54"},{"ParameterName":"RESULTFORMAT","ParameterValue":"JSON"},{"ParameterName":"USERID","ParameterValue":"[REDACTED]"}]},"Results":[{"Statistic":"GDP
+        by Industry Table","UTCProductionTime":"2026-12-10T12:41:52.900","Dimensions":[{"Ordinal":"1","Name":"TableID","DataType":"numeric","IsValue":"0"},{"Ordinal":"2","Name":"Frequency","DataType":"string","IsValue":"0"},{"Ordinal":"3","Name":"Year","DataType":"string","IsValue":"0"},{"Ordinal":"4","Name":"Quarter","DataType":"string","IsValue":"0"},{"Ordinal":"5","Name":"Industry","DataType":"string","IsValue":"0"},{"Ordinal":"6","Name":"IndustryDescription","DataType":"string","IsValue":"0"},{"Ordinal":"7","Name":"DataValue","DataType":"numeric","IsValue":"1"}],"Data":[{"TableID":"1","Frequency":"A","Year":"2024","Quarter":"2024","Industry":"54","IndustrYDescription":"Professional,
+        scientific, and technical services","DataValue":"2336.8","NoteRef":"1"}],"Notes":[{"NoteRef":"1.0.A","NoteText":"Note.
+        Detail may not add to total due to rounding."},{"NoteRef":"1","NoteText":"Value
+        Added by Industry [Billions of dollars]"}]}]}}'
+    headers:
+      accept-ranges:
+      - bytes
+      connection:
+      - keep-alive
+      content-length:
+      - '1461'
+      content-type:
+      - application/json
+      date:
+      - Thu, 10 Dec 2026 12:41:53 GMT
+      strict-transport-security:
+      - max-age=2592000
+      - max-age=31536000; includeSubDomains; preload
+      x-azure-ref:
+      - 20261210T124152Z-r167489864d427q7hC1PNQ1vnn00000009rg00000000tczt
+      x-cache:
+      - CONFIG_NOCACHE
+      x-frame-options:
+      - SAMEORIGIN
+      x-powered-by:
+      - ASP.NET
+    status:
+      code: 200
+      message: OK
+version: 1

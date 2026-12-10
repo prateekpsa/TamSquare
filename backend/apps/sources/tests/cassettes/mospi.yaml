@@ -1,0 +1,377 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.mospi.gov.in
+    method: GET
+    uri: https://api.mospi.gov.in/api/asi/getASIData?Format=JSON&classification_year=2008&limit=100&nic_code=26&page=1
+  response:
+    body:
+      string: "{\"data\":[{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Number of Factories\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2658\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Factories in Operation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2288\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Fixed Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"10272343\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Physical Working Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"9651895\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Working Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"10627901\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Invested Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"19924238\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Gross Value of Addition to
+        Fixed Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"4847937\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Rent Paid for Fixed Assets\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"14556\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Outstanding Loan\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"3985692\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Interest Paid\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"565179\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Rent Received for Fixed Asset\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"3758\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Interest Received\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"424757\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Gross Value of Plant & Machinery\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"7168015\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Value of Product and By-Product\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"63537345\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Total Output\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"75246282\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Fuels Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"282377\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Materials Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"53762924\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Total Inputs\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"65916175\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Gross Value Added\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"9330107\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Depreciation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1255561\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Net Value Added\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"8074546\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Net Fixed Capital Formation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2142587\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Gross Fixed Capital Formation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"3398148\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Materials,
+        Fuels, Semi Finished Goods, Finshed Goods etc.\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1454869\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Materials,
+        Fuels etc.\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1007827\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Semi
+        Finished Goods\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of
+        Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"317116\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Finished
+        Goods\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"129926\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Gross Capital Formation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"4853017\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Net Income\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"7494811\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Net Profit\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"4113904\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Total Number of Persons Engaged\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"540577\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Total Number of Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"423546\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Directly Employed  Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"173455\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Directly Employed Male
+        Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"131421\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Directly Employed Female
+        Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"42034\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Workers employed Through
+        Contractors\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"250091\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Employees Other Than
+        Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"116318\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Employees Other Than
+        Workers -Supervisory and Managerial\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"47717\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"No. of Employees Other Than
+        Workers -Other Employees\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"68601\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Unpaid family members-proprietor
+        etc\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer, Electronic
+        and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"713\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Total Mandays Employed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"162160\",\"unit\":\"Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salaries Including
+        Employer's Contribution\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"3380908\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salaries Including
+        Bonus\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2851124\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salaries\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2757013\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salary of Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1119400\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salary of Supervisory
+        & Managerial Employees\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1139833\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salary of  Other
+        Employees\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"497780\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Bonus to All Staff\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"94111\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Employers' Contribution\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"529784\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Quantity of Coal Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1\",\"unit\":\"Thousand
+        Tonne\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Value of Coal Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"3960\",\"unit\":\"\u20B9
+        Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Quantity of Electricity Purchased
+        and Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2708033\",\"unit\":\"Thousand
+        Kwh.\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Value of Electricity Purchased
+        \ and Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of
+        Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"24237566\",\"unit\":\"\u20B9
+        Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Value of Petroleum Products
+        Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2938580\",\"unit\":\"\u20B9
+        Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Value of Other Fuels Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1057555\",\"unit\":\"\u20B9
+        Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"All
+        India\",\"sector\":\"Combined\",\"indicator\":\"Total Value of Fuel Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"28237662\",\"unit\":\"\u20B9
+        Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Number of Factories\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"42\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Factories in Operation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"42\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Fixed Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"469823\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Physical Working Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"344034\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Working Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"239750\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Invested Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"813857\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Gross Value of Addition
+        to Fixed Capital\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of
+        Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"189812\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Rent Paid for Fixed Assets\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1676\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Outstanding Loan\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"330642\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Interest Paid\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"18896\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Rent Received for Fixed
+        Asset\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"0\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Interest Received\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"6530\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Gross Value of Plant & Machinery\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"325422\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Value of Product and By-Product\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1797817\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Total Output\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1948722\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Fuels Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"9794\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Materials Consumed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1595965\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Total Inputs\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1834592\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Gross Value Added\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"114130\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Depreciation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"56605\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Net Value Added\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"57525\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Net Fixed Capital Formation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"47090\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Gross Fixed Capital Formation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"103695\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Materials,
+        Fuels, Semi Finished Goods, Finshed Goods etc.\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"96428\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Materials,
+        Fuels etc.\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"38678\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Semi
+        Finished Goods\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of
+        Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"28252\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Addition in Stock of Finished
+        Goods\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"29498\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Gross Capital Formation\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"200124\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Net Income\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"36953\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Net Profit\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"-40305\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Total Number of Persons
+        Engaged\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"19453\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Total Number of Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"17195\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Directly Employed
+        \ Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"5674\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Directly Employed
+        Male Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"3768\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Directly Employed
+        Female Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of
+        Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1906\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Workers employed
+        Through Contractors\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"11521\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Employees Other Than
+        Workers\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2257\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Employees Other Than
+        Workers -Supervisory and Managerial\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"878\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"No. of Employees Other Than
+        Workers -Other Employees\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"1379\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Unpaid family members-proprietor
+        etc\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer, Electronic
+        and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"2\",\"unit\":\"-\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Total Mandays Employed\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"5463\",\"unit\":\"Thousand\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salaries Including
+        Employer's Contribution\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"77258\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salaries Including
+        Bonus\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture of Computer,
+        Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"68061\",\"unit\":\"\u20B9
+        lakhs\"},{\"nic_classification\":2008,\"year\":\"2024-25\",\"state\":\"Andhra
+        Pradesh\",\"sector\":\"Combined\",\"indicator\":\"Wages and Salaries\",\"nic_code\":\"26\",\"nic_description\":\"Manufacture
+        of Computer, Electronic and Optical Products\",\"nic_type\":\"2-digit\",\"value\":\"67225\",\"unit\":\"\u20B9
+        lakhs\"}],\"meta_data\":{\"page\":1,\"totalRecords\":23744,\"totalPages\":238,\"recordPerPage\":100},\"msg\":\"Data
+        fetched successfully\",\"statusCode\":true}"
+    headers:
+      access-control-allow-credentials:
+      - 'true'
+      access-control-allow-headers:
+      - Authorization, Content-Type, X-Requested-With
+      access-control-allow-methods:
+      - GET, POST, PUT, DELETE, OPTIONS
+      cache-control:
+      - no-store, no-cache, must-revalidate
+      connection:
+      - Keep-alive
+      content-length:
+      - '28000'
+      content-security-policy:
+      - default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'
+        https://cdnjs.cloudflare.com; font-src 'self' data:; script-src 'self' 'unsafe-inline'
+        'unsafe-eval' https://cdnjs.cloudflare.com;
+      content-type:
+      - application/json; charset=utf-8
+      cross-origin-embedder-policy:
+      - require-corp
+      cross-origin-opener-policy:
+      - same-origin
+      cross-origin-resource-policy:
+      - cross-origin
+      date:
+      - Thu, 10 Dec 2026 12:42:07 GMT
+      etag:
+      - W/"6d60-7j0AoU3cOqDsKDbL/lHZzgeLJjU"
+      permissions-policy:
+      - geolocation=(), microphone=(), camera=(), fullscreen=(), payment=()
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      server:
+      - nginx
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      via:
+      - 1.1 ID-0005012643072220 uproxy-4
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

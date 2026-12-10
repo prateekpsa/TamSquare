@@ -1,0 +1,48 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1" # weekly, Monday 05:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  licences:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Backend licences
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run pip-licenses --from=mixed --format=markdown --order=license > ../backend-licences.md
+          # Fail on strong copyleft licences in runtime dependencies (review exceptions manually).
+          uv run pip-licenses --from=mixed --fail-on="GNU General Public License v3 (GPLv3);GNU Affero General Public License v3 (AGPLv3)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Frontend licences
+        working-directory: frontend
+        run: |
+          npm ci
+          npx --yes license-checker-rseidelsohn --production --summary --failOn "GPL-3.0;AGPL-3.0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: licence-report
+          path: backend-licences.md

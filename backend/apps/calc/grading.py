@@ -1,0 +1,63 @@
+"""Confidence grade A–D from source tiers, data age and method agreement.
+
+Thresholds are configuration (settings.CALC_GRADING) to be tuned on the evaluation set.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django.conf import settings
+
+from apps.calc.triangulate import Triangulation
+
+DEFAULTS = {
+    "tier_points": {"A": "4", "B": "3", "C": "2", "D": "1", None: "2"},
+    "old_data_years": 3,
+    "old_data_penalty": "1",
+    "divergence_penalty": "1",
+    "agreement_ratio": "1.5",
+    "agreement_bonus": "0.5",
+    "single_method_penalty": "0.5",
+    "thresholds": [("A", "3.5"), ("B", "2.5"), ("C", "1.5")],
+}
+
+
+@dataclass(frozen=True)
+class GradeResult:
+    grade: str
+    score: Decimal
+    reasons: tuple[str, ...]
+
+
+def _config() -> dict[str, object]:
+    return {**DEFAULTS, **getattr(settings, "CALC_GRADING", {})}
+
+
+def grade(result: Triangulation) -> GradeResult:
+    cfg = _config()
+    points: dict[object, str] = cfg["tier_points"]  # type: ignore[assignment]
+    contributing = [m for m in result.methods if m.weight > 0] or list(result.methods)
+    # Weights of contributing methods sum to 1, so this is the weighted tier score.
+    score = sum(
+        (Decimal(points.get(m.tier, points[None])) * m.weight for m in contributing), Decimal(0)
+    )
+    reasons = [f"evidence tiers score {score:.2f}"]
+    ages = [m.age_years for m in contributing if m.age_years is not None]
+    if ages and max(ages) > int(cfg["old_data_years"]):  # type: ignore[call-overload]
+        score -= Decimal(cfg["old_data_penalty"])  # type: ignore[arg-type]
+        reasons.append(f"data up to {max(ages)} years older than the target year")
+    if result.divergence_flag:
+        score -= Decimal(cfg["divergence_penalty"])  # type: ignore[arg-type]
+        reasons.append("methods disagree by more than 2×")
+    elif len(contributing) >= 2 and result.spread_ratio <= Decimal(cfg["agreement_ratio"]):  # type: ignore[arg-type]
+        score += Decimal(cfg["agreement_bonus"])  # type: ignore[arg-type]
+        reasons.append("methods agree within 1.5×")
+    if len(contributing) < 2:
+        score -= Decimal(cfg["single_method_penalty"])  # type: ignore[arg-type]
+        reasons.append("only one method contributes")
+    for letter, threshold in cfg["thresholds"]:  # type: ignore[attr-defined]
+        if score >= Decimal(threshold):
+            return GradeResult(letter, score, tuple(reasons))
+    return GradeResult("D", score, tuple(reasons))

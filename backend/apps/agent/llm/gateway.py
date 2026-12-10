@@ -1,0 +1,389 @@
+"""The only module that talks to LLM providers (file_structure.md §2 rules).
+
+Contract used by every caller (agent nodes, evidence extraction):
+
+    gateway = get_gateway()
+    spec = gateway.structured(
+        "parse_question.v1",                 # apps/agent/llm/prompts/parse_question.v1.md
+        {"question": question},             # template variables
+        QuestionParse,                       # Pydantic schema the reply must validate against
+        confidentiality="internal",          # public | internal | confidential
+    )
+
+Confidentiality routing: `confidential` never leaves the machine (local Ollama only).
+Tests use FakeGateway (settings.LLM_GATEWAY_CLASS or the `fake_llm` fixture).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+from collections import defaultdict, deque
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol, TypeVar
+
+from django.conf import settings
+from django.utils.module_loading import import_string
+from pydantic import BaseModel, ValidationError
+
+from apps.agent.llm.prompt_loader import Prompt, PromptError, render_prompt
+from core.logging import get_logger
+
+T = TypeVar("T", bound=BaseModel)
+
+CONFIDENTIALITY_LEVELS = ("public", "internal", "confidential")
+
+
+class LLMError(Exception):
+    """The model was unreachable or never produced a valid reply."""
+
+
+class LLMGateway(Protocol):
+    def structured(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, Any],
+        schema: type[T],
+        *,
+        confidentiality: str,
+    ) -> T: ...
+
+    @property
+    def last_model(self) -> str:
+        """Provider/model that served the most recent call (stored on Narrative.model_name)."""
+        ...
+
+
+@dataclass
+class FakeCall:
+    prompt_id: str
+    variables: dict[str, Any]
+    schema: type[BaseModel]
+    confidentiality: str
+
+
+@dataclass
+class FakeGateway:
+    """Deterministic gateway for tests.
+
+    responses: prompt_id → list of replies, used in order (the last one repeats). A reply is a
+    dict (validated with the schema), a BaseModel, a callable(variables) → dict, or an Exception
+    instance to raise.
+    """
+
+    responses: dict[str, list[Any]] = field(default_factory=dict)
+    calls: list[FakeCall] = field(default_factory=list)
+    _queues: dict[str, deque[Any]] = field(default_factory=lambda: defaultdict(deque))
+    last_model: str = "fake/test"
+
+    def __post_init__(self) -> None:
+        for prompt_id, replies in self.responses.items():
+            self._queues[prompt_id].extend(replies)
+
+    def add(self, prompt_id: str, *replies: Any) -> None:
+        self._queues[prompt_id].extend(replies)
+
+    def structured(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, Any],
+        schema: type[T],
+        *,
+        confidentiality: str,
+    ) -> T:
+        if confidentiality not in CONFIDENTIALITY_LEVELS:
+            raise ValueError(f"unknown confidentiality {confidentiality!r}")
+        self.calls.append(FakeCall(prompt_id, dict(variables), schema, confidentiality))
+        queue = self._queues.get(prompt_id)
+        if not queue:
+            raise LLMError(f"FakeGateway has no reply for {prompt_id}")
+        reply = queue.popleft() if len(queue) > 1 else queue[0]
+        if isinstance(reply, Exception):
+            raise reply
+        if isinstance(reply, Callable):  # type: ignore[arg-type]
+            reply = reply(dict(variables))
+        if isinstance(reply, BaseModel):
+            return schema.model_validate(reply.model_dump())
+        return schema.model_validate(reply)
+
+
+_override: LLMGateway | None = None
+
+
+def set_gateway(gateway: LLMGateway | None) -> None:
+    """Install a gateway for this process (tests, CLI). None restores the configured one."""
+    global _override
+    _override = gateway
+
+
+def get_gateway() -> LLMGateway:
+    if _override is not None:
+        return _override
+    path = getattr(settings, "LLM_GATEWAY_CLASS", "apps.agent.llm.gateway.LiteLLMGateway")
+    cls: Callable[[], LLMGateway] = import_string(path)
+    return cls()
+
+
+# --- LiteLLM implementation ------------------------------------------------------------------
+
+# Hosted provider prefix → environment variable holding its key. A hosted model is used only
+# when its key is set; unknown providers are never used.
+HOSTED_KEY_ENV: dict[str, str] = {
+    "groq": "GROQ_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "mistral": "MISTRAL_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+}
+# security.md §7.1: Gemini's free tier trains on inputs, so it serves `public` estimates only.
+PUBLIC_ONLY_PROVIDERS = frozenset({"gemini"})
+LOCAL_PROVIDER = "ollama_chat"
+_LOCAL_PREFIXES = ("ollama_chat/", "ollama/")
+_MAX_ECHOED_REPLY = 4000
+_LITELLM_LOGGERS = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
+
+log = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class ModelRoute:
+    model: str  # LiteLLM model string, e.g. "ollama_chat/llama3.1:8b" or "groq/llama-3.3-70b"
+    local: bool
+    api_base: str | None = None
+
+
+def _litellm() -> Any:
+    """Import LiteLLM lazily and quietly (this is the only module allowed to import it)."""
+    # Use the bundled model cost map instead of fetching it from GitHub on import.
+    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    import litellm
+
+    litellm.suppress_debug_info = True
+    for name in _LITELLM_LOGGERS:  # LiteLLM's debug logs include full prompts
+        logging.getLogger(name).setLevel(logging.WARNING)
+    return litellm
+
+
+def local_route() -> ModelRoute:
+    """The local Ollama model. Always prefixed with the Ollama provider, whatever the setting."""
+    name = str(getattr(settings, "OLLAMA_CHAT_MODEL", "llama3.1:8b"))
+    for prefix in _LOCAL_PREFIXES:
+        if name.startswith(prefix):
+            name = name[len(prefix) :]
+    base = str(getattr(settings, "OLLAMA_BASE_URL", "http://localhost:11434")).rstrip("/")
+    return ModelRoute(model=f"{LOCAL_PROVIDER}/{name}", local=True, api_base=base)
+
+
+def hosted_routes(confidentiality: str) -> list[ModelRoute]:
+    """Configured hosted models allowed for this level whose key is present, in order."""
+    if confidentiality == "confidential":
+        return []
+    routes: list[ModelRoute] = []
+    for entry in getattr(settings, "LLM_HOSTED_MODELS", []) or []:
+        model = str(entry).strip()
+        provider = model.split("/", 1)[0]
+        key_env = HOSTED_KEY_ENV.get(provider)
+        if key_env is None or "/" not in model:
+            continue  # unknown provider (or a local one) is never treated as hosted
+        if provider in PUBLIC_ONLY_PROVIDERS and confidentiality != "public":
+            continue
+        if not os.environ.get(key_env):
+            continue
+        routes.append(ModelRoute(model=model, local=False))
+    return routes
+
+
+def routes_for(confidentiality: str) -> list[ModelRoute]:
+    if confidentiality not in CONFIDENTIALITY_LEVELS:
+        raise ValueError(f"unknown confidentiality {confidentiality!r}")
+    if confidentiality == "confidential":
+        return [local_route()]  # never anything else
+    return [*hosted_routes(confidentiality), local_route()]
+
+
+def _supports_schema(litellm: Any, model: str) -> bool:
+    try:
+        return bool(litellm.supports_response_schema(model=model))
+    except Exception:  # unknown model in the cost map
+        return False
+
+
+def _strip_fences(content: str) -> str:
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        if text.rstrip().endswith("```"):
+            text = text.rstrip()[:-3]
+    return text.strip()
+
+
+def _describe_errors(exc: ValidationError) -> str:
+    """Validation errors without input values (they may contain untrusted text)."""
+    lines = []
+    for err in exc.errors(include_url=False, include_input=False, include_context=False)[:20]:
+        loc = ".".join(str(part) for part in err["loc"]) or "(root)"
+        lines.append(f"- {loc}: {err['msg']}")
+    return "\n".join(lines)
+
+
+class _TransportError(Exception):
+    """The provider could not be reached or refused the call."""
+
+
+class LiteLLMGateway:
+    """LiteLLM implementation with confidentiality routing (security.md §7.1–7.2)."""
+
+    def __init__(self, *, prompt_dir: Path | None = None) -> None:
+        self._prompt_dir = prompt_dir
+        self._last_model = ""
+
+    @property
+    def last_model(self) -> str:
+        return self._last_model
+
+    def structured(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, Any],
+        schema: type[T],
+        *,
+        confidentiality: str,
+    ) -> T:
+        routes = routes_for(confidentiality)
+        try:
+            rendered = render_prompt(prompt_id, variables, prompt_dir=self._prompt_dir)
+        except PromptError as exc:
+            raise LLMError(str(exc)) from exc
+        json_schema = schema.model_json_schema()
+        system = (
+            f"{rendered.system}\n\nReply with a single JSON object only, matching this JSON "
+            f"schema:\n{json.dumps(json_schema, ensure_ascii=False)}"
+        )
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": rendered.user},
+        ]
+        failures: list[str] = []
+        for route in routes:
+            if confidentiality == "confidential" and not route.local:  # defence in depth
+                raise LLMError("confidential prompts may only use the local model")
+            try:
+                return self._run(route, rendered.prompt, messages, schema, json_schema)
+            except _TransportError as exc:
+                failures.append(f"{route.model}: {exc}")
+                continue
+        raise LLMError(f"no model could serve {prompt_id}: {'; '.join(failures)}")
+
+    def _run(
+        self,
+        route: ModelRoute,
+        prompt: Prompt,
+        messages: list[dict[str, str]],
+        schema: type[T],
+        json_schema: dict[str, Any],
+    ) -> T:
+        content = self._complete(route, prompt, messages, schema, json_schema, attempt=1)
+        try:
+            return schema.model_validate_json(_strip_fences(content))
+        except ValidationError as exc:
+            log.warning(
+                "llm_reply_invalid",
+                model=route.model,
+                prompt_id=prompt.id,
+                error_count=exc.error_count(),
+            )
+            retry = [
+                *messages,
+                {"role": "assistant", "content": content[:_MAX_ECHOED_REPLY]},
+                {
+                    "role": "user",
+                    "content": "Your reply did not match the JSON schema:\n"
+                    f"{_describe_errors(exc)}\n"
+                    "Reply again with only a corrected JSON object.",
+                },
+            ]
+        content = self._complete(route, prompt, retry, schema, json_schema, attempt=2)
+        try:
+            return schema.model_validate_json(_strip_fences(content))
+        except ValidationError as exc:
+            log.warning(
+                "llm_reply_invalid",
+                model=route.model,
+                prompt_id=prompt.id,
+                error_count=exc.error_count(),
+                attempt=2,
+            )
+            raise LLMError(
+                f"{prompt.id}: {route.model} returned an invalid reply twice "
+                f"({exc.error_count()} errors)"
+            ) from None
+
+    def _complete(
+        self,
+        route: ModelRoute,
+        prompt: Prompt,
+        messages: list[dict[str, str]],
+        schema: type[BaseModel],
+        json_schema: dict[str, Any],
+        *,
+        attempt: int,
+    ) -> str:
+        litellm = _litellm()
+        kwargs: dict[str, Any] = {
+            "model": route.model,
+            "messages": messages,
+            "temperature": 0,
+            "seed": int(getattr(settings, "LLM_SEED", 0)),
+            "timeout": float(getattr(settings, "LLM_TIMEOUT_SECONDS", 300)),
+            "num_retries": 0,
+            "drop_params": True,  # drops seed etc. where a provider does not support them
+        }
+        if route.local:
+            kwargs["api_base"] = route.api_base
+        if route.local or _supports_schema(litellm, route.model):
+            # Ollama turns this into its `format` (structured output) parameter.
+            kwargs["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": schema.__name__, "schema": json_schema},
+            }
+        else:
+            kwargs["response_format"] = {"type": "json_object"}
+
+        started = time.monotonic()
+        try:
+            response = litellm.completion(**kwargs)
+        except Exception as exc:  # provider/network failure; message may echo the request
+            latency_ms = int((time.monotonic() - started) * 1000)
+            log.warning(
+                "llm_call_failed",
+                model=route.model,
+                prompt_id=prompt.id,
+                prompt_sha256=prompt.sha256,
+                attempt=attempt,
+                latency_ms=latency_ms,
+                error=type(exc).__name__,
+            )
+            raise _TransportError(type(exc).__name__) from exc
+        latency_ms = int((time.monotonic() - started) * 1000)
+        usage = getattr(response, "usage", None)
+        self._last_model = route.model
+        log.info(
+            "llm_call",
+            model=route.model,
+            prompt_id=prompt.id,
+            prompt_sha256=prompt.sha256,
+            attempt=attempt,
+            latency_ms=latency_ms,
+            prompt_tokens=getattr(usage, "prompt_tokens", None),
+            completion_tokens=getattr(usage, "completion_tokens", None),
+        )
+        try:
+            content = response.choices[0].message.content
+        except (AttributeError, IndexError):
+            content = None
+        return content if isinstance(content, str) else ""

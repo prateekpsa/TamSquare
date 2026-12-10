@@ -1,0 +1,64 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.census.gov
+    method: GET
+    uri: https://api.census.gov/data/2022/ecnbasic?NAICS2022=541940&for=us%3A%2A&get=ESTAB%2CRCPTOT%2CEMP%2CPAYANN%2CNAICS2022_LABEL
+  response:
+    body:
+      string: '[["ESTAB","RCPTOT","EMP","PAYANN","NAICS2022_LABEL","NAICS2022","us"],
+
+        ["34126","62819440","535783","23087098","Veterinary Services","541940","1"]]'
+    headers:
+      access-control-allow-headers:
+      - Origin, X-Requested-With, Content-Type, Accept
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      cache-control:
+      - max-age=60, must-revalidate
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a67c537acffe4263-EWR
+      connection:
+      - keep-alive
+      content-length:
+      - '147'
+      content-security-policy:
+      - default-src 'self'; img-src 'self' data:; object-src 'none'; script-src 'self'
+        'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none';
+        upgrade-insecure-requests; block-all-mixed-content
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 12:41:50 GMT
+      referrer-policy:
+      - same-origin
+      server:
+      - cloudflare
+      set-cookie:
+      - TS010383f0=01283c52a460f4676177d04d19ee1b286fc5086ab8513f804f7c7dc3c1a2e98da9db2f7003e5d7abbdac085e47a2e95aa3595211f2;
+        Path=/; Domain=.api.census.gov; Secure; HttpOnly
+      - __cf_bm=doneqpduiDzn84iql1Ex9XvksPFxntoPjWQ8TU7nS4k-1796906510.5254498-1.0.1.1-zW5iVYJ9MOzHpvH4ZAkRg10PkwrIkh2eRcb2ghuGiDFYkNCVawCZrtzxM4NkJWqz.VeC3sHnNxjK1hDJ6vwuiq5cDTvVsQN1CLJxEtRLzMYtzAzuJQslenh8U2E9NQwN;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.census.gov;
+        Expires=Thu, 10 Dec 2026 13:11:50 GMT
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+    status:
+      code: 200
+      message: OK
+version: 1

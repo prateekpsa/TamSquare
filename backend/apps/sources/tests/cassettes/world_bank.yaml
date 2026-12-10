@@ -1,0 +1,128 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.worldbank.org
+    method: GET
+    uri: https://api.worldbank.org/v2/country/IN/indicator/NY.GDP.MKTP.CD?format=json&mrnev=1&per_page=100
+  response:
+    body:
+      string: '[{"page":1,"pages":1,"per_page":100,"total":1,"sourceid":null,"lastupdated":"2026-11-11"},[{"indicator":{"id":"NY.GDP.MKTP.CD","value":"GDP
+        (current US$)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2025","value":3956067115771.63,"obs_status":"","decimal":0}]]'
+    headers:
+      access-control-allow-headers:
+      - X-Requested-With
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      age:
+      - '3349'
+      cache-control:
+      - public, max-age=86400
+      cf-cache-status:
+      - HIT
+      cf-ray:
+      - a67c53914e538b19-DEL
+      connection:
+      - keep-alive
+      content-length:
+      - '287'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 12:41:54 GMT
+      expires:
+      - Fri, 11 Dec 2026 12:41:54 GMT
+      last-modified:
+      - Thu, 10 Dec 2026 11:46:04 GMT
+      request-context:
+      - appId=cid-v1:da002513-bd8b-4441-9f30-737944134422
+      server:
+      - cloudflare
+      set-cookie:
+      - __cf_bm=kCM.tO5nW7ODHyxjuZOHKACeSFrN5Q2UwlSULblixvU-1796906514.1254692-1.0.1.1-1ZhN7wyv1k5QmI4UoiFewTuVtYKchqtfByOzJCSplHoHbfeh1Zyp2I.7JTWKIRMWMSH6_vKF6RzZFrhs2IH2yaOzLOBLEsKyNWSV9veZara8HTEzSBGVzZebiajJcqyQ;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=worldbank.org;
+        Expires=Thu, 10 Dec 2026 13:11:54 GMT
+      - _cfuvid=zV2Yywt_FqTGeaoZZD4PWySSZQkgV0NfLxpRku2H0YY-1796906514.1254692-1.0.1.1-1..C4zisYtlwQTA3dN48cTxxQHfS2h2jInJiHl8Cgq0;
+        HttpOnly; SameSite=None; Secure; Path=/; Domain=worldbank.org
+      transfer-encoding:
+      - chunked
+      vary:
+      - accept-encoding
+      x-powered-by:
+      - ASP.NET
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.worldbank.org
+    method: GET
+    uri: https://api.worldbank.org/v2/country/IN/indicator/SP.POP.TOTL?format=json&mrnev=1&per_page=100
+  response:
+    body:
+      string: '[{"page":1,"pages":1,"per_page":100,"total":1,"sourceid":null,"lastupdated":"2026-11-11"},[{"indicator":{"id":"SP.POP.TOTL","value":"Population,
+        total"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2025","value":1463865525,"obs_status":"","decimal":0}]]'
+    headers:
+      access-control-allow-headers:
+      - X-Requested-With
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      age:
+      - '3337'
+      cache-control:
+      - public, max-age=86400
+      cf-cache-status:
+      - HIT
+      cf-ray:
+      - a67c53957b463e74-DEL
+      connection:
+      - keep-alive
+      content-length:
+      - '278'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 12:41:54 GMT
+      expires:
+      - Fri, 11 Dec 2026 12:41:54 GMT
+      last-modified:
+      - Thu, 10 Dec 2026 11:46:16 GMT
+      request-context:
+      - appId=cid-v1:da002513-bd8b-4441-9f30-737944134422
+      server:
+      - cloudflare
+      set-cookie:
+      - __cf_bm=R4GHrbhINy7oqMnPTueqnw9FepGsOEovRXx6XoEMXPM-1796906514.7957287-1.0.1.1-rXA1DyXPYyfiE2pchSKf8Dd9RvDGhCWCfoRlvkMROcCj0PmJPFLubjSTOi3vx.I29SV._zy5NL1tezzBIu7dbSkaUPdZ7Oide9L8i0vWCA.vRYqScZF25FOC61TEr6H8;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=worldbank.org;
+        Expires=Thu, 10 Dec 2026 13:11:54 GMT
+      - _cfuvid=lQRlyj_4IGKO7e47UEldDh6aJ1ACot5BXT5eZjbUJz0-1796906514.7957287-1.0.1.1-xuP7rcSAsC35UO7B2J4nBu2z.OKKrsl.IJbPehEEY40;
+        HttpOnly; SameSite=None; Secure; Path=/; Domain=worldbank.org
+      transfer-encoding:
+      - chunked
+      vary:
+      - accept-encoding
+      x-powered-by:
+      - ASP.NET
+    status:
+      code: 200
+      message: OK
+version: 1

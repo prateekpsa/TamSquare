@@ -1,0 +1,249 @@
+# Build Plan — TamSquare
+
+Status: Draft for approval · Version 0.2 · 10 Dec 2026
+
+Seven phases, built in order, each ending with a gate that must pass before the next phase starts. There is no fixed challenge deadline, so durations are working estimates for one or two developers and favour depth over speed.
+
+Related documents: `architecture.md`, `database_schema.md`, `api_contracts.md`, `security.md`, `file_structure.md`.
+
+---
+
+## Overview
+
+| Phase | Name | Estimate | Gate |
+| --- | --- | --- | --- |
+| 0 | Confirm and document | Week 1 | Architecture, schema, contracts, security and plan approved |
+| 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests |
+| 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage |
+| 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export |
+| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane |
+| 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass |
+| S | MCP server (stretch) | Week 7+ | Tools callable from one MCP client with correct permissions |
+
+Phases 1–2 and 3–4 overlap by design: frontend work starts once API contracts are stable.
+
+---
+
+## Phase 0 — Confirm and document (week 1)
+
+**Goal:** agree what is being built before any business code.
+
+Tasks:
+
+1. Review and approve: `architecture.md`, `database_schema.md`, `api_contracts.md`, `security.md`, `file_structure.md`, this plan. Write `README.md`.
+2. Map the challenge problem statement's requirements and judging criteria onto the plan; record any gaps.
+3. Environment decisions:
+   - **Decided:** repository and project name `TamSquare` (GitHub).
+   - **Decided:** local PostgreSQL 16 + pgvector runs in Docker (`pgvector/pgvector:pg16`), with Redis and SearXNG in the same `infra/docker-compose.dev.yml`.
+   - **Decided:** Ollama runs natively on the developer machine (installed). `nomic-embed-text` for code embeddings; `llama3.1:8b` for `confidential` estimates and extraction (pulled; slow on this machine, accepted).
+   - **Decided:** Postgres on host port 5433 (5432 is used by another local project).
+   - **To confirm:** hosting beyond local (Azure assumed), Entra ID app registrations (web + add-in), Key Vault access, pgvector on the target Postgres server, where Ollama runs in staging and production.
+   - **To confirm:** data retention periods (`security.md` §10).
+4. Register free API keys: Census, BEA, BLS, UN Comtrade, data.gov.in, Companies House, Data Commons, OpenAlex, Adzuna, Tavily, Groq; set an SEC user-agent contact.
+5. Check each source's licence and attribution text; fill the `data_source` seed file.
+6. Draft the evaluation set: 30–50 industries across US, EU, UK and India with published reference ranges and links.
+7. Create the repository skeleton in `TamSquare` (folders, `.gitignore`, `.env.example`, CI stubs, `infra/docker-compose.dev.yml`, `scripts/dev-setup.ps1`). Check that `docker compose up` starts Postgres with `CREATE EXTENSION vector` working, and that Ollama answers on `localhost:11434`. No business code.
+
+Deliverables: approved documents, `README.md`, seed files for sources and benchmarks, repository skeleton.
+
+Progress (10 Dec 2026):
+
+| Task | Status |
+| --- | --- |
+| 1. Documents and `README.md` | README written; documents awaiting approval |
+| 2. Map problem statement | Waiting for the problem statement |
+| 3. Environment decisions | Local environment done and verified (Docker services, Ollama models, `scripts/dev-setup.ps1`); hosting, Entra and retention still to confirm |
+| 4. Register API keys | Configured in `backend/.env` and tested: Census, BEA, BLS, UN Comtrade, Data Commons, OpenAlex, SEC EDGAR (user-agent contact). Not set yet (not needed for Phase 1): data.gov.in, Companies House, Adzuna, Tavily. Variable names in `backend/.env.example` |
+| 5. Licences and `data_source` seed | Seed file `backend/data/sources/data_sources.json` drafted for 21 sources; each licence still to verify (`licence_verified: false`) |
+| 6. Evaluation set | Template `backend/data/benchmarks/cases.csv` created; reference ranges still to research |
+| 7. Repository skeleton | Done: backend settings skeleton (no apps, not migrated), frontend shell, CI workflows, pre-commit config |
+
+**Gate:** written approval of the documents; open questions closed or explicitly deferred.
+
+---
+
+## Phase 1 — Core foundations (weeks 2–3)
+
+**Goal:** the data model, the calculator and the first connectors, fully tested.
+
+Backend tasks:
+
+1. Django project, settings split, custom user model, structlog, error envelope, cursor pagination, health endpoints.
+2. Local email + password sign-in (AD-13; Entra OIDC later), JWT cookies, refresh rotation, CSRF, `/auth/me`, roles; permission classes.
+3. Models and migrations for `accounts`, `taxonomy`, `sources`, `ledger`, `estimates`, `audit`, `exports` (schema as in `database_schema.md`, including all CHECK constraints and indexes).
+4. Taxonomy loader for NAICS 2022, NACE, NIC 2008, ISIC, HS 2022, UK SIC with concordances; embedding job (Ollama `nomic-embed-text`, 768-d) and pgvector search.
+5. Outbound HTTP client with host allow-list, retries, redaction; Redis token-bucket rate limiter.
+6. Snapshot storage with SHA-256 and key redaction.
+7. Connectors: Data Commons, Census (CBP, Economic Census, Nonemployer), BEA, World Bank, MoSPI, SEC EDGAR. Each with discover/fetch/normalise/cite and VCR.py cassettes.
+8. Calculation engine: formula registry, `bottom_up.v1`, `top_down.v1`, `supply_side.v1`, `trade_flow.v1`, `published.v1`, SAM and SOM formulas, range propagation, triangulation, grading, unit and currency normalisation.
+9. Audit service and append-only database role.
+
+Tests:
+
+- Model constraint tests (each CHECK and UNIQUE rejects bad data).
+- Formula tests including property-based tests (ranges stay ordered; scaling inputs scales outputs).
+- Connector tests against cassettes; redaction tests (no key in snapshot URL or logs).
+- Permission matrix skeleton for auth endpoints.
+
+**Gate:** CI green; a script builds a bottom-up and a top-down US TAM for one industry from real cached data, and every number traces to a fact or assumption.
+
+Status (10 Dec 2026):
+
+Done:
+
+- Local sign-in (email and password, JWT cookies, refresh rotation, CSRF) per AD-13, instead of Entra OIDC; `create_local_user` command.
+- Roles (`viewer`, `analyst`, `admin`) and permission classes.
+- Error envelope, request IDs, request body limit, security headers.
+- Audit log, append-only through a Postgres trigger (UPDATE and TRUNCATE blocked; DELETE only for the retention job).
+- Outbound HTTP client with host allow-list and retries; Redis token-bucket rate limiting per source.
+- Raw snapshot storage with redaction and SHA-256.
+- Connectors: Census CBP, Economic Census, Nonemployer, BEA, World Bank, MoSPI ASI, SEC EDGAR, Data Commons — all with recorded VCR cassettes.
+- Fact ledger with database CHECK constraints, idempotent recording and supersession; assumptions with versions and `412` on a version conflict.
+- Taxonomy for 6 systems with pgvector search and keyword fallback (counts and sources in `backend/data/taxonomy/README.md`).
+- Calculation engine: interval ranges, formula registry, triangulation, grading, lineage persistence and verification.
+
+Gate result: `python manage.py build_demo_tam` builds a US TAM for veterinary practice-management software (NAICS 541940 buyers):
+
+| Method | Calculation | Low / base / high |
+| --- | --- | --- |
+| Bottom-up | 34,296 establishments (CBP 2023) × 70 / 85 / 95% adoption × $2,400 / $4,800 / $9,600 a year | $57.6M / $139.9M / $312.8M |
+| Top-down | $62.82B receipts (Economic Census 2022) × 0.15 / 0.30 / 0.50% software share | $94.2M / $188.5M / $314.1M |
+| Triangulated | Grade A, spread 1.35× | $71.7M / $158.6M / $313.3M |
+
+Lineage verified: 2 calc nodes, 2 facts, 3 assumptions. The three assumptions (adoption, spend per clinic, software share) are labelled demo placeholders; in Phase 2 they are replaced by cited agent estimates.
+
+Checks: 107 tests pass; ruff, mypy and bandit clean.
+
+Known gaps:
+
+- NIC 2008 national 5-digit sub-classes (only in a MoSPI PDF; levels 1–4 loaded, derived from ISIC).
+- No official NACE Rev. 2.1 ↔ ISIC concordance loaded.
+- Entra sign-in (deferred per AD-13).
+- data.gov.in, Companies House, Adzuna and Tavily keys not set (not needed for Phase 1).
+
+---
+
+## Phase 2 — Agent and evidence (weeks 3–4)
+
+**Goal:** a complete estimate from a plain-language question, with full lineage.
+
+Tasks:
+
+1. LLM gateway (LiteLLM) with confidentiality routing; Pydantic schemas for `MarketSpec`, extraction, assumption proposals; versioned prompts.
+2. LangGraph graph with all nodes, PostgreSQL checkpointing, interrupt at `await_confirmation`, resume after confirmation.
+3. Evidence pipeline: SearXNG + Tavily fallback, safe fetcher (all SSRF controls), Trafilatura extraction, value-in-quote and quote-in-page validation.
+4. Published research handling: `published_report`, tier C/D by `method_disclosed`, scope matching, age rule (older than 3 years → tier D), reader for published large-firm reports.
+5. Assumption proposals with ranges and rationale; niche share assumptions on code mappings.
+6. SAM/SOM layer: segment filters, SOM settings, both routes, divergence flags.
+7. Citation validator and narrative renderer (placeholders → sanitised HTML).
+8. Remaining connectors: BLS, Eurostat, OECD, ILOSTAT (bulk via DuckDB + SDMX), UNdata, UN Comtrade, data.gov.in, Companies House, GLEIF, OpenAlex, Adzuna.
+9. Estimate API endpoints and SSE events (`api_contracts.md` §4).
+
+Tests:
+
+- Graph tests with a fake LLM (deterministic outputs) covering success, insufficient data, cancellation and resume.
+- SSRF suite; prompt-injection fixtures; citation-validator tests.
+- Confidentiality routing test (confidential never reaches a hosted model).
+- API tests for every estimate endpoint and the permission matrix.
+
+**Gate:** 10 evaluation questions run end to end from the CLI; 100% of displayed numbers resolve to ledger records; no tier D value sets a central value.
+
+---
+
+## Phase 3 — Web chat app (weeks 4–5)
+
+**Goal:** analysts use the tool in the browser.
+
+Tasks:
+
+1. Vite + React + TypeScript + Tailwind project; generated API types; API client with cookies, CSRF and refresh-on-401.
+2. Auth provider, protected routes with loading state, role-aware UI.
+3. New estimate (question form with Zod validation, duplicate-submit protection), progress timeline over SSE with reconnect.
+4. Code confirmation screen (search codes, mark niche, confirm).
+5. Results: TAM/SAM/SOM cards with ranges and grades, range chart, published-figure comparison, divergence warnings.
+6. Method tree and fact drawer (source, period, quote, tier, snapshot link, licence).
+7. Assumption editor (If-Match versioning, conflict handling), SAM/SOM settings, instant recalculation.
+8. Exports menu (xlsx, pdf, prov_json) with status polling; published-figure form; sources page; admin pages (templates, audit).
+9. Exports backend: openpyxl workbook with Sources sheet, WeasyPrint PDF, lineage JSON.
+10. Accessibility: keyboard navigation, focus management in dialogs and drawers, colour contrast.
+
+Tests:
+
+- Vitest + Testing Library for forms, protected routes, error and empty states.
+- Playwright: sign-in (test identity provider in staging), create estimate, confirm codes, edit an assumption, export Excel, open a fact's source.
+
+**Gate:** a new analyst completes a full estimate and export without help; Lighthouse accessibility score ≥ 90 on main pages.
+
+---
+
+## Phase 4 — Excel add-in (week 6)
+
+**Goal:** the same estimates inside Excel.
+
+Tasks:
+
+1. Office Yeoman project with shared runtime; manifest with SSO (`WebApplicationInfo`) for the API app registration.
+2. Custom functions `TAM.ESTIMATE`, `TAM.RANGE`, `TAM.SOURCE` calling the API with bearer tokens.
+3. Task pane (React, shared UI components): sources behind the selected cell, code confirmation, link to the web app.
+4. Backend: bearer validation, CORS for the add-in origin only, add-in specific CSP.
+5. Sideload testing on Excel for the web and Excel desktop (Windows).
+
+Tests: function unit tests with a mocked API; manual test script for desktop and web; auth expiry and offline handling.
+
+**Gate:** a finance or strategy colleague builds a small sizing sheet with the functions and can trace each number.
+
+---
+
+## Phase 5 — Test, secure, demo (weeks 6–7)
+
+**Goal:** production-quality release for the challenge.
+
+Tasks:
+
+1. Run the full evaluation set; publish per-industry results (within range, log error, grade, method agreement); tune grading thresholds and weights.
+2. Complete the security checklist (`security.md` §15); fix all high findings.
+3. Load test: 10 concurrent estimates against free-tier limits; confirm throttles and source token buckets hold.
+4. Deployment to staging and production (Azure templates in `infra/azure/`), migrations as a release step, backups verified.
+5. Operational runbook: rotating keys, disabling a source, re-running a failed estimate, restoring from backup.
+6. Demo script: 3 contrasting markets (a US B2B niche, an India market, an EU market), showing traceability, assumption edits and SAM/SOM.
+
+**Gate:** evaluation report reviewed; security checklist complete; demo rehearsed twice end to end.
+
+---
+
+## Stretch — MCP server (week 7+)
+
+1. MCP server exposing `estimate_tam`, `get_estimate`, `get_fact`, `list_sources` over the service layer.
+2. Entra OAuth for MCP clients; same permissions and confidentiality routing.
+3. Test with one client (Copilot Studio agent or Claude).
+
+**Gate:** tools return the same results as the API for the same user; code confirmation is never automated.
+
+---
+
+## Definition of done (every task)
+
+- [ ] Code reviewed by a second person.
+- [ ] Tests written and passing; coverage on `calc/`, `ledger/`, `evidence/validate.py` and permissions ≥ 90%.
+- [ ] Migrations reviewed for production data impact.
+- [ ] No secrets in code, logs or fixtures (gitleaks clean).
+- [ ] API changes reflected in `api_contracts.md` and regenerated TypeScript types.
+- [ ] Errors use the standard envelope; loading, empty and error states handled in the UI.
+- [ ] Audit events recorded for state-changing actions.
+
+## Working practices
+
+- Branches: `main` (protected) ← feature branches; pull requests need CI green and one approval.
+- Environments: local → staging → production; staging uses separate keys and database.
+- Releases tagged; changelog kept in `README.md` until a separate file is needed.
+- Weekly demo to the manager; plan adjusted at each phase gate.
+
+## Risks to the plan
+
+| Risk | Effect on plan | Response |
+| --- | --- | --- |
+| Docker Desktop issues on Windows (WSL 2 backend, disk space, corporate proxy) | Slower Phase 1 set-up | Keep data in named volumes; document the reset steps in `README.md`; Tavily instead of SearXNG if the SearXNG container is blocked |
+| Free-tier limits change | Connector rework | Connectors are isolated; limits in config; cassettes keep tests running |
+| Industry-code mapping weaker than expected | Lower accuracy on niche markets | More time for taxonomy tuning in Phase 2; templates for common markets |
+| Local chat model too slow or too weak on this machine | Confidential estimates slow or less accurate | Use a smaller local model for extraction; paid no-training tier if approved |
+| Office SSO set-up delays | Phase 4 slips | Start the Entra app registration in Phase 0 |

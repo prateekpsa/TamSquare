@@ -1,0 +1,64 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.census.gov
+    method: GET
+    uri: https://api.census.gov/data/2023/cbp?NAICS2017=541940&for=us%3A%2A&get=ESTAB%2CEMP%2CPAYANN%2CNAICS2017_LABEL
+  response:
+    body:
+      string: '[["ESTAB","EMP","PAYANN","NAICS2017_LABEL","NAICS2017","us"],
+
+        ["34296","475106","25170032","Veterinary services","541940","1"]]'
+    headers:
+      access-control-allow-headers:
+      - Origin, X-Requested-With, Content-Type, Accept
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      cache-control:
+      - max-age=60, must-revalidate
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a67c536beb4b1b43-EWR
+      connection:
+      - keep-alive
+      content-length:
+      - '127'
+      content-security-policy:
+      - default-src 'self'; img-src 'self' data:; object-src 'none'; script-src 'self'
+        'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none';
+        upgrade-insecure-requests; block-all-mixed-content
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Thu, 10 Dec 2026 12:41:48 GMT
+      referrer-policy:
+      - same-origin
+      server:
+      - cloudflare
+      set-cookie:
+      - TS010383f0=01283c52a4f661f4b7be78299fe9122f9a82cf83ec9fa16a3ccab2184e721665278e6d84a7123009d8dd4be66828c3d27d209133cb;
+        Path=/; Domain=.api.census.gov; Secure; HttpOnly
+      - __cf_bm=LWVeDSMCG56qNeeBY_wyShN3Ib.LmcE3NemF9PJuGfE-1796906508.1412532-1.0.1.1-lypMZguDDTLivtF2ItsJ4VzWXCquKf4W5tNMytrlV6I9BHc..u3bn9iSBLgqu2Ol2LNPj_e5nGZsLrv8VjMD3mRxTpxZDwnMok8OmUfGt7YTuj3yjTIsQcpnYu0ZbxCe;
+        HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.census.gov;
+        Expires=Thu, 10 Dec 2026 13:11:48 GMT
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+    status:
+      code: 200
+      message: OK
+version: 1

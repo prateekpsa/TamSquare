@@ -1,0 +1,106 @@
+[project]
+name = "tamsquare-backend"
+version = "0.1.0"
+description = "TamSquare: traceable TAM, SAM and SOM estimation agent (Django API, Celery workers, LangGraph agent, MCP server)"
+readme = "../README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Web framework and API
+    "django>=5.2,<5.3",                    # 5.2 LTS
+    "djangorestframework>=3.15",
+    "djangorestframework-simplejwt[crypto]>=5.3",
+    "django-cors-headers>=4.4",
+    "drf-spectacular>=0.28",
+    "django-environ>=0.11",
+    "uvicorn[standard]>=0.30",             # ASGI server (SSE)
+    # Database
+    "psycopg[binary]>=3.2",
+    "pgvector>=0.3",
+    # Jobs, cache, rate limits
+    "celery>=5.4",
+    "redis>=5.0",
+    # Outbound HTTP and data sources
+    "httpx[http2]>=0.27",
+    "sdmx1>=2.20",                         # Eurostat, OECD, ILOSTAT, UNdata
+    "duckdb>=1.1",                         # bulk files
+    # Agent and AI
+    "langgraph>=0.2",
+    "langgraph-checkpoint-postgres>=2.0",
+    "litellm>=1.50",                       # gateway: Ollama, Groq, Gemini
+    "pydantic>=2.8",
+    # Evidence extraction
+    "trafilatura>=1.12",
+    "nh3>=0.2",                            # HTML sanitiser for narratives
+    # Calculation
+    "pandas>=2.2",
+    "numpy>=2.0",
+    # Exports
+    "openpyxl>=3.1",
+    "weasyprint>=62",                      # PDF; needs the GTK/Pango runtime on Windows (see README)
+    # Logging
+    "structlog>=24.4",
+    # MCP server (stretch)
+    "mcp>=1.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "pytest-cov>=5.0",
+    "vcrpy>=6.0",
+    "factory-boy>=3.3",
+    "hypothesis>=6.112",
+    "ruff>=0.7",
+    "mypy>=1.13",
+    "django-stubs[compatible-mypy]>=5.1",
+    "djangorestframework-stubs>=3.15",
+    "bandit>=1.7",
+    "pip-audit>=2.7",
+    "pip-licenses>=5.0",
+    "pre-commit>=4.0",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/**"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "DJ", "N", "SIM", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # ×, –, ≤, ₹ are intended in user-facing text and docs
+    "RUF012",  # Django/DRF declare configuration as class-level lists and dicts
+    "N818",    # exception names follow API error codes (InvalidState, VersionMismatch, …)
+    "DJ001",   # nullable text columns follow database_schema.md: NULL means "not applicable"
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main"]
+strict_optional = true
+ignore_missing_imports = true
+exclude = ["migrations/"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["tests", "apps", "core"]
+addopts = "-ra --strict-markers"
+markers = [
+    "services: needs the local Docker services and Ollama; run with TAMSQUARE_SERVICE_TESTS=1",
+]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]

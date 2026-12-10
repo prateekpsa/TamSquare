@@ -1,0 +1,44 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip
+      connection:
+      - keep-alive
+      host:
+      - api.datacommons.org
+    method: GET
+    uri: https://api.datacommons.org/v2/observation?date=LATEST&entity.dcids=country%2FUSA&select=date&select=entity&select=facet&select=value&select=variable&variable.dcids=Count_Household&variable.dcids=Count_Person
+  response:
+    body:
+      string: '{"byVariable":{"Count_Person":{"byEntity":{"country/USA":{"orderedFacets":[{"facetId":"8912910856362438925","observations":[{"date":"2025","value":341784857}],"obsCount":1,"earliestDate":"2025","latestDate":"2025"},{"facetId":"5734463367141475879","observations":[{"date":"2024","value":338156808}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"10169881228856630405","observations":[{"date":"2024","value":334922499}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"17850603903953452338","observations":[{"date":"2020","value":331449281}],"obsCount":1,"earliestDate":"2020","latestDate":"2020"},{"facetId":"18369491376878146239","observations":[{"date":"2025","value":341784857}],"obsCount":1,"earliestDate":"2025","latestDate":"2025"},{"facetId":"1611455940115140699","observations":[{"date":"2024","value":334922499}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"17395355256832911562","observations":[{"date":"2024","value":334922499}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"13821479440515577859","observations":[{"date":"2024","value":334922499}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"16559184819460950966","observations":[{"date":"2024","value":334922499}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"8194884149438071238","observations":[{"date":"2024","value":340003797}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"17272542113939416525","observations":[{"date":"2023","value":336806231}],"obsCount":1,"earliestDate":"2023","latestDate":"2023"},{"facetId":"2106285324970141774","observations":[{"date":"2020","value":329484123}],"obsCount":1,"earliestDate":"2020","latestDate":"2020"},{"facetId":"13416927381164846384","observations":[{"date":"2019","value":328239523}],"obsCount":1,"earliestDate":"2019","latestDate":"2019"},{"facetId":"14435771550254800935","observations":[{"date":"2019","value":328239523}],"obsCount":1,"earliestDate":"2019","latestDate":"2019"}]}}},"Count_Household":{"byEntity":{"country/USA":{"orderedFacets":[{"facetId":"5734463367141475879","observations":[{"date":"2024","value":130518362}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"10169881228856630405","observations":[{"date":"2024","value":129227496}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"16150997588639292866","observations":[{"date":"2024","value":129227496}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"12659895187905852431","observations":[{"date":"2024","value":129227496}],"obsCount":1,"earliestDate":"2024","latestDate":"2024"},{"facetId":"13416927381164846384","observations":[{"date":"2019","value":122802852}],"obsCount":1,"earliestDate":"2019","latestDate":"2019"}]}}}},"facets":{"10169881228856630405":{"provenanceUrl":"https://www.census.gov/programs-surveys/acs/data/data-via-ftp.html","measurementMethod":"CensusACS5yrSurvey","provenanceId":"dc/base/CensusACS5YearSurvey"},"8912910856362438925":{"provenanceUrl":"https://www.census.gov/programs-surveys/popest.html","measurementMethod":"CensusPEPSurvey","observationPeriod":"P1Y","provenanceId":"dc/base/USCensusPEP_Annual_Population"},"8194884149438071238":{"provenanceUrl":"https://www2.census.gov/programs-surveys/popest/tables","measurementMethod":"CensusPEPSurvey_Race2000Onwards","provenanceId":"dc/base/USCensusPEP_AgeSexRaceHispanicOrigin"},"1611455940115140699":{"provenanceUrl":"https://data.census.gov/cedsci/table?q=S2601A&tid=ACSST5Y2023.S2601A","measurementMethod":"CensusACS5yrSurveySubjectTable","provenanceId":"dc/base/CensusACS5YearSurvey_SubjectTables_S2601A"},"17395355256832911562":{"provenanceUrl":"https://data.census.gov/cedsci/table?q=S2602&tid=ACSST5Y2024.S2602","measurementMethod":"CensusACS5yrSurveySubjectTable","provenanceId":"dc/base/CensusACS5YearSurvey_SubjectTables_S2602"},"5734463367141475879":{"provenanceUrl":"https://www.census.gov/","measurementMethod":"CensusACS5yrSurvey","isDcAggregate":true,"provenanceId":"dc/base/CensusACS5YearSurvey_AggCountry"},"16150997588639292866":{"provenanceUrl":"https://data.census.gov/cedsci/table?q=S1602&tid=ACSST5Y2023.S1602","measurementMethod":"CensusACS5yrSurveySubjectTable","provenanceId":"dc/base/CensusACS5YearSurvey_SubjectTables_S1602"},"13821479440515577859":{"provenanceUrl":"https://data.census.gov/cedsci/table?q=S2603&tid=ACSST5Y2023.S2603","measurementMethod":"CensusACS5yrSurveySubjectTable","provenanceId":"dc/base/CensusACS5YearSurvey_SubjectTables_S2603"},"17850603903953452338":{"provenanceUrl":"https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html
+        ","measurementMethod":"USDecennialCensus","provenanceId":"dc/base/USDecennialCensus_RedistrictingRelease"},"17272542113939416525":{"provenanceUrl":"https://data-explorer.oecd.org/vis?fs[0]=Topic%2C0%7CRegional%252C%20rural%20and%20urban%20development%23GEO%23&pg=40&fc=Topic&bp=true&snb=117&df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_REG_DEMO%40DF_POP_5Y&df[ag]=OECD.CFE.EDS&df[vs]=2.0&dq=A.......&to[TIME_PERIOD]=false&vw=tb&pd=%2C","measurementMethod":"OECDRegionalStatistics","observationPeriod":"P1Y","provenanceId":"dc/base/OECDRegionalDemography_Population"},"18369491376878146239":{"provenanceUrl":"https://datatopics.worldbank.org/world-development-indicators/","observationPeriod":"P1Y","provenanceId":"dc/base/WorldDevelopmentIndicators"},"14435771550254800935":{"provenanceUrl":"https://www.census.gov/programs-surveys/popest.html","measurementMethod":"CensusPEPSurvey","provenanceId":"dc/base/CensusPEP"},"16559184819460950966":{"provenanceUrl":"https://data.census.gov/table?q=S0101:+Age+and+Sex&tid=ACSST1Y2024.S0101","measurementMethod":"CensusACS5yrSurveySubjectTable","provenanceId":"dc/base/CensusACS5YearSurvey_SubjectTables_S0101"},"2106285324970141774":{"provenanceUrl":"https://wonder.cdc.gov/ucd-icd10.html","provenanceId":"dc/base/CDC_Mortality_UnderlyingCause"},"13416927381164846384":{"provenanceUrl":"https://www.census.gov/programs-surveys/acs/data/data-via-ftp.html","measurementMethod":"CensusACS1yrSurvey","provenanceId":"dc/base/CensusACS1YearSurvey"},"12659895187905852431":{"provenanceUrl":"https://data.census.gov/cedsci/table?q=S1901&tid=ACSST5Y2024.S1901","measurementMethod":"CensusACS5yrSurveySubjectTable","provenanceId":"dc/base/CensusACS5YearSurvey_SubjectTables_S1901"}}}'
+    headers:
+      alt-svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      - h3=":443"; ma=2592000
+      content-length:
+      - '6394'
+      content-type:
+      - application/json
+      date:
+      - Thu, 10 Dec 2026 12:41:56 GMT
+      grpc-message:
+      - ''
+      grpc-status:
+      - '0'
+      via:
+      - 1.1 google, 1.1 google
+      x-accel-buffering:
+      - 'no'
+      x-request-id:
+      - 9214c446-24a7-4a33-bcaf-78ea68a47586
+      x-response-id:
+      - ca2c934f-c89c-456c-b088-2d7a47e6cedf
+    status:
+      code: 200
+      message: OK
+version: 1
