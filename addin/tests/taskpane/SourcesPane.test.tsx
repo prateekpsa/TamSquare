@@ -68,7 +68,8 @@ describe("SourcesPane: nothing selected", () => {
 
   it("names the selected cell when it has no estimate", () => {
     renderPane(null, "Sheet1!C4");
-    expect(screen.getByText(/Selected: Sheet1!C4/)).toBeTruthy();
+    expect(screen.getByText("Sheet1!C4")).toBeTruthy();
+    expect(screen.getByText("This cell has no TamSquare estimate.")).toBeTruthy();
     expect(screen.getByText(/Select a TAM\.ESTIMATE, TAM\.RANGE or TAM\.SOURCE cell/)).toBeTruthy();
     expect(getSummary).not.toHaveBeenCalled();
   });
@@ -92,7 +93,8 @@ describe("SourcesPane: loading and errors", () => {
   it("shows the API error in an alert and still offers reload and the web app link", async () => {
     getSummary.mockRejectedValue(new ApiError(429, "rate_limited", "Too many requests."));
     renderPane();
-    expect((await screen.findByRole("alert")).textContent).toBe("Too many requests. (rate_limited)");
+    // The API message only: error codes are for logs, not for people.
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many requests.");
     expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open in the TamSquare web app/ })).toBeTruthy();
   });
@@ -106,7 +108,7 @@ describe("SourcesPane: loading and errors", () => {
   it("shows an error when the sources request fails after the summary succeeded", async () => {
     getSources.mockRejectedValue(new ApiError(0, "network_error", "Cannot reach the TamSquare API. Check your connection."));
     renderPane();
-    expect((await screen.findByRole("alert")).textContent).toContain("(network_error)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Cannot reach the TamSquare API. Check your connection.");
     expect(screen.queryByRole("table")).toBeNull();
   });
 
@@ -169,7 +171,8 @@ describe("SourcesPane: completed estimate", () => {
 
     expect(within(items[0]).getByLabelText("Tier A: Official statistics").textContent).toBe("A");
     expect(items[0].textContent).toContain("US veterinary services receipts");
-    expect(items[0].textContent).toContain("USD 412,000,000.5 USD · 2022 · US");
+    // The currency is shown once even when the unit repeats it.
+    expect(items[0].textContent).toContain("USD 412,000,000.5 · 2022 · US");
 
     expect(within(items[1]).getByLabelText("Tier D: Press or figure without traceable method").textContent).toBe("D");
     expect(items[1].textContent).toContain("Trade press estimate");
@@ -180,7 +183,8 @@ describe("SourcesPane: completed estimate", () => {
   it("falls back to an unknown-tier label for an unexpected tier", async () => {
     getSources.mockResolvedValue({ results: [source({ tier: "Z" as never })] });
     renderPane();
-    expect(await screen.findByLabelText("Tier Z: Unknown tier")).toBeTruthy();
+    const badge = await screen.findByLabelText("Tier Z: Unknown tier");
+    expect(badge.className).toContain("tier-unknown");
   });
 
   it("opens a source link through the Office host with an accessible name", async () => {
@@ -237,10 +241,60 @@ describe("SourcesPane: estimates that are not complete", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("humanises underscored statuses", async () => {
+  it("shows a failed estimate with a generic reason when there is no error code", async () => {
     getSummary.mockResolvedValue(summary("failed"));
     renderPane();
     expect(await screen.findByText("failed")).toBeTruthy();
+    expect(screen.getByText(/The estimate stopped before it could finish\./)).toBeTruthy();
+  });
+
+  it("explains why an estimate failed from its error code", async () => {
+    getSummary.mockResolvedValue({ ...summary("failed"), error_code: "insufficient_data" });
+    renderPane();
+    expect(await screen.findByText(/There was not enough reliable evidence/)).toBeTruthy();
+    expect(screen.queryByText(/insufficient_data/)).toBeNull();
+  });
+
+  it("checks a running estimate again every 5 seconds until it completes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getSummary.mockResolvedValueOnce(summary("running"));
+      getSummary.mockResolvedValueOnce(summary("running"));
+      renderPane();
+      await screen.findByText("running");
+      expect(getSummary).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(2));
+      // Polling does not blank the pane with a loading state.
+      expect(screen.queryByText("Loading estimate…")).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await screen.findByRole("table");
+      expect(getSummary).toHaveBeenCalledTimes(3);
+      expect(getSources).toHaveBeenCalledWith(ESTIMATE_ID, 10);
+      expect(screen.getByText("Estimate completed.")).toBeTruthy();
+
+      // Completed: no more polling.
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(getSummary).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops polling when the pane unmounts", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getSummary.mockResolvedValue(summary("running"));
+      const { unmount } = renderPane();
+      await screen.findByText("running");
+      unmount();
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(getSummary).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("offers code confirmation for an estimate awaiting confirmation", async () => {
@@ -272,7 +326,7 @@ describe("SourcesPane: selection changes", () => {
 
     rerender(<SourcesPane estimateId={null} address="Sheet1!B4" onConfirmCodes={onConfirmCodes} />);
     await waitFor(() => expect(screen.queryByText("running")).toBeNull());
-    expect(screen.getByText(/Selected: Sheet1!B4/)).toBeTruthy();
+    expect(screen.getByText("Sheet1!B4")).toBeTruthy();
   });
 
   it("ignores a slow response for a cell that is no longer selected", async () => {

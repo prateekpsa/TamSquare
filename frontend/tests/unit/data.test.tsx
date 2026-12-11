@@ -13,7 +13,7 @@ describe('data components', () => {
       </>,
     )
     expect(screen.getByText('Grade B')).toBeInTheDocument()
-    expect(screen.getByTitle('Tier A: official statistics')).toHaveTextContent('Tier A (Tier A: official statistics)')
+    expect(screen.getByTitle('Tier A: official statistics')).toHaveTextContent('Tier A (official statistics)')
     expect(screen.getByText('Needs confirmation')).toBeInTheDocument()
   })
 

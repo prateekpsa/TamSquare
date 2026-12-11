@@ -210,3 +210,14 @@ def test_prior_widening_is_three_times_and_keeps_bounds() -> None:
     marked = propose_assumptions.mark_unanchored(wide)
     assert marked.rationale.startswith("Unanchored prior:")
     assert propose_assumptions.mark_unanchored(marked) == marked
+
+
+def test_widened_bounds_are_rounded_to_three_significant_figures() -> None:
+    from decimal import Decimal
+
+    from apps.agent.nodes.propose_assumptions import _round_sig
+
+    assert _round_sig(Decimal("51.9615")) == Decimal("52.0")
+    assert _round_sig(Decimal("0.05")) == Decimal("0.0500")
+    assert _round_sig(Decimal("1234.5678")) == Decimal("1230")
+    assert _round_sig(Decimal("0")) == Decimal("0")

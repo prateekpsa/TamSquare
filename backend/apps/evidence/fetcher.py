@@ -440,7 +440,12 @@ class SafeFetcher:
                     raise FetchError("fetch deadline exceeded")
                 chunks.append(chunk)
         log.info(
-            "web_fetch", url=redact_url(url), status=200, bytes=size, content_type=content_type
+            "web_fetch",
+            url=redact_url(url),
+            status=200,
+            bytes=size,
+            content_type=content_type,
+            cache_hit=False,
         )
         return FetchedPage(
             url=url,

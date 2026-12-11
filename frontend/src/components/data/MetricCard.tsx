@@ -64,7 +64,7 @@ export function MetricCard({
         </div>
         {grade && <GradeBadge grade={grade} explain />}
       </div>
-      <p className="mt-1 font-heading text-3xl font-semibold text-fg">
+      <p className="mt-1 font-heading text-2xl font-semibold text-fg xl:text-3xl">
         <Money value={range.base} currency={currency} />
       </p>
       <p className="text-xs text-fg-muted">Base case</p>

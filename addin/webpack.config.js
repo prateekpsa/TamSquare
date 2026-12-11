@@ -7,6 +7,8 @@
 //   ADDIN_PUBLIC_URL     Where the built add-in is hosted; rewrites https://localhost:3000/ in the
 //                        copied manifest for production builds.
 
+const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
 const webpack = require("webpack");
 const devCerts = require("office-addin-dev-certs");
@@ -20,6 +22,14 @@ const urlProd = process.env.ADDIN_PUBLIC_URL || urlDev;
 const apiBase = (process.env.TAMSQUARE_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
 const apiOrigin = new URL(apiBase).origin;
 const webAppBase = (process.env.TAMSQUARE_WEB_APP || "http://localhost:5173").replace(/\/+$/, "");
+
+// taskpane.css is copied, not bundled (no style-loader: the CSP allows no runtime-injected styles).
+// Office caches add-in files hard, so the page links it with a content hash in the query string;
+// taskpane.html itself must be served with Cache-Control: no-cache (README).
+function stylesheetHref() {
+  const css = fs.readFileSync(path.resolve(__dirname, "src/taskpane/taskpane.css"));
+  return `taskpane.css?v=${crypto.createHash("sha256").update(css).digest("hex").slice(0, 10)}`;
+}
 
 async function getHttpsOptions() {
   const httpsOptions = await devCerts.getHttpsServerOptions();
@@ -60,11 +70,12 @@ module.exports = async (env, options) => {
         filename: "taskpane.html",
         template: "./src/taskpane/taskpane.html",
         chunks: ["taskpane"],
-        templateParameters: { csp: buildMetaCsp(apiOrigin, dev) },
+        templateParameters: { csp: buildMetaCsp(apiOrigin, dev), cssHref: stylesheetHref() },
       }),
       new CopyWebpackPlugin({
         patterns: [
           { from: "assets/*", to: "assets/[name][ext]" },
+          { from: "assets/fonts/*", to: "assets/fonts/[name][ext]" },
           { from: "assets/help.html", to: "help.html" },
           { from: "src/taskpane/taskpane.css", to: "taskpane.css" },
           {

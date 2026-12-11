@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.agent.llm import schemas
 from apps.agent.llm.gateway import LLMError, get_gateway
+from apps.evidence import cache as page_cache
 from apps.evidence import extract, geography, published, search, validate
 from apps.evidence.fetcher import FetchedPage, FetchError, SafeFetcher
 from apps.ledger.models import Fact
@@ -287,10 +288,21 @@ def gather_evidence(
     return unique
 
 
+def _fetch(ctx: _Context, url: str) -> FetchedPage:
+    """The page, from the cache when this URL was fetched recently (never for confidential)."""
+    cached = page_cache.get_page(url, ctx.confidentiality)
+    if cached is not None:
+        log.info("web_fetch", url=redact_url(url), status=200, cache_hit=True)
+        return cached
+    page = ctx.fetcher.fetch(url)
+    page_cache.put_page(url, page, ctx.confidentiality)
+    return page
+
+
 def _process(ctx: _Context, request: EvidenceRequest, url: str) -> list[Fact]:
     safe_url = redact_url(url)
     try:
-        page = ctx.fetcher.fetch(url)
+        page = _fetch(ctx, url)
         text = extract.page_text(page)
         return _record_page(ctx, request, page, text)
     except (FetchError, extract.UnsupportedContent) as exc:

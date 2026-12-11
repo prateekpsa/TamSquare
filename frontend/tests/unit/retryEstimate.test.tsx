@@ -106,7 +106,7 @@ describe('Retry button on a failed estimate', () => {
     await userEvent.dblClick(button)
     await userEvent.click(button)
 
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAttribute('aria-busy', 'true')
     expect(retryCalls()).toHaveLength(1)
     state.estimate = running
@@ -230,7 +230,9 @@ describe('useEstimateEvents with a retried estimate', () => {
     act(() => {
       es.emit('retried', { attempt: 1, previous_error_code: 'dependency_unavailable' }, '6')
     })
-    expect(result.current.events.map((e) => e.type)).toEqual(['failed', 'retried'])
+    // Still connected and still not finished once the retry has been announced.
+    expect(es.readyState).toBe(1)
+    expect(result.current.mode).not.toBe('done')
   })
 
   it('still stops at a `failed` the server confirms', async () => {

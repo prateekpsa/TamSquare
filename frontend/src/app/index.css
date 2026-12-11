@@ -7,5 +7,16 @@
   /* Anchor jumps (skip link, #hash) land below the sticky top bar. */
   html {
     scroll-padding-top: var(--spacing-topbar);
+    /* Reserve the scrollbar's width: opening a dialog (which hides it) must not shift the page. */
+    scrollbar-gutter: stable;
+  }
+
+  /*
+   * Radix locks page scroll with an injected <style> (react-remove-scroll-bar), which the CSP
+   * (style-src 'self') blocks. It still sets this attribute on <body>, so do the locking here.
+   */
+  body[data-scroll-locked] {
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 }

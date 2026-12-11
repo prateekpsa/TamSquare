@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getUser, signOut, subscribe } from "../auth/session";
 import { getSelectedCell, onSelectionChanged, recalculateWorkbook } from "../office/host";
 import { getEstimateForCell, listAwaiting, subscribeRegistry } from "../shared/estimateRegistry";
 import { CodeConfirmation } from "./CodeConfirmation";
+import { RefreshIcon } from "./icons";
 import { SignIn } from "./SignIn";
 import { SourcesPane } from "./SourcesPane";
 import { estimateIdFromCell } from "./format";
+
+/** How long "Recalculated." stays on screen. Failures stay until the next attempt. */
+const RECALC_NOTICE_MS = 5000;
 
 function useSelectedCell() {
   const [selection, setSelection] = useState<{ address: string | null; estimateId: string | null }>({
@@ -36,40 +40,92 @@ function useSelectedCell() {
   return selection;
 }
 
+function useRecalculate() {
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const run = useCallback(async () => {
+    clearTimeout(timer.current);
+    setBusy(true);
+    setStatus("Recalculating…");
+    try {
+      await recalculateWorkbook();
+      setStatus("Recalculated.");
+      timer.current = setTimeout(() => setStatus(null), RECALC_NOTICE_MS);
+    } catch {
+      setStatus("Recalculation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const reset = useCallback(() => {
+    clearTimeout(timer.current);
+    setStatus(null);
+  }, []);
+
+  return { status, busy, run, reset };
+}
+
+/** Focus target after the confirmation view closes: the button that opened it, if it still exists. */
+function focusReturnTarget(key: string | null) {
+  const target =
+    (key && document.querySelector<HTMLElement>(`[data-return-focus="${key}"]`)) ||
+    document.getElementById("sources-heading");
+  target?.focus();
+}
+
 function Signed() {
-  const user = useSyncExternalStore(subscribe, getUser);
   const awaiting = useSyncExternalStore(subscribeRegistry, listAwaiting);
   const selection = useSelectedCell();
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const [recalcStatus, setRecalcStatus] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ id: string; returnTo: string | null } | null>(null);
+  const [returnFocus, setReturnFocus] = useState<{ key: string | null } | null>(null);
+
+  useEffect(() => {
+    if (confirming || !returnFocus) return;
+    focusReturnTarget(returnFocus.key);
+    setReturnFocus(null);
+  }, [confirming, returnFocus]);
+
+  function openConfirmation(id: string, returnTo: string | null) {
+    setConfirming({ id, returnTo });
+  }
 
   if (confirming) {
-    const entry = awaiting.find((a) => a.id === confirming);
-    return <CodeConfirmation estimateId={confirming} question={entry?.question} onBack={() => setConfirming(null)} />;
+    const entry = awaiting.find((a) => a.id === confirming.id);
+    return (
+      <CodeConfirmation
+        estimateId={confirming.id}
+        question={entry?.question}
+        onBack={() => {
+          setReturnFocus({ key: confirming.returnTo });
+          setConfirming(null);
+        }}
+      />
+    );
   }
 
   return (
     <>
-      <div className="row account">
-        <span>
-          Signed in as <strong>{user?.display_name || user?.email}</strong>
-        </span>
-        <button type="button" className="link-button" onClick={() => signOut()}>
-          Sign out
-        </button>
-      </div>
-
       {awaiting.length > 0 && (
-        <section aria-labelledby="awaiting-heading" className="card attention">
-          <h2 id="awaiting-heading">Codes to confirm</h2>
-          <ul>
+        <section aria-labelledby="awaiting-heading" className="callout callout-attention awaiting">
+          <h2 id="awaiting-heading" tabIndex={-1}>
+            Codes to confirm
+          </h2>
+          <ul role="list" className="awaiting-list">
             {awaiting.map((a) => (
-              <li key={a.id} className="row">
-                <span>
-                  {a.question}
-                  {a.address ? <span className="muted"> ({a.address})</span> : null}
-                </span>
-                <button type="button" className="primary" onClick={() => setConfirming(a.id)}>
+              <li key={a.id} className="awaiting-item">
+                <p className="awaiting-question">{a.question}</p>
+                {a.address ? <span className="cell-chip">{a.address}</span> : null}
+                <button
+                  type="button"
+                  className="small"
+                  data-return-focus={`review-${a.id}`}
+                  onClick={() => openConfirmation(a.id, `review-${a.id}`)}
+                >
                   Review codes
                 </button>
               </li>
@@ -78,40 +134,67 @@ function Signed() {
         </section>
       )}
 
-      <SourcesPane estimateId={selection.estimateId} address={selection.address} onConfirmCodes={setConfirming} />
-
-      <section aria-labelledby="tools-heading" className="card">
-        <h2 id="tools-heading">Workbook</h2>
-        <button
-          type="button"
-          onClick={async () => {
-            setRecalcStatus("Recalculating…");
-            try {
-              await recalculateWorkbook();
-              setRecalcStatus("Recalculated.");
-            } catch {
-              setRecalcStatus("Recalculation failed.");
-            }
-          }}
-        >
-          Refresh TAM cells
-        </button>
-        <p className="muted" aria-live="polite">
-          {recalcStatus}
-        </p>
-      </section>
+      <SourcesPane
+        estimateId={selection.estimateId}
+        address={selection.address}
+        onConfirmCodes={(id) => openConfirmation(id, "sources-confirm")}
+      />
     </>
   );
 }
 
 export function App() {
   const user = useSyncExternalStore(subscribe, getUser);
+  const recalc = useRecalculate();
+  const { reset: resetRecalc } = recalc;
+  const wasSignedIn = useRef(Boolean(user));
+  const name = user ? user.display_name || user.email : "";
+
+  // After sign-in the form (and the focused button) is gone: start from the first section heading.
+  useEffect(() => {
+    if (user && !wasSignedIn.current) document.querySelector<HTMLElement>("main h2")?.focus();
+    if (!user) resetRecalc();
+    wasSignedIn.current = Boolean(user);
+  }, [user, resetRecalc]);
+
   return (
-    <main>
-      <header>
-        <h1>TamSquare</h1>
+    <div className="app">
+      <header className="appbar">
+        <div className="appbar-row">
+          <h1 className="brand">
+            <img className="brand-mark" src="assets/logomark-192.png" alt="" width={24} height={24} />
+            TamSquare
+          </h1>
+          {user && (
+            <button
+              type="button"
+              className={recalc.busy ? "icon-button is-spinning" : "icon-button"}
+              aria-label="Refresh TAM cells"
+              title="Refresh TAM cells"
+              aria-busy={recalc.busy}
+              onClick={() => void recalc.run()}
+            >
+              <RefreshIcon />
+            </button>
+          )}
+        </div>
+        {user && (
+          <div className="appbar-account">
+            <p className="account-name" title={name}>
+              Signed in as <strong>{name}</strong>
+            </p>
+            <button type="button" className="appbar-button" onClick={() => signOut()}>
+              Sign out
+            </button>
+          </div>
+        )}
       </header>
-      {user ? <Signed /> : <SignIn />}
-    </main>
+      {user && (
+        <p className={recalc.status === "Recalculation failed." ? "status-line is-error" : "status-line"} aria-live="polite">
+          {recalc.status}
+        </p>
+      )}
+      <main className="content">{user ? <Signed /> : <SignIn />}</main>
+    </div>
   );
 }

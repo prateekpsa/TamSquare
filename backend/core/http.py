@@ -8,6 +8,8 @@ search results, LLM output or users go through the safe fetcher instead (securit
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import json as jsonlib
 import random
 import time
 from collections.abc import Iterable, Mapping
@@ -18,16 +20,29 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 from django.conf import settings
+from django.core.cache import cache
 
 from core.logging import get_logger
 from core.ratelimit import Limits, TokenBucketLimiter
-from core.redaction import redact_url
+from core.redaction import (
+    is_secret_name,
+    redact_bytes,
+    redact_headers,
+    redact_text,
+    redact_url,
+    scrub_mapping,
+)
 
 log = get_logger(__name__)
 
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_REDIRECTS = 3
 DEFAULT_MAX_BYTES = 50 * 1024 * 1024
+# Response cache (opt-in per client, see SourceHttpClient.cache_responses).
+RESPONSE_CACHE_MAX_BYTES = 20 * 1024 * 1024
+# Request headers that can change the response body; every other header is left out of the
+# cache key (it may carry credentials under a name the redaction does not know).
+_CACHE_KEY_HEADERS = ("accept", "accept-language", "content-type")
 
 
 class OutboundError(Exception):
@@ -75,6 +90,9 @@ class SourceHttpClient:
     max_bytes: int = DEFAULT_MAX_BYTES
     limiter: TokenBucketLimiter | None = None
     transport: httpx.BaseTransport | None = None
+    # Opt-in response cache for official APIs: only successful (2xx) responses are stored, for
+    # SOURCE_RESPONSE_CACHE_TTL_SECONDS, keyed by the request with credentials removed.
+    cache_responses: bool = False
 
     def _check_url(self, url: str) -> None:
         parts = urlsplit(url)
@@ -102,6 +120,131 @@ class SourceHttpClient:
         return self.limiter
 
     def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: Mapping[str, Any] | Iterable[tuple[str, Any]] | None = None,
+        headers: Mapping[str, str] | None = None,
+        json: Any = None,
+        bypass_cache: bool = False,
+    ) -> OutboundResponse:
+        self._check_url(url)  # SSRF and allow-list checks come before any cache lookup
+        ttl = self._cache_ttl()
+        if ttl <= 0:
+            return self._request_live(method, url, params=params, headers=headers, json=json)
+        cache_key = self._cache_key(method, url, params, headers, json)
+        refresh = bypass_cache or bool(getattr(settings, "SOURCE_RESPONSE_CACHE_BYPASS", False))
+        if not refresh:
+            hit = self._cache_read(cache_key)
+            if hit is not None:
+                log.info(
+                    "outbound_cache_hit", source=self.slug, method=method, url=hit.url_redacted
+                )
+                return hit
+        response = self._request_live(method, url, params=params, headers=headers, json=json)
+        if 200 <= response.status_code < 300:
+            secrets = self._secret_values(params, headers, json)
+            self._cache_write(cache_key, response, secrets, ttl)
+        return response
+
+    # --- response cache -------------------------------------------------------------------
+    def _cache_ttl(self) -> int:
+        if not self.cache_responses:
+            return 0
+        return max(0, int(getattr(settings, "SOURCE_RESPONSE_CACHE_TTL_SECONDS", 0)))
+
+    @staticmethod
+    def _param_items(
+        params: Mapping[str, Any] | Iterable[tuple[str, Any]] | None,
+    ) -> list[tuple[str, Any]]:
+        if params is None:
+            return []
+        items = params.items() if isinstance(params, Mapping) else params
+        return [(str(k), v) for k, v in items]
+
+    def _secret_values(
+        self,
+        params: Mapping[str, Any] | Iterable[tuple[str, Any]] | None,
+        headers: Mapping[str, str] | None,
+        json: Any,
+    ) -> list[str]:
+        values = [str(v) for k, v in self._param_items(params) if is_secret_name(k) and v]
+        values += [str(v) for k, v in (headers or {}).items() if is_secret_name(k) and v]
+        if isinstance(json, Mapping):
+            values += [str(v) for k, v in json.items() if is_secret_name(str(k)) and v]
+        return values
+
+    def _cache_key(
+        self,
+        method: str,
+        url: str,
+        params: Mapping[str, Any] | Iterable[tuple[str, Any]] | None,
+        headers: Mapping[str, str] | None,
+        json: Any,
+    ) -> str:
+        """Hash of the request with credentials removed (same redaction as the snapshots)."""
+        safe_params = [
+            (k, "[REDACTED]" if is_secret_name(k) else v) for k, v in self._param_items(params)
+        ]
+        safe_headers = {
+            k.lower(): v
+            for k, v in redact_headers(headers or {}).items()
+            if k.lower() in _CACHE_KEY_HEADERS
+        }
+        material = jsonlib.dumps(
+            [
+                method.upper(),
+                redact_url(url),
+                sorted(safe_params, key=lambda kv: (kv[0], str(kv[1]))),
+                sorted(safe_headers.items()),
+                scrub_mapping(json),
+            ],
+            sort_keys=True,
+            default=str,
+        )
+        digest = hashlib.sha256(redact_text(material).encode()).hexdigest()
+        return f"outbound:resp:v1:{self.slug}:{digest}"
+
+    @staticmethod
+    def _cache_read(key: str) -> OutboundResponse | None:
+        try:
+            stored = cache.get(key)
+        except Exception as exc:
+            log.warning("outbound_cache_error", op="get", error=type(exc).__name__)
+            return None
+        if not isinstance(stored, dict):
+            return None
+        try:
+            return OutboundResponse(
+                status_code=int(stored["status_code"]),
+                headers=dict(stored["headers"]),
+                content=bytes(stored["content"]),
+                url_redacted=str(stored["url_redacted"]),
+                content_type=str(stored["content_type"]),
+            )
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def _cache_write(
+        self, key: str, response: OutboundResponse, secrets: list[str], ttl: int
+    ) -> None:
+        if len(response.content) > RESPONSE_CACHE_MAX_BYTES:
+            return
+        value = {
+            "status_code": response.status_code,
+            "headers": redact_headers(dict(response.headers)),
+            # Some APIs (BEA) echo the key in the body; the stored copy never holds it.
+            "content": redact_bytes(response.content, secrets),
+            "url_redacted": response.url_redacted,
+            "content_type": response.content_type,
+        }
+        try:
+            cache.set(key, value, timeout=ttl)
+        except Exception as exc:
+            log.warning("outbound_cache_error", op="set", error=type(exc).__name__)
+
+    def _request_live(
         self,
         method: str,
         url: str,

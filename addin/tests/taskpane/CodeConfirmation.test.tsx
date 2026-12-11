@@ -83,9 +83,12 @@ describe("CodeConfirmation: loading and proposed mappings", () => {
     const heading = screen.getByRole("heading", { name: "Proposed mappings" });
     const items = within(heading.nextElementSibling as HTMLElement).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0].textContent).toContain("US · naics_2022 541940");
+    // Code systems by name and confidence as a percentage, not raw ids and fractions.
+    expect(items[0].textContent).toContain("541940");
+    expect(items[0].textContent).toContain("US · NAICS 2022");
+    expect(items[0].textContent).not.toContain("naics_2022");
     expect(items[0].textContent).toContain("Veterinary Services");
-    expect(items[0].textContent).toContain("confidence 0.91");
+    expect(items[0].textContent).toContain("91% confidence");
     expect(items[1].textContent).toContain("513210");
     expect(items[1].textContent).not.toContain("confidence");
 
@@ -111,7 +114,7 @@ describe("CodeConfirmation: loading and proposed mappings", () => {
   it("shows the API error when the proposals cannot be loaded", async () => {
     getMappings.mockRejectedValue(new ApiError(404, "not_found", "Estimate not found."));
     render(<CodeConfirmation estimateId={ESTIMATE_ID} onBack={() => undefined} />);
-    expect((await screen.findByRole("alert")).textContent).toBe("Estimate not found. (not_found)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Estimate not found.");
     expect(screen.queryByText("Loading proposed codes…")).toBeNull();
   });
 
@@ -157,8 +160,10 @@ describe("CodeConfirmation: editing the mappings", () => {
 
   it("removes a mapping using its descriptive button label", async () => {
     const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Remove US naics_2022 541940" }));
+    await user.click(screen.getByRole("button", { name: "Remove US NAICS 2022 541940" }));
     expect(screen.queryByText(/541940/)).toBeNull();
+    // The removed button had focus; focus continues from the list heading.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Proposed mappings" }));
     expect(confirmButton().textContent).toBe("Confirm 1 mapping");
     await user.click(confirmButton());
     expect(confirm).toHaveBeenCalledWith(ESTIMATE_ID, [
@@ -168,8 +173,8 @@ describe("CodeConfirmation: editing the mappings", () => {
 
   it("disables confirm after the last mapping is removed", async () => {
     const { user } = await renderLoaded();
-    await user.click(screen.getByRole("button", { name: "Remove US naics_2022 541940" }));
-    await user.click(screen.getByRole("button", { name: "Remove US naics_2022 513210" }));
+    await user.click(screen.getByRole("button", { name: "Remove US NAICS 2022 541940" }));
+    await user.click(screen.getByRole("button", { name: "Remove US NAICS 2022 513210" }));
     expect(confirmButton().disabled).toBe(true);
     expect(screen.getByText(/No mappings/)).toBeTruthy();
     await user.click(confirmButton());
@@ -193,7 +198,8 @@ describe("CodeConfirmation: code search", () => {
     const list = await screen.findByRole("list", { name: "Search results" });
     expect(search).toHaveBeenCalledWith("animal", "isic_r4");
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(list).getByText("naics_2022 112990 — Animal Production")).toBeTruthy();
+    expect(within(list).getAllByRole("listitem")[1].textContent).toBe("112990 Animal ProductionAdd");
+    expect((screen.getByLabelText("System") as HTMLSelectElement).selectedOptions[0].textContent).toBe("ISIC Rev. 4");
   });
 
   it("submits the search with the Enter key", async () => {
@@ -239,7 +245,7 @@ describe("CodeConfirmation: code search", () => {
     const { user } = await renderLoaded();
     await user.type(screen.getByLabelText("Search codes"), "vet");
     await user.click(screen.getByRole("button", { name: "Search" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Slow down. (rate_limited)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Slow down.");
     expect(confirmButton().textContent).toBe("Confirm 2 mappings");
   });
 
@@ -251,10 +257,15 @@ describe("CodeConfirmation: code search", () => {
     await user.type(geo, "in");
     await user.type(screen.getByLabelText("Search codes"), "animal");
     await user.click(screen.getByRole("button", { name: "Search" }));
-    await user.click(await screen.findByRole("button", { name: "Add naics_2022 112990 Animal Production" }));
+    await user.click(await screen.findByRole("button", { name: "Add NAICS 2022 112990 Animal Production" }));
 
     expect(confirmButton().textContent).toBe("Confirm 3 mappings");
-    expect(screen.getByText("IN · naics_2022 112990")).toBeTruthy();
+    expect(screen.getByText("IN · NAICS 2022").closest("li")?.textContent).toContain("112990");
+    // The hit is marked as added and stays focusable.
+    const added = screen.getByRole("button", { name: "Added: NAICS 2022 112990 Animal Production" });
+    expect(added.textContent).toBe("Added");
+    expect(added.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(added);
     await user.click(confirmButton());
     expect(confirm.mock.calls[0][1]).toContainEqual({
       geography: "IN",
@@ -269,8 +280,10 @@ describe("CodeConfirmation: code search", () => {
     const { user } = await renderLoaded();
     await user.type(screen.getByLabelText("Search codes"), "vet");
     await user.click(screen.getByRole("button", { name: "Search" }));
-    // US / naics_2022 / 541940 is already proposed.
-    await user.click(await screen.findByRole("button", { name: "Add naics_2022 541940 Veterinary Services" }));
+    // US / naics_2022 / 541940 is already proposed, so its hit shows as added.
+    const added = await screen.findByRole("button", { name: "Added: NAICS 2022 541940 Veterinary Services" });
+    expect(added.getAttribute("aria-disabled")).toBe("true");
+    await user.click(added);
     expect(confirmButton().textContent).toBe("Confirm 2 mappings");
   });
 
@@ -280,10 +293,13 @@ describe("CodeConfirmation: code search", () => {
     await user.clear(screen.getByLabelText("Geography"));
     await user.type(screen.getByLabelText("Search codes"), "animal");
     await user.click(screen.getByRole("button", { name: "Search" }));
-    await user.click(await screen.findByRole("button", { name: /^Add naics_2022 112990/ }));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Enter the geography (ISO country code) the code applies to.",
-    );
+    await user.click(await screen.findByRole("button", { name: /^Add NAICS 2022 112990/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Enter the geography (ISO country code) the code applies to.");
+    // The error belongs to the Geography field.
+    const geo = screen.getByLabelText("Geography");
+    expect(geo.getAttribute("aria-invalid")).toBe("true");
+    expect(geo.getAttribute("aria-describedby")).toBe(alert.id);
     expect(confirmButton().textContent).toBe("Confirm 2 mappings");
   });
 
@@ -294,7 +310,7 @@ describe("CodeConfirmation: code search", () => {
     await user.clear(geo);
     await user.type(screen.getByLabelText("Search codes"), "animal");
     await user.click(screen.getByRole("button", { name: "Search" }));
-    const add = await screen.findByRole("button", { name: /^Add naics_2022 112990/ });
+    const add = await screen.findByRole("button", { name: /^Add NAICS 2022 112990/ });
     await user.click(add);
     await screen.findByRole("alert");
     await user.type(geo, "US");
@@ -313,8 +329,10 @@ describe("CodeConfirmation: confirming", () => {
     const { user } = await renderLoaded();
     await user.click(confirmButton());
 
-    const success = await screen.findAllByText(/Codes confirmed\. The estimate is running/);
-    expect(success.length).toBeGreaterThan(0);
+    const success = await screen.findByRole("heading", { name: "Codes confirmed" });
+    expect(document.activeElement).toBe(success);
+    expect(screen.getByText(/The estimate is running/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to sources" })).toBeTruthy();
     expect(listAwaiting()).toHaveLength(0);
     // The editing form is replaced by the success message.
     expect(screen.queryByRole("heading", { name: "Proposed mappings" })).toBeNull();
@@ -348,7 +366,7 @@ describe("CodeConfirmation: confirming", () => {
     const { user } = await renderLoaded();
     await user.click(confirmButton());
 
-    expect((await screen.findByRole("alert")).textContent).toBe(`${message} (${code})`);
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
     // Still awaiting, still editable, button usable again.
     expect(listAwaiting()).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Proposed mappings" })).toBeTruthy();
@@ -365,7 +383,7 @@ describe("CodeConfirmation: confirming", () => {
     confirm.mockRejectedValueOnce(new ApiError(0, "network_error", "Cannot reach the TamSquare API. Check your connection."));
     const { user } = await renderLoaded();
     await user.click(confirmButton());
-    expect((await screen.findByRole("alert")).textContent).toContain("(network_error)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Cannot reach the TamSquare API. Check your connection.");
     expect(confirmButton().disabled).toBe(false);
   });
 });

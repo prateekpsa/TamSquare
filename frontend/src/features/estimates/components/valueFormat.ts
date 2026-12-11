@@ -18,19 +18,35 @@ export function formatPlain(value: string, maxDp = 2): string {
 
 const isMoney = (u: UnitSpec) => u.unit === 'money' || !!u.currency
 
+/** How a number is dressed for its unit: "USD " before, "%" or " units" after. */
+function dress(spec: UnitSpec): { prefix: string; suffix: string } {
+  const unit = spec.unit ?? ''
+  if (unit === 'percent') return { prefix: '', suffix: '%' }
+  if (isMoney(spec)) return { prefix: spec.currency ? `${spec.currency} ` : '', suffix: '' }
+  if (!unit || unit === 'count' || unit === 'ratio') return { prefix: '', suffix: '' }
+  return { prefix: '', suffix: ` ${unit}` }
+}
+
+function plainNumber(value: string, spec: UnitSpec, mode: 'exact' | 'compact'): string {
+  if (mode === 'compact') return compactNumber(value)
+  return spec.unit === 'ratio' ? formatPlain(value, 4) : formatPlain(value)
+}
+
 /**
  * A value with its unit beside it. `exact` keeps every digit ("USD 1,250", "35%");
  * `compact` abbreviates large amounts ("USD 158.6M") for calculation totals.
  */
 export function formatUnitValue(value: string, spec: UnitSpec = {}, mode: 'exact' | 'compact' = 'exact'): string {
   if (toDecimal(value) === null) return '—'
-  const num = mode === 'compact' ? compactNumber(value) : formatPlain(value)
-  const unit = spec.unit ?? ''
-  if (unit === 'percent') return `${num}%`
-  if (isMoney(spec)) return spec.currency ? `${spec.currency} ${num}` : num
-  if (unit === 'ratio') return mode === 'compact' ? num : formatPlain(value, 4)
-  if (!unit || unit === 'count') return num
-  return `${num} ${unit}`
+  const { prefix, suffix } = dress(spec)
+  return `${prefix}${plainNumber(value, spec, mode)}${suffix}`
+}
+
+/** "25–50%", "USD 1,000–2,000": the unit is said once, not at both ends. */
+export function formatUnitRange(low: string, high: string, spec: UnitSpec = {}, mode: 'exact' | 'compact' = 'exact'): string {
+  if (toDecimal(low) === null || toDecimal(high) === null) return '—'
+  const { prefix, suffix } = dress(spec)
+  return `${prefix}${plainNumber(low, spec, mode)}–${plainNumber(high, spec, mode)}${suffix}`
 }
 
 /** The unit as a short suffix for an input: "%", "USD", "" when there is nothing to show. */

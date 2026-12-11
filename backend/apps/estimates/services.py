@@ -101,6 +101,7 @@ def recalculate(estimate: Estimate, *, user: Any, reason: str) -> Estimate:
     estimate.refresh_from_db()
     # The narrative describes an older revision until the agent writes a new one.
     Narrative.objects.filter(estimate=estimate, stale=False).update(stale=True)
+    _enqueue_on_commit("regenerate_narrative", estimate)
     events.publish(
         estimate.pk, "results_ready", {"revision": estimate.current_revision, "reason": reason}
     )

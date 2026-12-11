@@ -36,6 +36,12 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_BROKER_URL = "memory://"
 # Connector tests replay recorded responses; the limiter has its own tests against Redis.
 OUTBOUND_RATE_LIMITS_ENABLED = False
+# Caches are off so cassette and monkeypatched-search tests see live code paths; the cache
+# tests switch them on with the `settings` fixture.
+SOURCE_RESPONSE_CACHE_TTL_SECONDS = 0
+SEARCH_CACHE_TTL_SECONDS = 0
+EVIDENCE_CACHE_TTL_SECONDS = 0
+LLM_CACHE_ENABLED = False
 # Tests never call (or pay for) OpenAI or Tavily, even when backend/.env holds real keys.
 # (read_env above put them in os.environ, which LiteLLM and the search module also read.)
 OPENAI_API_KEY = ""

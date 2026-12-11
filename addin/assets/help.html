@@ -2,16 +2,70 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TamSquare add-in help</title>
+    <link rel="stylesheet" href="taskpane.css" />
   </head>
   <body>
-    <h1>TamSquare add-in</h1>
-    <p>Open the TamSquare pane from the Home tab and sign in. Then use:</p>
-    <ul>
-      <li><code>=TAM.ESTIMATE(question, [geography], [year])</code>: base TAM for a market question.</li>
-      <li><code>=TAM.RANGE(estimate_id, [measure])</code>: low, base and high for TAM, SAM or SOM.</li>
-      <li><code>=TAM.SOURCE(estimate_id)</code>: the top sources behind an estimate.</li>
-    </ul>
-    <p>Select a TAM cell to see its sources in the pane.</p>
+    <header class="appbar">
+      <div class="appbar-row">
+        <p class="brand">
+          <img class="brand-mark" src="assets/logomark-192.png" alt="" width="24" height="24" />
+          TamSquare
+        </p>
+      </div>
+    </header>
+    <main class="doc">
+      <h1 class="visually-hidden">TamSquare add-in help</h1>
+
+      <h2>Get started</h2>
+      <p>
+        On the <strong>Home</strong> tab, select <strong>TamSquare</strong> to open the pane, then sign in with your
+        TamSquare email and password. Your session lasts until you sign out or close the workbook.
+      </p>
+
+      <h2>Formulas</h2>
+      <dl>
+        <dt><code>=TAM.ESTIMATE(question, [geography], [year])</code></dt>
+        <dd>Starts an estimate for a market question and returns the base TAM when it completes.</dd>
+        <dt><code>=TAM.RANGE(estimate_id, [measure])</code></dt>
+        <dd>Low, base and high for TAM, SAM or SOM.</dd>
+        <dt><code>=TAM.SOURCE(estimate_id)</code></dt>
+        <dd>The top sources behind an estimate.</dd>
+      </dl>
+      <p>
+        Select a TAM cell to see its results and sources in the pane. Use <strong>Refresh TAM cells</strong> (the
+        circular arrow in the pane header) to recalculate them, for example after you sign in.
+      </p>
+
+      <h2>Confirming industry codes</h2>
+      <p>
+        Some estimates need you to confirm the industry codes they use. They appear under
+        <strong>Codes to confirm</strong>. Review the proposed codes, mark niche codes, add or remove codes, then
+        confirm. The estimate then runs and the cell updates when it completes.
+      </p>
+
+      <h2>Grades</h2>
+      <p>Each result has a grade for the strength of its evidence, from A (strongest) to D (weakest), based on the tiers of its sources, how recent the data is and how well the methods agree.</p>
+
+      <h2>Source tiers</h2>
+      <p>Each source has a tier for how it was produced. Tier D figures can inform a cross-check but never set a central value.</p>
+      <dl class="tiers">
+        <dt><span class="tier tier-a">A</span></dt>
+        <dd>Official statistics</dd>
+        <dt><span class="tier tier-b">B</span></dt>
+        <dd>Regulatory filings</dd>
+        <dt><span class="tier tier-c">C</span></dt>
+        <dd>Company or report with disclosed method</dd>
+        <dt><span class="tier tier-d">D</span></dt>
+        <dd>Press or figure without traceable method</dd>
+      </dl>
+
+      <h2>Signing in and out</h2>
+      <p>
+        Tokens are kept in memory only. Closing the workbook signs you out. If a cell shows
+        <code>Sign in via the TamSquare pane</code>, open the pane and sign in; the cell resumes by itself.
+      </p>
+    </main>
   </body>
 </html>

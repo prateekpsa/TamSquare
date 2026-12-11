@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, useLocation } from 'react-router'
 import { ProtectedRoute } from '../auth/ProtectedRoute'
 import { AppShell } from '../components/layout/AppShell'
 import { PageSkeleton } from '../components/layout/PageSkeleton'
+import { Spinner } from '../components/ui/Spinner'
 import ErrorPage from './ErrorPage'
 import NotFoundPage from './NotFoundPage'
 
@@ -13,6 +14,7 @@ const NewEstimatePage = lazy(() => import('../features/estimates/pages/NewEstima
 const EstimateDetailPage = lazy(() => import('../features/estimates/pages/EstimateDetailPage'))
 const SourcesPage = lazy(() => import('../features/sources/pages/SourcesPage'))
 const AuditPage = lazy(() => import('../features/admin/pages/AuditPage'))
+const UsersPage = lazy(() => import('../features/admin/pages/UsersPage'))
 // Dev builds only: the import is dropped from production bundles.
 const StyleguidePage = import.meta.env.DEV ? lazy(() => import('../dev/StyleguidePage')) : null
 
@@ -27,7 +29,17 @@ const page = (node: ReactNode, variant?: ComponentProps<typeof PageSkeleton>['va
 )
 
 export const routes = [
-  { path: '/login', element: <Suspense fallback={null}><LoginPage /></Suspense>, errorElement: <ErrorPage /> },
+  { path: '/login', element: (
+      <Suspense
+        fallback={
+          <div className="flex min-h-dvh items-center justify-center bg-surface-muted">
+            <Spinner label="Loading…" />
+          </div>
+        }
+      >
+        <LoginPage />
+      </Suspense>
+    ), errorElement: <ErrorPage /> },
   ...(StyleguidePage ? [{ path: '/_styleguide', element: page(<StyleguidePage />), errorElement: <ErrorPage /> }] : []),
   {
     element: (
@@ -37,16 +49,26 @@ export const routes = [
     ),
     errorElement: <ErrorPage />,
     children: [
-      { path: '/', element: page(<EstimateListPage />, 'list') },
-      { path: '/estimates', element: <EstimatesRedirect /> },
-      { path: '/estimates/new', element: page(<NewEstimatePage />) },
-      { path: '/estimates/:id', element: page(<EstimateDetailPage />, 'detail') },
-      { path: '/sources', element: page(<SourcesPage />, 'list') },
       {
-        path: '/admin/audit',
-        element: <ProtectedRoute role="admin">{page(<AuditPage />, 'list')}</ProtectedRoute>,
+        // A page that throws is replaced by the error card inside <main>; the top bar and sidebar stay.
+        errorElement: <ErrorPage inline />,
+        children: [
+          { path: '/', element: page(<EstimateListPage />, 'list') },
+          { path: '/estimates', element: <EstimatesRedirect /> },
+          { path: '/estimates/new', element: page(<NewEstimatePage />) },
+          { path: '/estimates/:id', element: page(<EstimateDetailPage />, 'detail') },
+          { path: '/sources', element: page(<SourcesPage />, 'list') },
+          {
+            path: '/admin/users',
+            element: <ProtectedRoute role="admin">{page(<UsersPage />, 'list')}</ProtectedRoute>,
+          },
+          {
+            path: '/admin/audit',
+            element: <ProtectedRoute role="admin">{page(<AuditPage />, 'list')}</ProtectedRoute>,
+          },
+          { path: '*', element: <NotFoundPage /> },
+        ],
       },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]

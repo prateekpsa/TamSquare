@@ -99,6 +99,8 @@ describe("App: signed out", () => {
     expect(await screen.findByText("Analyst")).toBeTruthy();
     expect(screen.queryByLabelText("Password")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // Focus moves from the vanished form to the first section heading, not to <body>.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sources for the selected cell" }));
   });
 
   it("stays on the form and shows the error when sign-in fails", async () => {
@@ -139,9 +141,9 @@ describe("App: signed in", () => {
     const items = within(section).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(items[0].textContent).toContain("Vet software in the US");
-    expect(items[0].textContent).toContain("(Sheet1!B2)");
+    expect(items[0].textContent).toContain("Sheet1!B2");
     expect(items[1].textContent).toContain("Pet food in India");
-    expect(items[1].textContent).not.toContain("(");
+    expect(items[1].textContent).not.toContain("Sheet1!");
     expect(within(section).getAllByRole("button", { name: "Review codes" })).toHaveLength(2);
   });
 
@@ -160,6 +162,8 @@ describe("App: signed in", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("heading", { name: "Codes to confirm" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // Focus returns to the button that opened the view.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Review codes" }));
   });
 
   it("removes the estimate from the list once its codes are confirmed", async () => {
@@ -174,8 +178,10 @@ describe("App: signed in", () => {
       { geography: "US", system: "naics_2022", code: "541940", is_niche: false },
     ]);
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Back to sources" }));
     expect(screen.queryByRole("heading", { name: "Codes to confirm" })).toBeNull();
+    // The Review codes button is gone, so focus lands on the sources heading.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sources for the selected cell" }));
   });
 
   it("shows the confirmation error from the API inside the confirmation view", async () => {
@@ -186,7 +192,7 @@ describe("App: signed in", () => {
     });
     await user.click(screen.getByRole("button", { name: "Review codes" }));
     await user.click(await screen.findByRole("button", { name: "Confirm 1 mapping" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Not awaiting confirmation. (invalid_state)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Not awaiting confirmation.");
   });
 
   it("signs out: shows the form again and clears the session", async () => {
@@ -220,7 +226,7 @@ describe("App: signed in", () => {
 describe("App: selected cell", () => {
   it("prompts to select a cell when it has no estimate", async () => {
     await renderSignedIn();
-    expect(await screen.findByText(/Selected: Sheet1!A1/)).toBeTruthy();
+    expect(await screen.findByText("Sheet1!A1")).toBeTruthy();
     expect(getSummary).not.toHaveBeenCalled();
   });
 
@@ -233,7 +239,7 @@ describe("App: selected cell", () => {
     await renderSignedIn();
     expect(await screen.findByRole("table")).toBeTruthy();
     expect(getSummary).toHaveBeenCalledWith(ESTIMATE_ID);
-    expect(screen.getByText(/Selected: Sheet1!D2/)).toBeTruthy();
+    expect(screen.getByText("Sheet1!D2")).toBeTruthy();
   });
 
   it("finds the estimate behind a TAM.ESTIMATE cell through the registry", async () => {
@@ -246,12 +252,12 @@ describe("App: selected cell", () => {
 
   it("updates when the selection changes and unsubscribes on unmount", async () => {
     const { view } = await renderSignedIn();
-    await screen.findByText(/Selected: Sheet1!A1/);
+    await screen.findByText("Sheet1!A1");
     expect(onSelection).toHaveBeenCalledTimes(1);
 
     selectedCell.mockResolvedValue({ address: "Sheet1!E5", formula: `=TAM.SOURCE("${ESTIMATE_ID}")`, value: "" });
     act(() => selectionHandler?.());
-    expect(await screen.findByText(/Selected: Sheet1!E5/)).toBeTruthy();
+    expect(await screen.findByText("Sheet1!E5")).toBeTruthy();
     await screen.findByRole("table");
 
     view.unmount();

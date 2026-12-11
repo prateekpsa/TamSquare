@@ -8,6 +8,8 @@ export interface AuthState {
   loading: boolean
   /** The session check failed for a reason other than being signed out (network down, server error). */
   unreachable: boolean
+  /** The user chose to sign out (not a lapsed session): the login page needs no "sign in to continue" notice. */
+  signedOutByUser?: boolean
   /** Run the session check again after an unreachable result. */
   retry(): void
   signIn(email: string, password: string): Promise<void>
@@ -22,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [unreachable, setUnreachable] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [signedOutByUser, setSignedOutByUser] = useState(false)
   const qc = useQueryClient()
 
   useEffect(() => {
@@ -53,22 +56,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const me = await apiFetch<Me>('/auth/login', { method: 'POST', body: { email, password } })
     setUser(me)
+    setSignedOutByUser(false)
   }, [])
 
   const signOut = useCallback(async () => {
     try {
       await apiFetch<void>('/auth/logout', { method: 'POST' })
     } catch (e) {
-      if (!(e instanceof ApiError)) throw e // already signed out server-side is fine
-    } finally {
-      setUser(null)
-      qc.clear()
+      // An ApiError means the server answered (already signed out is fine). Anything else is a network
+      // failure: the session is still alive, so stay signed in and let the caller say it failed.
+      if (!(e instanceof ApiError)) throw e
     }
+    setSignedOutByUser(true)
+    setUser(null)
+    qc.clear()
   }, [qc])
 
   const value = useMemo(
-    () => ({ user, loading, unreachable, retry, signIn, signOut }),
-    [user, loading, unreachable, retry, signIn, signOut],
+    () => ({ user, loading, unreachable, signedOutByUser, retry, signIn, signOut }),
+    [user, loading, unreachable, signedOutByUser, retry, signIn, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

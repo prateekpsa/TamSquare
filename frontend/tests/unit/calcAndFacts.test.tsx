@@ -112,7 +112,7 @@ describe('MethodTree', () => {
     wrap(<MethodTree estimateId="e1" onOpenFact={vi.fn()} onOpenAssumption={vi.fn()} />)
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(/could not load the method tree/i)
-    expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })
 
@@ -170,20 +170,82 @@ describe('FactDrawer', () => {
 })
 
 describe('SamSomSettings', () => {
-  it('confirms a successful save with a toast', async () => {
-    fetchMock.mockResolvedValue({ revision: 3, results: [] })
+  const ESTIMATE = { id: 'e1', status: 'completed', spec: null, results: [], current_revision: 2 }
+  /** GETs answer with a saved estimate and no assumptions; a PUT answers with `put` (or rejects when it is an Error). */
+  function serve(put: unknown = { revision: 3, results: [] }, assumptions: unknown[] = []) {
+    fetchMock.mockImplementation(async (path, o) => {
+      if (o?.method === 'PUT') {
+        if (put instanceof Error) throw put
+        return put
+      }
+      return String(path).endsWith('/assumptions') ? assumptions : ESTIMATE
+    })
+  }
+  const settings = async (props: Partial<React.ComponentProps<typeof SamSomSettings>> = {}) => {
+    wrap(<SamSomSettings estimateId="e1" currency="USD" {...props} />)
+    await screen.findByLabelText(/values/i)
+  }
+
+  it('shows a skeleton, not default numbers, until the saved values have loaded', async () => {
+    let release!: (v: unknown) => void
+    fetchMock.mockImplementation(() => new Promise((r) => (release = r)))
     wrap(<SamSomSettings estimateId="e1" currency="USD" />)
+    expect(screen.getByRole('status')).toHaveTextContent(/loading sam and som settings/i)
+    expect(screen.queryByRole('button', { name: 'Save SOM' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Horizon (years)')).not.toBeInTheDocument()
+    release(ESTIMATE)
+  })
+
+  it('shows an error with Try again when the settings cannot be loaded', async () => {
+    fetchMock.mockRejectedValue(new ApiError(500, 'boom', 'Server down'))
+    wrap(<SamSomSettings estimateId="e1" currency="USD" />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/could not load the sam and som settings/i)
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save SOM' })).not.toBeInTheDocument()
+  })
+
+  it('keeps Save SAM disabled until something changes and reports the unsaved state', async () => {
+    serve()
+    const onDirtyChange = vi.fn()
+    await settings({ onDirtyChange })
+    const save = screen.getByRole('button', { name: 'Save SAM' })
+    expect(save).toBeDisabled()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    await userEvent.type(screen.getByLabelText(/values/i), 'DE')
+    expect(save).toBeEnabled()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText(/values/i))
+    expect(save).toBeDisabled()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps Save SOM disabled while saved settings are unchanged', async () => {
+    serve({ revision: 3, results: [] }, [
+      { id: 's', key: 'som_share', label: 'SOM share', unit: 'percent', range: { low: '1', base: '3', high: '6' }, rationale: '', origin: 'agent', version: 1, supporting_fact_ids: [] },
+    ])
+    await settings()
+    // A saved SOM exists, so nothing is dirty yet.
+    expect(screen.getByRole('button', { name: 'Save SOM' })).toBeDisabled()
+  })
+
+  it('confirms a successful save with a toast', async () => {
+    serve()
+    await settings()
     await userEvent.type(screen.getByLabelText(/values/i), 'DE, FR')
     await userEvent.click(screen.getByRole('button', { name: 'Save SAM' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     const put = fetchMock.mock.calls.find(([, o]) => o?.method === 'PUT')!
     expect(put[1]).toMatchObject({ body: { segments: [{ dimension: 'geography', values: ['DE', 'FR'] }] } })
     expect((put[1] as { body: { segments: object[] } }).body.segments[0]).not.toHaveProperty('share')
+    // What was saved is now the baseline: Save is off again.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save SAM' })).toBeDisabled())
   })
 
   it('sends a segment share and rationale when entered (F1)', async () => {
-    fetchMock.mockResolvedValue({ revision: 3, results: [] })
-    wrap(<SamSomSettings estimateId="e1" currency="USD" />)
+    serve()
+    await settings()
     await userEvent.type(screen.getByLabelText(/values/i), 'DE')
     await userEvent.type(document.getElementById('seg-share-0-low')!, '20')
     await userEvent.type(document.getElementById('seg-share-0-base')!, '30')
@@ -197,20 +259,39 @@ describe('SamSomSettings', () => {
     })
   })
 
-  it('rejects an invalid segment share before saving (F1)', async () => {
-    wrap(<SamSomSettings estimateId="e1" currency="USD" />)
+  it('rejects an invalid segment share before saving, naming the field instead of raising an alert (F1)', async () => {
+    serve()
+    await settings()
     await userEvent.type(screen.getByLabelText(/values/i), 'DE')
     await userEvent.type(document.getElementById('seg-share-0-low')!, '50')
     await userEvent.type(document.getElementById('seg-share-0-base')!, '30')
     await userEvent.type(document.getElementById('seg-share-0-high')!, '40')
+    // Typing alone does not complain.
+    expect(screen.queryByText(/low must not exceed base/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save SAM' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/low must not exceed base/i)
+    expect(await screen.findByText(/low must not exceed base/i)).toBeInTheDocument()
+    expect(document.getElementById('seg-share-0-low')).toHaveFocus()
+    expect(document.getElementById('seg-share-0-low')).toHaveAccessibleDescription(/low must not exceed base/i)
     expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'PUT')).toHaveLength(0)
   })
 
+  it('moves focus to the segment that took its place after removing one', async () => {
+    serve()
+    await settings()
+    await userEvent.click(screen.getByRole('button', { name: 'Add segment' }))
+    await userEvent.type(screen.getByLabelText(/values/i, { selector: '#seg-val-0' }), 'DE')
+    await userEvent.type(document.getElementById('seg-val-1')!, 'S, M')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove segment 1' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove segment' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    // The second segment is now the first; its values survived and focus is on its Dimension.
+    expect(document.getElementById('seg-val-0')).toHaveValue('S, M')
+    await waitFor(() => expect(document.getElementById('seg-dim-0')).toHaveFocus())
+  })
+
   it('shows an inline error when saving fails', async () => {
-    fetchMock.mockRejectedValue(new ApiError(400, 'invalid', 'Revenue per customer is required'))
-    wrap(<SamSomSettings estimateId="e1" currency="USD" />)
+    serve(new ApiError(400, 'invalid', 'Revenue per customer is required'))
+    await settings()
     for (const id of ['som-rev-low', 'som-rev-base', 'som-rev-high'])
       await userEvent.type(document.getElementById(id)!, '100')
     await userEvent.click(screen.getByRole('button', { name: 'Save SOM' }))
@@ -219,10 +300,12 @@ describe('SamSomSettings', () => {
     expect(alert).toHaveTextContent(/revenue per customer is required/i)
   })
 
-  it('validates SOM input before saving', async () => {
-    wrap(<SamSomSettings estimateId="e1" currency="USD" />)
+  it('validates SOM input only after Save is pressed', async () => {
+    serve()
+    await settings()
+    expect(screen.queryByText(/non-negative numbers/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save SOM' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/non-negative numbers/i)
+    expect(await screen.findByText(/non-negative numbers/i)).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'PUT')).toHaveLength(0)
   })
 })

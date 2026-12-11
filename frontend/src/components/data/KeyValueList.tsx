@@ -13,7 +13,7 @@ export function KeyValueList({ items, className }: { items: KeyValueItem[]; clas
       {items.map((it, i) => (
         <div key={i} className="grid gap-1 py-2 sm:grid-cols-3 sm:gap-4">
           <dt className="text-fg-muted">{it.label}</dt>
-          <dd className="text-fg sm:col-span-2">{it.value ?? '—'}</dd>
+          <dd className="text-fg sm:col-span-2">{it.value === '' || it.value == null ? '—' : it.value}</dd>
         </div>
       ))}
     </dl>

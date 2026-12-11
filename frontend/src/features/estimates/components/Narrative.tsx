@@ -1,7 +1,8 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import type { Tier } from '../../../api/types'
 import { TierBadge } from '../../../components/data'
-import { Badge, Callout, cn } from '../../../components/ui'
+import { Badge, cn } from '../../../components/ui'
+import StaleReportNotice from './StaleReportNotice'
 
 // Server sanitises too (security.md §8); this renderer never injects HTML.
 const ALLOWED = new Set([
@@ -62,6 +63,13 @@ function convert(node: Node, ctx: Ctx, key: string): ReactNode {
     )
   }
   if (tag === 'br') return <br key={key} />
+  // A wide report table scrolls inside its own box instead of widening the page.
+  if (tag === 'table')
+    return (
+      <div key={key} className="narrative-scroll">
+        <table>{children}</table>
+      </div>
+    )
   const Tag = tag as 'p'
   return <Tag key={key}>{children}</Tag>
 }
@@ -83,6 +91,9 @@ type Props = {
 
 /** The written report. `data-ref` figures become link-styled buttons that jump to their source. */
 export default function Narrative({ html, stale, gaveUp, onRef, factTiers }: Props) {
+  // The page re-renders on every poll and tab change; the report is parsed again only when it changes
+  // (callers pass a stable `onRef` and `factTiers`).
+  const content = useMemo(() => (html ? renderSafeHtml(html, { onRef, factTiers }) : null), [html, onRef, factTiers])
   return (
     <section aria-labelledby="narrative-h" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -95,27 +106,15 @@ export default function Narrative({ html, stale, gaveUp, onRef, factTiers }: Pro
         <p className="text-sm text-fg-muted">No report yet.</p>
       ) : (
         <>
-          {stale && (
-            gaveUp ? (
-              <Callout role="status" tone="warning">
-                The report has not caught up with the latest revision yet. The figures above are current and the text below
-                describes an earlier revision. Reload the page to check again.
-              </Callout>
-            ) : (
-              <Callout role="status" tone="info">
-                The report is being regenerated for the latest revision. Until it is ready, the text below describes an earlier
-                revision and may not match the figures above.
-              </Callout>
-            )
-          )}
+          {stale && <StaleReportNotice gaveUp={!!gaveUp} />}
           <div
             aria-busy={stale && !gaveUp ? true : undefined}
-            className={cn('narrative max-w-prose rounded-lg border border-border bg-surface p-4 shadow-xs', stale && 'border-dashed')}
+            className={cn('narrative max-w-4xl rounded-lg border border-border bg-surface p-4 shadow-xs', stale && 'border-dashed')}
           >
-            {renderSafeHtml(html, { onRef, factTiers })}
+            {content}
           </div>
           {html.includes('data-ref') && (
-            <p className="max-w-prose text-xs text-fg-muted">
+            <p className="max-w-4xl text-xs text-fg-muted">
               Highlighted figures are linked: select one to see its source, assumption or result.
             </p>
           )}

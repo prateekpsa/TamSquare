@@ -1,4 +1,4 @@
-"""Node 10: narrative (write_report.v1) with placeholders only, checked by the citation
+"""Node 10: narrative (write_report.v2) with placeholders only, checked by the citation
 validator; regenerated up to 2 times, then a template-only summary. Completes the estimate."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from apps.agent.state import AgentState
 from apps.estimates.models import Estimate, EstimateResult, EstimateStatus, MethodRun
 from apps.ledger.models import Fact
 
-PROMPT_ID = "write_report.v1"
+PROMPT_ID = "write_report.v2"
 MAX_REGENERATIONS = 2
 METHOD_WORDS = {
     "bottom_up": "bottom-up",
@@ -117,13 +117,17 @@ def _variables(estimate: Estimate, state: AgentState, revision: int) -> dict[str
                 "measure": m,
                 "placeholders": {p: f"{{{{result:{m}.{p}}}}}" for p in ("low", "base", "high")},
                 "grade": r["grade"],
-                "divergence_flag": r["divergence_flag"],
+                "methods_disagree": r["divergence_flag"],
             }
             for m, r in results.items()
         ],
         "methods": sorted(
             {
-                f"{r.measure} {METHOD_WORDS.get(r.method, r.method)}"
+                (
+                    METHOD_WORDS.get(r.method, r.method)
+                    if r.measure == "TAM"
+                    else f"{r.measure} {METHOD_WORDS.get(r.method, r.method)}"
+                )
                 for r in MethodRun.objects.filter(
                     estimate=estimate, revision=revision, status="succeeded"
                 )

@@ -6,7 +6,7 @@ export const QUESTION_MIN_LENGTH = 10
 export const CONFIDENTIALITY_OPTIONS = [
   {
     value: 'internal',
-    label: 'Internal (organisation can view)',
+    label: 'Internal',
     description: 'Everyone in your organisation can view this estimate.',
   },
   {
@@ -16,7 +16,7 @@ export const CONFIDENTIALITY_OPTIONS = [
   },
   {
     value: 'confidential',
-    label: 'Confidential (local model only)',
+    label: 'Confidential',
     description: 'Only you and admins can view it, and nothing leaves the local model. Runs take longer.',
   },
 ] as const

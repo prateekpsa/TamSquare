@@ -28,9 +28,9 @@ describe('QuestionForm', () => {
       question: 'TAM for drone crop spraying in India, 2026',
       confidentiality: 'confidential',
     })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     resolve()
-    await vi.waitFor(() => expect(button).not.toBeDisabled())
+    await vi.waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
   })
 
   it('rejects whitespace-only input without calling onSubmit', async () => {

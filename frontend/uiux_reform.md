@@ -158,7 +158,7 @@ Hover and pressed shades are made with `color-mix(in oklab, …)` from these val
 
 - **Shadow:** keep it minimal, because the guide asks for minimal shape effects. Use `xs` for cards and `lg` for dialogs and drawers only.
 - **Motion:** `fast` 120ms, `base` 200ms, and one easing curve. Everything collapses to 0 under `prefers-reduced-motion`.
-- **z-index layers:** `dropdown`, `sticky`, `drawer`, `dialog`, `toast`.
+- **z-index layers, low to high:** `sticky` (page-level bars such as the estimate tab strip), `topbar`, `drawer`, `dialog`, `popover` (menus and popovers: above everything they can be opened from, including dialogs), `toast`, `tooltip`. A menu or popover must never use a layer below a sticky bar or a dialog: it would open behind it.
 - **Layout sizes:**
 
   | Token | Value |

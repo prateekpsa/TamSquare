@@ -1,14 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '../../../api/client'
-import { getEstimate } from '../../../api/estimates'
-import {
-  ESTIMATE_EVENT_TYPES,
-  TERMINAL_STATUSES,
-  type EstimateEvent,
-  type EstimateStatus,
-} from '../../../api/types'
+import { getEstimate } from '../../../api/results'
+import { ESTIMATE_EVENT_TYPES, TERMINAL_STATUSES, type EstimateStatus } from '../../../api/types'
 import { estimateKeys } from '../queryKeys'
+import { publishStreamMode } from './streamState'
 
 export type EventsMode = 'connecting' | 'live' | 'polling' | 'done'
 
@@ -24,7 +20,6 @@ const POLL_MS = 3_000
  */
 export function useEstimateEvents(id: string) {
   const qc = useQueryClient()
-  const [events, setEvents] = useState<EstimateEvent[]>([])
   const [mode, setMode] = useState<EventsMode>(typeof EventSource === 'undefined' ? 'polling' : 'connecting')
   const lastId = useRef<string | null>(null)
 
@@ -117,8 +112,6 @@ export function useEstimateEvents(id: string) {
           } catch {
             /* ignore malformed payloads */
           }
-          const ev = { type, id: msg.lastEventId || undefined, data } as EstimateEvent
-          setEvents((prev) => [...prev, ev])
           refetchSoon()
           if (type === 'codes_proposed') void qc.invalidateQueries({ queryKey: estimateKeys.codeMappings(id) })
           if (type === 'failed') {
@@ -140,5 +133,12 @@ export function useEstimateEvents(id: string) {
     }
   }, [id, qc])
 
-  return { estimate: estimate.data, status, events, mode: terminal ? 'done' : mode, isLoading: estimate.isPending, error: estimate.error }
+  const effectiveMode: EventsMode = terminal ? 'done' : mode
+  // Tell useEstimate whether this hook is already keeping the query fresh (it must not poll too).
+  useEffect(() => {
+    publishStreamMode(id, effectiveMode)
+    return () => publishStreamMode(id, null)
+  }, [id, effectiveMode])
+
+  return { estimate: estimate.data, status, mode: effectiveMode, isLoading: estimate.isPending, error: estimate.error }
 }

@@ -10,6 +10,7 @@ from core.permissions import IsAdminRole
 
 api_v1: list[URLPattern | URLResolver] = [
     path("auth/", include("apps.accounts.urls")),
+    path("", include("apps.accounts.user_urls")),
     path("", include("apps.audit.urls")),
     path("", include("apps.sources.urls")),
     path("", include("apps.taxonomy.urls")),

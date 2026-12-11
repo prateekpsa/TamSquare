@@ -136,11 +136,7 @@ export function QuestionForm({
               </span>
             </span>
           }
-          hint={
-            touch
-              ? 'Tap Send when you are ready. Be specific about the product, the buyers, the region and the year.'
-              : 'Enter to send, Shift+Enter for a new line. Be specific about the product, the buyers, the region and the year.'
-          }
+          hint={touch ? 'Tap Send when you are ready.' : 'Enter to send, Shift+Enter for a new line.'}
           error={questionError && <span role="alert">{questionError}</span>}
         >
           <Textarea
@@ -201,7 +197,13 @@ export function QuestionForm({
           <Field
             id="confidentiality"
             label="Confidentiality"
-            hint="Confidential estimates run on the local model and take longer."
+            // The one description of the chosen level, announced when it changes.
+            hint={
+              <span aria-live="polite" className="flex items-start gap-2 text-sm text-fg-muted [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0">
+                {CONFIDENTIALITY_ICONS[level.value]}
+                <span>{level.description}</span>
+              </span>
+            }
             className="min-w-0 flex-1 sm:max-w-sm"
           >
             <Select disabled={busy} {...register('confidentiality')}>
@@ -212,15 +214,11 @@ export function QuestionForm({
               ))}
             </Select>
           </Field>
-          <Button type="submit" loading={busy} aria-label="Send question" className="w-full sm:w-auto">
+          <Button type="submit" loading={busy} className="w-full sm:w-auto">
             {!busy && <SendHorizontal aria-hidden />}
             {busy ? 'Sending…' : 'Send'}
           </Button>
         </div>
-        <p aria-live="polite" className="flex items-start gap-2 text-sm text-fg-muted [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0">
-          {CONFIDENTIALITY_ICONS[level.value]}
-          <span>{level.description}</span>
-        </p>
         {error && (
           <Callout tone="danger" role="alert" title="Could not create the estimate">
             {error}

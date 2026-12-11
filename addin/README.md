@@ -12,13 +12,30 @@ in-memory sign-in. It provides:
 
 Failures show `#ERROR <code>: <message>` text using the API error code (for example
 `#ERROR rate_limited: …`). When you are not signed in, cells show `Sign in via the TamSquare pane`.
-`TAM.ESTIMATE` resumes by itself after sign-in. Use **Refresh TAM cells** in the pane to recalculate
-`TAM.RANGE` and `TAM.SOURCE`.
+`TAM.ESTIMATE` resumes by itself after sign-in. Use **Refresh TAM cells** (the circular-arrow button
+in the pane header) to recalculate `TAM.RANGE` and `TAM.SOURCE`.
 
 The task pane has the sign-in form, **Codes to confirm** (estimates that a `TAM.ESTIMATE` cell is
 waiting on; the pane opens itself when one appears), code confirmation (proposed mappings, niche
 toggle, code search, confirm), **Sources for the selected cell** (results, sources with tier badges
-and links), a link to the web app (`http://localhost:5173/estimates/{id}`), and sign-out.
+and links; an estimate that is still queued or running is checked again every 5 seconds, and a failed
+one shows the reason), a link to the web app (`http://localhost:5173/estimates/{id}`), and sign-out.
+
+### Look and feel
+
+- One hand-written stylesheet, `src/taskpane/taskpane.css`, shared by the pane and `help.html`. No
+  component library: Fluent UI v9 injects styles at runtime, which the CSP (`style-src 'self'`)
+  blocks. The stylesheet avoids `color-mix()`, CSS nesting and container queries for older Excel
+  WebViews; the brand tokens from `frontend/src/theme/theme.css` are precomputed as hex.
+- Brand: navy header with the logomark, Josefin Sans headings (self-hosted from `assets/fonts/`,
+  SIL Open Font License, see `OFL-josefin-sans.txt`), Segoe UI body text.
+- Light and dark: `src/taskpane/theme.ts` sets `<html data-theme>` from Excel's theme
+  (`Office.context.officeTheme`) when the host reports it, else from `prefers-color-scheme`.
+  Windows high-contrast (`forced-colors`) and `prefers-reduced-motion` are handled in the stylesheet.
+- The results table keeps table semantics but lays each measure out as a block, so nothing scrolls
+  sideways in a 300px pane.
+- Ribbon icons (`assets/icon-*.png`) are the brand logomark (`frontend/src/assets/brand/logomark-512.png`)
+  resized with a high-quality downscale.
 
 ## Layout
 
@@ -30,7 +47,7 @@ addin/
 ├── tsconfig.json             # Type-check for src and tests
 ├── tsconfig.build.json       # Used by webpack (src only)
 ├── vitest.config.mts
-├── assets/                   # Icons, help.html
+├── assets/                   # Ribbon icons, logomark, help.html, fonts/ (Josefin Sans woff2 + licence)
 ├── src/
 │   ├── config.ts             # API_BASE, web app base, poll interval
 │   ├── api/                  # client.ts (bearer, refresh-on-401, envelopes), estimates.ts, errors.ts, types.ts
@@ -38,8 +55,9 @@ addin/
 │   ├── functions/            # functions.ts (TAM.*), idempotency.ts; functions.json is generated into dist/
 │   ├── office/host.ts        # Office.js wrappers (show pane, open links, selected cell)
 │   ├── shared/estimateRegistry.ts  # Cell → estimate id, estimates awaiting confirmation (memory only)
-│   └── taskpane/             # taskpane.html, index.tsx, App, SignIn, SourcesPane, CodeConfirmation
-└── tests/                    # vitest: functions and session tests with a mocked API
+│   └── taskpane/             # taskpane.html/.css, index.tsx, App, SignIn, SourcesPane, CodeConfirmation,
+│                             # format.ts (display helpers), errors.ts, icons.tsx, theme.ts (light/dark)
+└── tests/                    # vitest: functions, session and task pane tests with a mocked API
 ```
 
 The pane does not import `frontend/src/components/ui` yet; the frontend is being restructured.
@@ -112,9 +130,13 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-Cache-Control: no-cache            (taskpane.html, taskpane.js, functions.json: revalidate on each load)
+Cache-Control: no-cache            (taskpane.html, taskpane.js, functions.json, help.html: revalidate on each load)
 Access-Control-Allow-Origin: *     (functions.json and taskpane.js only: Excel on the web fetches them cross-origin; public static files)
 ```
+
+`taskpane.html` links the stylesheet as `taskpane.css?v=<content hash>` (computed at build time in
+`webpack.config.js`), so a new stylesheet is fetched as soon as the no-cache `taskpane.html` is; the
+fonts under `assets/fonts/` and the icons may be cached normally.
 
 Do not send `X-Frame-Options` (it would block Office from framing the pane) and do not use `*` in
 `frame-ancestors`. The API side needs `ADDIN_ALLOWED_ORIGINS` to hold this host's exact HTTPS origin.

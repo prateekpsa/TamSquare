@@ -50,12 +50,16 @@
   --motion-fast: 120ms;
   --motion-base: 200ms;
 
-  /* Stacking layers: use as z-(--z-dialog). */
-  --z-dropdown: 1000;
-  --z-sticky: 1100;
+  /* Stacking layers: use as z-(--z-dialog). Low to high: page-sticky bars, top bar,
+   * drawers, dialogs, then menus/popovers (they must open above everything they can be
+   * opened from, including dialogs), toasts, tooltips. */
+  --z-sticky: 100;
+  --z-topbar: 200;
   --z-drawer: 1200;
   --z-dialog: 1300;
+  --z-popover: 1350;
   --z-toast: 1400;
+  --z-tooltip: 1500;
 
   /* Headings follow the guide's bold slide titles. Change the weight here only.
    * (Kept out of @theme: --font-weight-heading would clash with the font-heading family utility.) */
@@ -221,6 +225,7 @@
   --spacing-topbar: 3.5rem; /* 56px */
   --spacing-below-topbar: calc(100dvh - var(--spacing-topbar)); /* sticky sidebar height */
   --spacing-viewport-inset: calc(100dvh - 2rem); /* tallest a centred dialog may be: 1rem gutter above and below */
+  --spacing-topbar-tabs: calc(var(--spacing-topbar) + 2.75rem); /* top bar + sticky tab strip: scroll-mt target */
   --container-content: 80rem; /* 1280px */
   --container-dialog: 32rem;
   --container-dialog-wide: 48rem;
@@ -320,7 +325,34 @@
     & strong {
       font-weight: 600;
     }
+    /* Report tables: brand header row, hairline rows. Wrapped in .narrative-scroll so wide ones scroll. */
+    & table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    & th {
+      background-color: var(--color-table-header);
+      color: var(--color-table-header-fg);
+      font-weight: 600;
+      text-align: left;
+    }
+    & th,
+    & td {
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--color-border);
+      vertical-align: top;
+    }
   }
+  .narrative-scroll {
+    overflow-x: auto;
+  }
+}
+
+/* Animate only width (the collapsing sidebar); `transition-all` would also animate colours and layout. */
+@utility transition-width {
+  transition-property: width;
+  transition-timing-function: var(--ease-standard);
 }
 
 /* Horizontal scroll affordance: a scroller sets data-fade-start / data-fade-end while content

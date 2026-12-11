@@ -13,14 +13,16 @@ export interface DrawerProps {
   children?: ReactNode
   footer?: ReactNode
   side?: 'right' | 'left'
+  /** A request is in flight: Escape, the close button and outside clicks are ignored. */
+  busy?: boolean
   className?: string
 }
 
 /** Side panel built on Radix Dialog (focus trap, Escape, focus restore). */
-export function Drawer({ open, onOpenChange, title, description, children, footer, side = 'right', className }: DrawerProps) {
+export function Drawer({ open, onOpenChange, title, description, children, footer, side = 'right', busy = false, className }: DrawerProps) {
   const restoreFocus = useRestoreFocus(open)
   return (
-    <D.Root open={open} onOpenChange={onOpenChange}>
+    <D.Root open={open} onOpenChange={(o) => !(busy && !o) && onOpenChange(o)}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-(--z-drawer) bg-overlay animate-fade-in data-[state=closed]:animate-fade-out" />
         <D.Content
@@ -40,7 +42,7 @@ export function Drawer({ open, onOpenChange, title, description, children, foote
                 {description ?? title}
               </D.Description>
             </div>
-            <D.Close aria-label="Close" className={dialogCloseClass}>
+            <D.Close aria-label="Close" disabled={busy} className={dialogCloseClass}>
               <X aria-hidden className="size-4" />
             </D.Close>
           </div>

@@ -13,14 +13,19 @@ import NotFoundPage from './NotFoundPage'
 const isStaleChunk = (e: unknown) =>
   e instanceof Error && /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(e.message)
 
-/** Router errorElement: replaces React Router's developer error screen. Full page, outside the shell. */
-export default function ErrorPage() {
+/**
+ * Router errorElement: replaces React Router's developer error screen.
+ * Default: a full page, for errors outside the shell (login, shell itself).
+ * `inline`: for a page error inside the shell, so the top bar and sidebar stay usable.
+ */
+export default function ErrorPage({ inline = false }: { inline?: boolean }) {
   const error = useRouteError()
   const notFound = isRouteErrorResponse(error) && error.status === 404
   const stale = isStaleChunk(error)
   useEffect(() => {
     document.title = `${notFound ? 'Page not found' : stale ? 'New version available' : 'Something went wrong'} · ${brand.productName}`
   }, [notFound, stale])
+  if (notFound && inline) return <NotFoundPage />
   if (notFound) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center bg-surface-muted px-4">
@@ -31,10 +36,11 @@ export default function ErrorPage() {
   }
   const requestId = error instanceof ApiError ? error.requestId : undefined
   const detail = error instanceof Error ? error.message : isRouteErrorResponse(error) ? `${error.status} ${error.statusText}`.trim() : undefined
+  const Wrapper = inline ? 'div' : 'main'
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-surface-muted p-4">
+    <Wrapper className={inline ? 'flex justify-center py-8' : 'flex min-h-dvh items-center justify-center bg-surface-muted p-4'}>
       <div role="alert" className="w-full max-w-dialog space-y-4 rounded-lg border border-border bg-surface p-8 shadow-xs">
-        <Logo variant="horizontal" size="sm" />
+        {!inline && <Logo variant="horizontal" size="sm" />}
         <div className="space-y-2">
           <h1 className="text-2xl">{stale ? 'A new version is available' : 'Something went wrong'}</h1>
           <AccentRule />
@@ -48,7 +54,7 @@ export default function ErrorPage() {
         {!stale && detail && (
           <details className="text-sm text-fg-muted">
             <summary className="cursor-pointer rounded-sm">Technical details</summary>
-            <p className="mt-2 font-mono text-xs break-words">{detail}</p>
+            <p className="mt-2 font-mono text-xs wrap-break-word">{detail}</p>
           </details>
         )}
         <div className="flex flex-wrap gap-2">
@@ -60,6 +66,6 @@ export default function ErrorPage() {
           </Link>
         </div>
       </div>
-    </main>
+    </Wrapper>
   )
 }

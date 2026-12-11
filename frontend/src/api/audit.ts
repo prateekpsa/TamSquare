@@ -47,7 +47,9 @@ export const KNOWN_AUDIT_ACTIONS = [
   'snapshot.downloaded',
   'source.disabled',
   'source.enabled',
+  'user.activated',
   'user.created',
+  'user.deactivated',
   'user.role_changed',
   'user.updated',
 ] as const

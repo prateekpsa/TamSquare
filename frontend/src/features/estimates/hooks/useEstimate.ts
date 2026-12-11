@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { getEstimate, type RevisionResults } from '../../../api/results'
 import type { Estimate } from '../../../api/types'
+import { useStreamCoversPolling } from './streamState'
 
 const ACTIVE = new Set(['queued', 'parsing', 'awaiting_confirmation', 'running'])
 
@@ -15,21 +16,25 @@ export function useEstimate(id: string) {
   // The revision whose regeneration we stopped waiting for. Keyed by revision so a new edit
   // (which makes the narrative stale again) starts a fresh wait.
   const [gaveUpRevision, setGaveUpRevision] = useState<number | null>(null)
+  // While the progress stream is live (or polling for us) it keeps this same query fresh:
+  // a second interval here would double the requests.
+  const streamCovers = useStreamCoversPolling(id)
   const query = useQuery({
     queryKey: estimateKey(id),
     queryFn: ({ signal }) => getEstimate(id, signal),
     enabled: !!id,
-    // ProgressTimeline streams steps; poll lightly so status / stale narrative flip.
     refetchInterval: (q) => {
       const e = q.state.data
       if (!e) return false
-      if (ACTIVE.has(e.status)) return POLL_MS
+      if (ACTIVE.has(e.status)) return streamCovers ? false : POLL_MS
       return e.narrative?.stale && gaveUpRevision !== e.current_revision ? POLL_MS : false
     },
   })
+  // Read only the fields the page uses: react-query re-renders on changes to the fields that were read.
+  const { data, isPending, isError, error, refetch } = query
 
-  const stale = !!query.data?.narrative?.stale
-  const revision = query.data?.current_revision ?? null
+  const stale = !!data?.narrative?.stale
+  const revision = data?.current_revision ?? null
   useEffect(() => {
     if (!stale) return
     const timer = setTimeout(() => setGaveUpRevision(revision), NARRATIVE_POLL_LIMIT_MS)
@@ -38,7 +43,7 @@ export function useEstimate(id: string) {
 
   /** True once a stale narrative has not been regenerated within the polling limit. */
   const narrativeGaveUp = stale && gaveUpRevision === revision
-  return { ...query, narrativeGaveUp }
+  return { data, isPending, isError, error, refetch, narrativeGaveUp }
 }
 
 /**

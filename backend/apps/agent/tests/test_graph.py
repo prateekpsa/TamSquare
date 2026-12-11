@@ -151,7 +151,7 @@ def _llm_replies(fake_llm: Any) -> None:
     )
     fake_llm.add("propose_assumptions.v3", {"assumptions": ASSUMPTIONS})
     fake_llm.add(
-        "write_report.v1",
+        "write_report.v2",
         {"paragraphs": ["About 5 vendors serve {{result:TAM.base}} of demand."]},
         {
             "paragraphs": [

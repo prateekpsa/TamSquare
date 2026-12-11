@@ -15,6 +15,7 @@ Related documents: `architecture.md`, `database_schema.md`, `api_contracts.md`, 
 | 0 | Confirm and document | Week 1 | Architecture, schema, contracts, security and plan approved | ✅ Built; document approval and problem-statement mapping open |
 | 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests | ✅ Done; gate passed; remaining gaps closed 11 Dec 2026 (open items listed under Phase 1) |
 | 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage | ✅ Done with one accepted exception (India clinic software refuses for lack of official data, 11 Dec 2026); 9 of 10 questions complete, lineage 100%, no tier D central value. Accuracy of the numbers is not part of the gate and is still weak (see Phase 2 open items) |
+| 2b | Accuracy | After Phase 2 | Benchmark scores reviewed cases; targets set after the baseline run (see `accuracy_plan.md` §6) | 🟡 Stage 1 built (11 Dec 2026), exit check not met: benchmark command, unit-scale and per-household checks, down-weighting of unanchored priors and search/API caching are in; no baseline run yet and no case is reviewed. Plan and status: `accuracy_plan.md` §9, decision AD-15 (proposed) |
 | 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export | 🟡 Built and unit-tested (citations now in fact drawer and PDF); browser walkthrough against the real backend, PDF render (GTK) and generated API types pending |
 | 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | 🟡 Built, unit-tested (114 tests) and sideloaded in Excel desktop (11 Dec 2026): `TAM.ESTIMATE`, `TAM.RANGE`, `TAM.SOURCE`, code confirmation and sources pane work with local sign-in (AD-14). Excel on the web, the rest of the manual script, a colleague's traceability check and Entra SSO pending |
 | 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass | 🟡 Documents drafted (runbook, demo script, checklist status, 13 benchmark cases); nothing run end to end |
@@ -197,8 +198,25 @@ Open items:
 
 - Exchange rates come from the World Bank connector (series PA.NUS.FCRF) and are converted through traced `fx.convert.v1` nodes; a figure is dropped only when no rate is available for its currency.
 - Local CPU model is slow (several minutes per LLM call); a hosted no-training model would speed up non-confidential runs.
-- **Accuracy follow-ups (not gate items):** (1) a worldwide published figure is skipped, not scaled to the target country; scaling by the country's share of world GDP or consumption from ledger facts, as a traced node, would bring these figures back as tier C evidence and would help UK accounting, solar and pet food; (2) pet food still overshoots (the proposer sometimes applies a per-household spend to a head count, and top-down is an unanchored prior); a deterministic unit check is needed; (3) FR+ES solar has a 4.3B–42.8B range and is not yet diagnosed; (4) `gpt-5.4-nano` varies between runs on code choice, and a stronger model for code mapping only is an option; (5) summing every linked Rev. 2 NACE code can pull in catch-all channel codes; (6) triangulation does not yet down-weight methods built only on unanchored priors; (7) UK SIC to ISIC for OECD and ILOSTAT is still read as digits; (8) unusable-year published figures are skipped but not shown in the published-comparison display.
+- **Accuracy follow-ups (not gate items; now scheduled in Phase 2b, `docs/accuracy_plan.md`):** (1) a worldwide published figure is skipped, not scaled to the target country; scaling by the country's share of world GDP or consumption from ledger facts, as a traced node, would bring these figures back as tier C evidence and would help UK accounting, solar and pet food; (2) pet food still overshoots (the proposer sometimes applies a per-household spend to a head count, and top-down is an unanchored prior); a deterministic unit check is needed; (3) FR+ES solar has a 4.3B–42.8B range and is not yet diagnosed; (4) `gpt-5.4-nano` varies between runs on code choice, and a stronger model for code mapping only is an option; (5) summing every linked Rev. 2 NACE code can pull in catch-all channel codes; (6) triangulation does not yet down-weight methods built only on unanchored priors; (7) UK SIC to ISIC for OECD and ILOSTAT is still read as digits; (8) unusable-year published figures are skipped but not shown in the published-comparison display.
 - The data.gov.in catalogue dump (`data_gov_in/apis_datasets.csv`, 209 MB) is git-ignored and can be regenerated; it is a reference, not source.
+
+---
+
+## Phase 2b — Accuracy (planned, 11 Dec 2026)
+
+Goal: measure how close estimates are to known values, then improve them with measured inputs, better ranges and more methods. Full plan, workstreams and sources: `docs/accuracy_plan.md`. Range decision: `docs/adr/0015-monte-carlo-ranges-and-calibration.md` (AD-15, proposed).
+
+| Stage | Workstreams | Exit check |
+| --- | --- | --- |
+| 1. Measure | Accuracy benchmark that reads `cases.csv`, quick fixes from the Phase 2 follow-ups, search and API caching | Baseline on at least 30 reviewed cases |
+| 2. Honest ranges | Monte Carlo ranges, calibration, sensitivity view | P10–P90 coverage 70–90% by leave-one-out |
+| 3. Better inputs | Census product lines, BLS Consumer Expenditure Survey, BEA input-output, AIES; company build-up method (EDGAR, Companies House, filings.xbrl.org, Wikidata) | Median absolute log10 error below the baseline |
+| 4. More methods | Cross-country analog, scope of published figures, model ensemble | Each change kept only if the benchmark improves |
+
+Gate (provisional, set after the baseline run): at least 60% of reviewed cases within a factor of two, median absolute log10 error of 0.3 or less, and P10–P90 coverage between 70% and 90%. A fifth of the cases stay held out from tuning.
+
+Status (11 Dec 2026): Stage 1 code is built and tested (717 tests across the affected apps); worldwide-figure scaling is designed but not built, and the UK accounting code fix was skipped (details in `accuracy_plan.md` §9). Open: a named reviewer for benchmark rows, 27 drafted candidate cases to review (`cases_candidates.csv`), and the baseline run.
 
 ---
 
@@ -237,7 +255,7 @@ Status (10 Dec 2026):
 | 5. Results | ✅ TAM/SAM/SOM cards, range chart, published comparison, divergence warnings |
 | 6. Method tree and fact drawer | ✅ Fact drawer shows the citation and attribution notice (11 Dec 2026) |
 | 7. Assumption editor, SAM/SOM settings | ✅ If-Match, 412 conflict dialog, instant recalculation |
-| 8. Exports menu, published-figure form, sources, audit | ✅ (no templates admin page: templates not built) |
+| 8. Exports menu, published-figure form, sources, audit | ✅ (no templates admin page: templates not built). Admin → Users page added 11 Dec 2026: create users with an initial password, change role, deactivate and reactivate (`/api/v1/users`, `api_contracts.md` §9.1); not yet clicked through in a browser against the real backend. No password reset yet |
 | 9. Exports backend | 🟡 Excel (with hyperlinked Sources sheet) and lineage JSON done; PDF now lists citations and its HTML is unit-tested, but a real render needs the GTK runtime for WeasyPrint (returns 503 until installed) |
 | 10. Accessibility | ✅ axe: 0 violations on all pages and overlays; Lighthouse accessibility 1.00 on login, list, new estimate, detail and sources (run on the production build with a mocked API); keyboard pass automated (20 tests) |
 
@@ -308,7 +326,7 @@ Status (11 Dec 2026):
 
 | Task | Status |
 | --- | --- |
-| 1. Evaluation run | ⬜ Not run. 13 benchmark cases with published reference figures exist (`cases.csv`, `docs/evaluation_set_notes.md`); the tolerance is decided (the tool's base value must lie within a factor of two of the published value, `[value / 2, value x 2]`, with log10 error reported) but nothing reads `cases.csv` yet |
+| 1. Evaluation run | ⬜ Not run. 13 benchmark cases with published reference figures exist (`cases.csv`, `docs/evaluation_set_notes.md`); the tolerance is decided (the tool's base value must lie within a factor of two of the published value, `[value / 2, value x 2]`, with log10 error reported) but nothing reads `cases.csv` yet. The accuracy benchmark that reads it is workstream A of `docs/accuracy_plan.md` (Phase 2b) |
 | 2. Security checklist | 🟡 `docs/security_checklist_status.md` marks every `security.md` §15 item with its evidence. High-severity gaps: no staging or production, so TLS, Key Vault and network controls are unverified; local password sign-in only, with no MFA and no per-account lockout |
 | 3. Load test | ⬜ Not started |
 | 4. Deployment | ⬜ Not started (Azure templates, staging and production do not exist) |

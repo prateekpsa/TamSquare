@@ -58,7 +58,7 @@ export default function LoginPage() {
 
   if (loading)
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-surface">
+      <main className="flex min-h-dvh items-center justify-center bg-surface-muted">
         <Spinner label="Checking your session…" />
       </main>
     )
@@ -139,6 +139,10 @@ export default function LoginPage() {
             <Field label="Email" error={errors.email?.message}>
               <Input type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} {...register('email')} />
             </Field>
+            {/* The visible hint is not a live region; this one tells screen-reader users when Caps Lock turns on. */}
+            <span role="status" className="sr-only">
+              {capsLock ? 'Caps Lock is on.' : ''}
+            </span>
             <Field
               label="Password"
               error={errors.password?.message}

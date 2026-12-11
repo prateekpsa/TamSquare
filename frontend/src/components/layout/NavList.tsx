@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Link, useLocation } from 'react-router'
 import { usePermissions } from '../../auth/usePermissions'
 import { cn } from '../ui/cn'
@@ -31,6 +32,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
   const { has, isAdmin } = usePermissions()
   const visible = (i: NavItem) => (!i.permission || has(i.permission)) && (!i.adminOnly || isAdmin)
   const admin = ADMIN_ITEMS.filter(visible)
+  const adminId = useId()
   return (
     <div className="flex flex-col gap-4">
       <ul className="flex flex-col gap-1">
@@ -43,11 +45,11 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
           {collapsed ? (
             <hr className="mx-2 border-border" />
           ) : (
-            <p id="nav-admin" className="px-3 text-xs font-semibold tracking-wide text-fg-subtle uppercase">
+            <p id={adminId} className="px-3 text-xs font-semibold tracking-wide text-fg-subtle uppercase">
               Admin
             </p>
           )}
-          <ul aria-labelledby={collapsed ? undefined : 'nav-admin'} aria-label={collapsed ? 'Admin' : undefined} className="flex flex-col gap-1">
+          <ul aria-labelledby={collapsed ? undefined : adminId} aria-label={collapsed ? 'Admin' : undefined} className="flex flex-col gap-1">
             {admin.map((i) => (
               <Item key={i.to} item={i} active={i.match(pathname)} collapsed={collapsed} onNavigate={onNavigate} />
             ))}

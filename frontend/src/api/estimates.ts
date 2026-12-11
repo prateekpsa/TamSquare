@@ -2,7 +2,6 @@ import { apiFetch } from './client'
 import type {
   CodeMapping,
   Confidentiality,
-  Estimate,
   EstimateCreated,
   EstimateListItem,
   EstimateStatus,
@@ -15,18 +14,15 @@ export interface EstimateFilters {
   q?: string
 }
 
-export function listEstimates(f: EstimateFilters, cursor?: string | null) {
+export function listEstimates(f: EstimateFilters, cursor?: string | null, signal?: AbortSignal) {
   const p = new URLSearchParams()
   if (f.status) p.set('status', f.status)
   if (f.mine) p.set('mine', 'true')
   if (f.q?.trim()) p.set('q', f.q.trim())
   if (cursor) p.set('cursor', cursor)
   const qs = p.toString()
-  return apiFetch<ListEnvelope<EstimateListItem>>(`/estimates${qs ? `?${qs}` : ''}`)
+  return apiFetch<ListEnvelope<EstimateListItem>>(`/estimates${qs ? `?${qs}` : ''}`, { signal })
 }
-
-export const getEstimate = (id: string, signal?: AbortSignal) =>
-  apiFetch<Estimate>(`/estimates/${id}`, { signal })
 
 export const createEstimate = (
   body: { question: string; confidentiality: Confidentiality },
@@ -37,9 +33,6 @@ export const createEstimate = (
     body,
     headers: { 'Idempotency-Key': idempotencyKey },
   })
-
-export const cancelEstimate = (id: string) =>
-  apiFetch<unknown>(`/estimates/${id}/cancel`, { method: 'POST' })
 
 /** Re-run a failed estimate. Send one key per user intent so a repeat cannot start a second run. */
 export const retryEstimate = (id: string, idempotencyKey: string) =>

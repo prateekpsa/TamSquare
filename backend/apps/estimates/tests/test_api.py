@@ -218,8 +218,55 @@ def test_code_mappings_list(analyst: User, client_for: Client) -> None:
             "niche_share_assumption_id": None,
             "proposed_by": "agent",
             "confirmed": False,
+            # No map_codes step recorded a role for this code.
+            "role": None,
+            "stage": None,
+            "counted": None,
+            "why": body["results"][0]["why"],
         }
     ]
+    assert body["results"][0]["why"].startswith("Added by you")
+
+
+def test_code_mappings_say_why_each_code_was_proposed(analyst: User, client_for: Client) -> None:
+    """Buyer vs seller, and the value-chain stage: why a retail code is offered but not counted."""
+    from apps.estimates.models import EstimateStep, StepName, StepStatus
+
+    estimate = EstimateFactory.create(
+        created_by=analyst, status=EstimateStatus.AWAITING_CONFIRMATION
+    )
+    codes = {
+        "541940": ("Veterinary Services", "buyer", None),
+        "3391": ("Gadget Manufacturing", "seller", "producer"),
+        "4599": ("Gadget Retailers", "seller", "retailer"),
+    }
+    for code, (title, _role, _stage) in codes.items():
+        ic = industry_code(code=code)
+        ic.title = title
+        ic.save(update_fields=["title"])
+        CodeMapping.objects.create(
+            estimate=estimate, industry_code=ic, geography="US", confidence="0.800",
+            proposed_by="agent",
+        )  # fmt: skip
+    estimate.spec = {"seller_stages": {"US:3391": "producer", "US:4599": "retailer"}}
+    estimate.save(update_fields=["spec"])
+    EstimateStep.objects.create(
+        estimate=estimate, step=StepName.MAP_CODES, status=StepStatus.SUCCEEDED,
+        detail={"geographies": {"US": {"roles": {c: v[1] for c, v in codes.items()}}}},
+    )  # fmt: skip
+
+    rows = {
+        r["code"]: r
+        for r in client_for(analyst).get(url(estimate, "/code-mappings")).json()["results"]
+    }
+    assert (rows["541940"]["role"], rows["541940"]["stage"]) == ("buyer", None)
+    assert rows["541940"]["why"].startswith("Buyer industry")
+    assert (rows["3391"]["role"], rows["3391"]["stage"], rows["3391"]["counted"]) == (
+        "seller", "producer", True,
+    )  # fmt: skip
+    assert rows["3391"]["why"].startswith("Seller industry (makes the product)")
+    assert (rows["4599"]["stage"], rows["4599"]["counted"]) == ("retailer", False)
+    assert "Not counted" in rows["4599"]["why"] and "twice" in rows["4599"]["why"]
 
 
 def test_confirm_codes_sets_running_and_resumes(
@@ -371,7 +418,11 @@ def test_assumptions_list(built: Built, viewer: User, client_for: Client) -> Non
 
 
 def test_patch_assumption_recalculates(
-    built: Built, analyst: User, client_for: Client, queued: list[tuple[str, str]]
+    built: Built,
+    analyst: User,
+    client_for: Client,
+    queued: list[tuple[str, str]],
+    django_capture_on_commit_callbacks: Any,
 ) -> None:
     client = client_for(analyst)
     path = url(built.estimate, f"/assumptions/{built.share.pk}")
@@ -379,7 +430,8 @@ def test_patch_assumption_recalculates(
         "range": {"low": "20", "base": "25", "high": "45"},
         "rationale": "Our India sales team reports lower cloud readiness.",
     }
-    response = send(client, "patch", path, body, HTTP_IF_MATCH='"1"')
+    with django_capture_on_commit_callbacks(execute=True):
+        response = send(client, "patch", path, body, HTTP_IF_MATCH='"1"')
     assert response.status_code == 200, response.json()
     data = response.json()
     assert data["assumption"]["version"] == 2
@@ -387,6 +439,8 @@ def test_patch_assumption_recalculates(
     assert response["ETag"] == '"2"'
     assert data["revision"] == 2 and data["results"][0]["revision"] == 2
     assert AuditEvent.objects.filter(action="assumption.updated").exists()
+    # The old report is stale and a rewrite for the new revision is queued.
+    assert ("regenerate_narrative", str(built.estimate.pk)) in queued
 
     stale = send(client, "patch", path, body, HTTP_IF_MATCH='"1"')
     assert stale.status_code == 412
@@ -471,3 +525,44 @@ def test_edits_need_a_completed_estimate(
         {"horizon_years": 5},
     )
     assert response.status_code == 409
+
+
+def test_edit_regenerates_the_report_for_the_new_revision(
+    built: Built, analyst: User, client_for: Client, queued: list[tuple[str, str]], fake_llm: Any
+) -> None:
+    """The stale banner is not permanent: the queued task writes a fresh, validated report."""
+    from apps.agent.tasks import regenerate_narrative_for
+    from apps.estimates.models import Narrative
+
+    client = client_for(analyst)
+    narrative.store_narrative(
+        built.estimate,
+        1,
+        NarrativeDraft(paragraphs=["The market is {{result:TAM.base}}."]),
+        model_name="fake",
+    )
+    body = {"range": {"low": "20", "base": "25", "high": "45"}, "rationale": "Sales team view."}
+    path = url(built.estimate, f"/assumptions/{built.share.pk}")
+    assert send(client, "patch", path, body, HTTP_IF_MATCH='"1"').status_code == 200
+    assert Narrative.objects.filter(estimate=built.estimate, stale=True).exists()
+
+    fake_llm.add(
+        "write_report.v2",
+        {"paragraphs": ["The base total addressable market is {{result:TAM.base}}."]},
+    )
+    detail = regenerate_narrative_for(str(built.estimate.pk))
+    assert detail is not None and detail["stored"] is True and detail["template_fallback"] is False
+    fresh = Narrative.objects.get(estimate=built.estimate, revision=2)
+    assert fresh.stale is False
+    assert "{{result:TAM.base}}" in fresh.template_text
+    html = narrative.render_html(built.estimate, 2, fresh.template_text)
+    assert "{{" not in html and "total addressable market" in html  # placeholders resolved
+
+
+def test_report_regeneration_is_skipped_when_it_cannot_apply(built: Built, fake_llm: Any) -> None:
+    from apps.agent.tasks import regenerate_narrative_for
+
+    assert regenerate_narrative_for(str(uuid.uuid4())) is None  # unknown estimate
+    built.estimate.status = EstimateStatus.CANCELLED
+    built.estimate.save(update_fields=["status"])
+    assert regenerate_narrative_for(str(built.estimate.pk)) is None  # not completed

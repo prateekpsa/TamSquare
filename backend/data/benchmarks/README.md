@@ -25,3 +25,15 @@ three rows that rest on a press report of the source; those are flagged in the n
 be verified are in `docs/evaluation_set_notes.md`. A person still needs to review each row before
 it is used to judge accuracy. Rows are only added when the figure is verified, so the target of
 30 to 50 cases is not met.
+
+## Running the benchmark
+
+`python manage.py run_accuracy --label baseline` runs every reviewed case end to end and writes
+JSON and markdown to `results/` (`apps/agent/benchmark.py` has the scoring rules above).
+Rows without `reviewed_by` and `reviewed_on` are skipped; `--include-unreviewed` runs them and marks
+the run provisional. Six columns follow the template's: `target_year`, `geography`, `buyer_type`
+(B2B or B2C), `circular_with` (an official source the tool also ingests, so the case tests
+grounding rather than accuracy), `reviewed_by` and `reviewed_on`. One case in five (chosen by a
+hash of its name) is held out: report it, but never tune prompts, weights or calibration on it.
+`cases_candidates.csv` holds drafted rows that no person has reviewed yet; they do not count until
+moved into `cases.csv`. Plan: `docs/accuracy_plan.md`.

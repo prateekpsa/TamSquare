@@ -15,7 +15,14 @@ export interface ConfirmDialogProps {
   /** `danger` for destructive actions (cancel run, disable source). */
   tone?: 'primary' | 'danger'
   loading?: boolean
+  /** Escape is ignored while the action runs. */
   onConfirm(): void
+  /**
+   * Runs as the dialog closes, before focus returns to the control that opened it. Call
+   * `event.preventDefault()` and focus something else when that control is about to disappear
+   * (for example the row that was just deactivated).
+   */
+  onCloseAutoFocus?(event: Event): void
   className?: string
 }
 
@@ -35,17 +42,21 @@ export function ConfirmDialog({
   tone = 'primary',
   loading = false,
   onConfirm,
+  onCloseAutoFocus,
   className,
 }: ConfirmDialogProps) {
   const restoreFocus = useRestoreFocus(open)
   return (
-    <A.Root open={open} onOpenChange={onOpenChange}>
+    <A.Root open={open} onOpenChange={(o) => !(loading && !o) && onOpenChange(o)}>
       <A.Portal>
         <A.Overlay className={overlayClass} />
         <A.Content
-          onCloseAutoFocus={restoreFocus}
+          onCloseAutoFocus={(e) => {
+            onCloseAutoFocus?.(e)
+            if (!e.defaultPrevented) restoreFocus(e)
+          }}
           className={cn(
-            'fixed inset-x-4 top-1/2 z-(--z-dialog) mx-auto max-w-dialog -translate-y-1/2 rounded-lg bg-surface p-5 shadow-lg animate-fade-in focus:outline-none data-[state=closed]:animate-fade-out',
+            'fixed inset-x-4 top-1/2 z-(--z-dialog) mx-auto max-h-viewport-inset max-w-dialog -translate-y-1/2 overflow-y-auto overscroll-contain rounded-lg bg-surface p-5 shadow-lg animate-fade-in focus:outline-none data-[state=closed]:animate-fade-out',
             className,
           )}
         >

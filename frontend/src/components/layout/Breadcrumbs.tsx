@@ -25,8 +25,8 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
               </li>
             )}
             {c.to ? (
-              <li className="max-w-48 shrink-0 truncate">
-                <Link to={c.to} title={c.label} className="rounded-sm text-fg-muted hover:text-link">
+              <li className="max-w-48 shrink-0">
+                <Link to={c.to} title={c.label} className="block truncate rounded-sm text-fg-muted hover:text-link focus-visible:-outline-offset-2">
                   {c.label}
                 </Link>
               </li>

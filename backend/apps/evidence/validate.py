@@ -7,7 +7,12 @@
    agrees with the unit: money needs a currency that matches any symbol or code shown;
    percent needs a percent sign or word; other units must not carry currency or percent.
 3. Scope and period are present; the period parses to dates.
-4. A quote that reads like an instruction to the model is refused (defence in depth).
+4. Scale: a scale word in the quote that value_text leaves out is refused; scale words of other
+   languages (Mrd, Mio, …) and the decimal comma are read; an ambiguous scale ("Billion") or
+   number format is refused; a money market size below MIN_PLAUSIBLE_MARKET_SIZE is refused
+   (the scale was lost). Refusing is preferred to correcting: a value is only scaled when
+   value_text itself carries the word.
+5. A quote that reads like an instruction to the model is refused (defence in depth).
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from datetime import date
 from decimal import Decimal
 
 from apps.agent.llm.schemas import ExtractedFigure
-from apps.calc.units import parse_scaled_number
+from apps.calc.units import SCALE_WORDS, parse_scaled_number
 
 
 class FigureRejected(ValueError):
@@ -56,8 +61,37 @@ def contains(haystack: str, needle: str) -> bool:
     return normalise_text(needle) in normalise_text(haystack)
 
 
+# Scale words in other languages (German "Mrd."/"Mio.", French "milliards", Spanish "millones",
+# Italian/Polish "mld"/"mln", Dutch "miljard"). Only unambiguous ones: "Billion" is 10^12 in
+# German and 10^9 in English, so it (and "Bio", "billón") is never read, see _AMBIGUOUS_SCALES.
+_FOREIGN_SCALES: dict[str, Decimal] = {
+    "mrd": Decimal(10) ** 9,
+    "mld": Decimal(10) ** 9,
+    "milliarde": Decimal(10) ** 9,
+    "milliarden": Decimal(10) ** 9,
+    "milliard": Decimal(10) ** 9,
+    "milliards": Decimal(10) ** 9,
+    "miljard": Decimal(10) ** 9,
+    "mio": Decimal(10) ** 6,
+    "mln": Decimal(10) ** 6,
+    "millionen": Decimal(10) ** 6,
+    "millions": Decimal(10) ** 6,
+    "millon": Decimal(10) ** 6,
+    "millón": Decimal(10) ** 6,
+    "millones": Decimal(10) ** 6,
+    "miljoen": Decimal(10) ** 6,
+}
+_AMBIGUOUS_SCALES = frozenset({"bio", "bln", "billionen", "billón", "billon", "billones", "mil"})
+_ALL_SCALE_WORDS = "|".join(
+    sorted(
+        {*SCALE_WORDS, *_FOREIGN_SCALES, *_AMBIGUOUS_SCALES},
+        key=len,
+        reverse=True,
+    )
+)
+# A scale word right after a number, allowing a currency between ("5.16 EUR bn", "5,16 € Mrd.").
 _SCALE_AFTER = re.compile(
-    r"\s*(thousand|million|billion|trillion|crores?|lakhs?|lac|bn|mn|tn|cr|k|m|b)\b"
+    r"(?:\s*(?:us\$|[€$£¥₹₩]|eur|euros?|usd|gbp|inr|chf|jpy|cny))?\s*(" + _ALL_SCALE_WORDS + r")\b"
 )
 
 
@@ -165,6 +199,56 @@ def _check_unit(fig: ExtractedFigure, value: Decimal) -> str | None:
     elif has_percent:
         raise FigureRejected(f"unit {fig.unit} but the value is a percentage")
     return None
+
+
+# --- Scale ---------------------------------------------------------------------------------
+
+# A single comma followed by one or two digits is a decimal comma ("5,16 Mrd. €"); thousands
+# groups have three digits ("5,160"). Optional dotted thousands groups ("1.234,5").
+_EU_DECIMAL = re.compile(r"\d{1,3}(?:\.\d{3})*,\d{1,2}")
+_AMBIGUOUS_GROUP = re.compile(r"\d{1,3}[.,]\d{3}")
+_WORD_AFTER = re.compile(r"\s*(?:us\$|[€$£¥₹₩]|eur|euros?|usd|gbp|inr|chf|jpy|cny)?\s*([^\W\d_]+)")
+
+# A market size below this (in the currency's own units) means the scale word was lost: no
+# published market report states a market that small in a currency, even a niche one.
+MIN_PLAUSIBLE_MARKET_SIZE = Decimal(100_000)
+
+
+def scaled_value(value_text: str) -> Decimal:
+    """parse_scaled_number plus what it cannot read: a decimal comma ("5,16 Mrd. €") and scale
+    words of other languages (Mrd, Mio, milliards, millones, …). Raises FigureRejected when the
+    scale or the number format is ambiguous, rather than guess ("5.160 Mio", "Billion")."""
+    numeral = _NUMERAL.search(value_text)
+    if numeral is None:
+        raise FigureRejected("value_text is not a number")
+    text = numeral.group()
+    word_match = _WORD_AFTER.match(normalise_text(value_text[numeral.end() :]))
+    word = word_match.group(1) if word_match else ""
+    if word in _AMBIGUOUS_SCALES:
+        raise FigureRejected(
+            f"scale word {word!r} is ambiguous (10^9 or 10^12, depending on language)"
+        )
+    foreign = word in _FOREIGN_SCALES and word not in SCALE_WORDS
+    if _EU_DECIMAL.fullmatch(text):
+        number = Decimal(text.replace(".", "").replace(",", "."))
+    elif foreign and _AMBIGUOUS_GROUP.fullmatch(text):
+        raise FigureRejected(f"number format of {text!r} is ambiguous (decimal or thousands)")
+    else:
+        number = parse_scaled_number(text)
+    return number * (SCALE_WORDS.get(word) or _FOREIGN_SCALES.get(word) or Decimal(1))
+
+
+def _check_scale(fig: ExtractedFigure, value: Decimal) -> None:
+    """A market size this small means the scale was lost (EUR 5.16K for "EUR 5.16 billion")."""
+    if (
+        fig.unit == "money"
+        and fig.figure_type == "market_size"
+        and value < MIN_PLAUSIBLE_MARKET_SIZE
+    ):
+        raise FigureRejected(
+            f"market size {value} {fig.currency or ''} is implausibly small: the unit scale "
+            "(million, billion, Mrd., crore, …) was probably lost"
+        )
 
 
 # --- Periods ---------------------------------------------------------------------------------
@@ -322,12 +406,15 @@ def validate_figure(fig: ExtractedFigure, page_text: str) -> ValidatedFigure:
     if looks_like_instruction(fig.quote):
         raise FigureRejected("quote reads like an instruction, not a statement of fact")
     try:
-        value = parse_scaled_number(fig.value_text)
+        value = scaled_value(fig.value_text)
+    except FigureRejected:
+        raise
     except ValueError as exc:
         raise FigureRejected("value_text is not a number") from exc
     if value <= 0:
         raise FigureRejected("value must be positive")
     currency = _check_unit(fig, value)
+    _check_scale(fig, value)
     if fig.figure_type == "growth_rate":
         _check_growth_sign(fig)
         label, start, end = parse_growth_period(fig.period)

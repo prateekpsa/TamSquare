@@ -11,3 +11,4 @@ Consequences. Never edit an accepted record; supersede it with a new one.
 | AD-12 | Frontend uses the current Vite template: React 19, Vite 8, TypeScript 7, oxlint instead of ESLint | 10 Dec 2026 |
 | AD-13 | Web sign-in is local email + password (admin-created users, same JWT cookies) until Microsoft Entra ID is added; refresh cookie path is `/api/v1/auth/` ([0013](0013-local-sign-in-before-entra.md)) | 10 Dec 2026 |
 | AD-14 | Excel add-in signs in with local email + password and uses short-lived bearer tokens (`/auth/addin/*`, `aud: tamsquare-addin`, in memory only, CORS for `ADDIN_ALLOWED_ORIGINS`) until Entra Office SSO replaces them ([0014](0014-addin-local-bearer-tokens.md)) | 10 Dec 2026 |
+| AD-15 | Proposed: show calibrated Monte Carlo P10–P90 as the estimate range, keep interval arithmetic as `bounds`, learn the calibration factor from the accuracy benchmark ([0015](0015-monte-carlo-ranges-and-calibration.md)) | 11 Dec 2026 |

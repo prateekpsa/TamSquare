@@ -116,7 +116,7 @@ Unknown email, wrong password or an inactive user all return the same `401`, and
 }
 ```
 
-A missing or malformed field (for example an invalid email) returns `400` `validation_error`. There is no sign-up endpoint: an admin creates users (`security.md` §4.1).
+A missing or malformed field (for example an invalid email) returns `400` `validation_error`. There is no sign-up endpoint: an admin creates users, in the web app (`/admin/users`, §9.1) or with `create_local_user` (`security.md` §4.1).
 
 `GET /auth/me` → `200`
 
@@ -180,6 +180,7 @@ Using the tokens:
 | Download raw snapshots | — | ✓ | ✓ |
 | Manage sources, templates | — | — | ✓ |
 | Read audit log | — | — | ✓ |
+| Create, deactivate and change the role of users | — | — | ✓ |
 
 Ownership rule: only the creator (or an admin) can change an estimate. Object-level checks run in DRF permission classes (`IsEstimateOwnerOrAdmin`, `CanViewEstimate`).
 
@@ -627,9 +628,24 @@ Paths below are under `/api/v1`, except the two health checks, which are served 
 | Method | Path | Role | Purpose |
 | --- | --- | --- | --- |
 | GET | `/audit-events?object_type=estimate&object_id=…` | admin | Audit trail |
+| GET, POST | `/users`, `/users/{id}` (PATCH) | admin | User management, §9.1 |
 | GET | `/evaluation/runs?case=…` | admin | Benchmark results |
 | GET | `/health/live` | none | `200 {"status":"ok"}`, no details |
 | GET | `/health/ready` | none | `200` or `503`, no component details exposed publicly; full detail only in logs |
+
+### 9.1 Users (admin only)
+
+There is no self-registration (AD-13). An admin manages accounts in the web app (Admin → Users).
+
+`User` = `{ id, email, display_name, role: "viewer"|"analyst"|"admin", is_active, last_login, created_at }`
+
+| Method | Path | Body / query | Result |
+| --- | --- | --- | --- |
+| GET | `/users` | `q` (email or name), `role`, `active=true\|false`, `cursor`, `page_size` | List envelope, ordered by email |
+| POST | `/users` | `email`, `display_name`, `role`, `password` (the admin sets the initial password; no email is sent) | `201 User`. `400` with `details.password` if the password fails the validators (§2), `409 duplicate` if the email exists (ignoring case) |
+| PATCH | `/users/{id}` | any of `display_name`, `role`, `is_active` | `200 User` |
+
+Rules: an admin cannot deactivate or demote their own account, and the last active admin cannot be deactivated or demoted (`409 invalid_state`). Deactivating blacklists all of the user's refresh tokens (web and add-in) and an access token stops working on its next request, so the person is signed out at once; their estimates stay. A superuser keeps the admin role. Audited as `user.created`, `user.role_changed` (`from`, `to`), `user.updated`, `user.deactivated` and `user.activated`; the password is never logged. There is no password-reset endpoint yet: use `create_local_user` (without `--keep-password`) to set a new one.
 
 ---
 

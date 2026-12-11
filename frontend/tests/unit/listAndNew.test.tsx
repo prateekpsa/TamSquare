@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 let canCreate = true
@@ -91,12 +92,35 @@ describe('New estimate composer', () => {
   it('describes confidentiality and keeps Shift+Enter as a newline', async () => {
     const onSubmit = vi.fn()
     render(<QuestionForm onSubmit={onSubmit} />)
-    expect(screen.getByLabelText('Confidentiality')).toHaveAccessibleDescription(
-      'Confidential estimates run on the local model and take longer.',
-    )
+    // One description, of the chosen level; it follows the select.
+    const select = screen.getByLabelText('Confidentiality')
+    expect(select).toHaveAccessibleDescription('Everyone in your organisation can view this estimate.')
+    await userEvent.selectOptions(select, 'confidential')
+    expect(select).toHaveAccessibleDescription(/Only you and admins can view it.*Runs take longer/)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Line one here{Shift>}{Enter}{/Shift}two')
     expect(screen.getByRole('textbox', { name: 'Question' })).toHaveValue('Line one here\ntwo')
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('shows a failed send inline only, on a Send button that has a visible name', async () => {
+    const toastError = vi.spyOn(toast, 'error')
+    mockFetch(() => json(429, { error: { code: 'throttled', message: 'Slow down.', request_id: 'r' } }))
+    renderWithProviders(<NewEstimatePage />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'TAM for drone crop spraying in India, 2026')
+    const send = screen.getByRole('button', { name: 'Send' })
+    expect(send).not.toHaveAttribute('aria-label')
+    await userEvent.click(send)
+    expect(await screen.findByRole('alert')).toHaveTextContent('You have reached the estimate limit. Try again later.')
+    expect(toastError).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('says each hint once: the page describes the question, the form only how to send it', () => {
+    renderWithProviders(<NewEstimatePage />)
+    expect(screen.getByText('Enter to send, Shift+Enter for a new line.')).toBeInTheDocument()
+    expect(screen.queryByText(/be specific about the product/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/local model/i)).not.toBeInTheDocument() // only the chosen level is described
+    expect(screen.getByRole('option', { name: 'Confidential' })).toBeInTheDocument()
   })
 
   it('renders the page header and the composer', () => {

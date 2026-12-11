@@ -7,13 +7,19 @@ figures to quote; each would waste a page slot and an LLM call). Snippets are un
 Tavily credits are scarce (free plan: 1,000 a month). It is called only when SearXNG, tried
 twice, has no result for a query, and never beyond TAVILY_MONTHLY_CREDIT_LIMIT calls in a
 calendar month (counted in the shared cache).
+
+Results are cached per (provider, normalised query, parameters) for SEARCH_CACHE_TTL_SECONDS,
+so repeated runs see the same results and a cache hit never costs a Tavily credit. Empty
+results are never cached (an empty list may be an outage, not an answer).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -22,6 +28,7 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from apps.evidence import fetcher
+from apps.evidence.cache import cache_allowed
 from core.logging import get_logger
 
 log = get_logger(__name__)
@@ -176,6 +183,54 @@ def _take_tavily_credit() -> bool:
     return True
 
 
+def _cache_ttl() -> int:
+    return max(0, int(getattr(settings, "SEARCH_CACHE_TTL_SECONDS", 0)))
+
+
+def _cache_key(provider: str, query: str, params: dict[str, object]) -> str:
+    """Provider + normalised query (case and spacing folded) + the parameters that shape results."""
+    normalised = " ".join(query.lower().split())
+    material = json.dumps([provider, normalised, params], sort_keys=True)
+    return f"search:v1:{provider}:{hashlib.sha256(material.encode()).hexdigest()}"
+
+
+def _cache_get(provider: str, key: str, query: str) -> list[SearchResult] | None:
+    if _cache_ttl() <= 0 or getattr(settings, "SEARCH_CACHE_BYPASS", False):
+        return None
+    try:
+        stored = cache.get(key)
+        if not isinstance(stored, list) or not stored:
+            return None
+        results = [SearchResult(**item) for item in stored]
+    except Exception as exc:
+        log.warning("search_cache_error", op="get", provider=provider, error=type(exc).__name__)
+        return None
+    log.info(
+        "search_cache_hit", provider=provider, query=query, results=len(results), cache_hit=True
+    )
+    return results
+
+
+def _cache_put(provider: str, key: str, results: list[SearchResult]) -> None:
+    ttl = _cache_ttl()
+    if ttl <= 0 or not results:  # never cache empty/failed lookups
+        return
+    try:
+        cache.set(key, [asdict(r) for r in results], timeout=ttl)
+    except Exception as exc:
+        log.warning("search_cache_error", op="set", provider=provider, error=type(exc).__name__)
+
+
+def _searxng_key(query: str, max_results: int) -> str:
+    return _cache_key(
+        "searxng", query, {"safesearch": "1", "language": "en", "max_results": max_results}
+    )
+
+
+def _tavily_key(query: str, max_results: int) -> str:
+    return _cache_key("tavily", query, {"search_depth": "basic", "max_results": max_results})
+
+
 def _searxng_with_retry(query: str, max_results: int) -> list[SearchResult]:
     """SearXNG, retried once after an error (a timeout must not cost a Tavily credit)."""
     for attempt in (1, 2):
@@ -195,11 +250,24 @@ def search(
         query = query.strip()[:300]
         if not query:
             continue
-        results = _searxng_with_retry(query, max_results)
-        if not dedupe(results) and tavily_allowed(confidentiality) and _take_tavily_credit():
-            try:
-                results = tavily_search(query, max_results=max_results)
-            except SearchError as exc:
-                log.warning("search_failed", engine="tavily", error=str(exc))
+        use_cache = cache_allowed(confidentiality)  # never for confidential; EVIDENCE_CACHE_ENABLED
+        searx_key = _searxng_key(query, max_results)
+        results = _cache_get("searxng", searx_key, query) if use_cache else None
+        if results is None:
+            results = _searxng_with_retry(query, max_results)
+            if use_cache:
+                _cache_put("searxng", searx_key, results)
+        if not dedupe(results) and tavily_allowed(confidentiality):
+            tavily_key = _tavily_key(query, max_results)
+            cached = _cache_get("tavily", tavily_key, query) if use_cache else None  # no credit
+            if cached is not None:
+                results = cached
+            elif _take_tavily_credit():
+                try:
+                    results = tavily_search(query, max_results=max_results)
+                    if use_cache:
+                        _cache_put("tavily", tavily_key, results)
+                except SearchError as exc:
+                    log.warning("search_failed", engine="tavily", error=str(exc))
         collected.extend(results)
     return dedupe(collected)

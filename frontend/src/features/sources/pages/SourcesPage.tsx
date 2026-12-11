@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, CircleHelp, Database, ExternalLink, Search, XCircle } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { listSources, setSourceEnabled, type Source } from '../../../api/sources'
 import { usePermissions } from '../../../auth/usePermissions'
@@ -15,7 +15,11 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  FilterBar,
   Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   Skeleton,
   Switch,
@@ -25,13 +29,18 @@ import {
   Th,
   THead,
   Tr,
+  useLatestWhileOpen,
   type BadgeTone,
 } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
-import { ageHours, timeAgo, useIsWide } from '../../admin/lib'
+import { ageHours, timeAgo, useDebouncedInput, useIsWide } from '../../admin/lib'
 
-const STALE_HOURS = 48
+/** A health check older than this no longer says much about the source. */
+const STALE_HOURS: number = 48
+const STALE_AGE = STALE_HOURS % 24 === 0 ? `${STALE_HOURS / 24} ${STALE_HOURS === 24 ? 'day' : 'days'}` : `${STALE_HOURS} hours`
 const ADMIN_ONLY = 'Only administrators can enable or disable sources.'
+/** The Health filter's extra choice: not a health value but the age of the last check. */
+const STALE = 'stale'
 
 const HEALTH: Record<string, { label: string; tone: BadgeTone; icon: ReactNode; rank: number }> = {
   down: { label: 'Down', tone: 'danger', icon: <XCircle aria-hidden />, rank: 0 },
@@ -41,6 +50,9 @@ const HEALTH: Record<string, { label: string; tone: BadgeTone; icon: ReactNode; 
 }
 const healthOf = (s: Source) => HEALTH[s.health ?? 'unchecked'] ?? HEALTH.unchecked
 const isStale = (s: Source) => !!s.last_health_check_at && ageHours(s.last_health_check_at) > STALE_HOURS
+const matchesHealth = (s: Source, h: string) => (h === STALE ? isStale(s) : (s.health ?? 'unchecked') === h)
+/** timeAgo() starts a sentence ("3 hours ago", "Yesterday"); this continues one ("Checked 3 hours ago"). */
+const midSentence = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 type SortKey = 'name' | 'publisher' | 'tier' | 'health' | 'status'
 type Sort = { key: SortKey; dir: 'asc' | 'desc' }
@@ -62,18 +74,35 @@ function HealthPill({ s }: { s: Source }) {
   return <Badge tone={h.tone}>{h.icon}{h.label}</Badge>
 }
 
-/** "checked 3 hours ago", full date on hover, with a warning when the check is old. */
+/** "Checked 3 hours ago", full date on hover, with a warning when the check is old. */
 function Checked({ s }: { s: Source }) {
   if (!s.last_health_check_at) return <span className="block text-xs text-fg-subtle">No health check yet</span>
   const stale = isStale(s)
   return (
-    <span className={cn('flex items-center gap-1 text-xs', stale ? 'font-medium text-warning-fg' : 'text-fg-subtle')}>
-      {stale && <AlertTriangle aria-hidden className="size-3 shrink-0" />}
+    <span className={cn('block text-xs', stale ? 'font-medium text-warning-fg' : 'text-fg-subtle')}>
+      {stale && <AlertTriangle aria-hidden className="mr-1 inline size-3 align-text-bottom" />}
       <time dateTime={s.last_health_check_at} title={formatDate(s.last_health_check_at)}>
-        checked {timeAgo(s.last_health_check_at)}
+        Checked {midSentence(timeAgo(s.last_health_check_at))}
       </time>
-      {stale && <span>(out of date)</span>}
+      {stale && ' (out of date)'}
     </span>
+  )
+}
+
+/** One line in the list; the whole text opens in a popover, which works by keyboard and touch where a title would not. */
+function Attribution({ name, text }: { name: string; text: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="mt-0.5 block w-full max-w-64 rounded-sm text-left text-xs text-fg-subtle hover:text-fg hover:underline">
+          <span className="line-clamp-1">{text}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent aria-label={`Attribution for ${name}`}>
+        <p className="font-semibold text-fg-heading">Attribution</p>
+        <p className="mt-1 text-fg-muted">{text}</p>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -89,7 +118,7 @@ function Licence({ s }: { s: Source }) {
       ) : (
         <span>{s.licence_name}</span>
       )}
-      {s.attribution_text && <p className="mt-0.5 max-w-64 text-xs text-fg-subtle">{s.attribution_text}</p>}
+      {s.attribution_text && <Attribution name={s.name} text={s.attribution_text} />}
     </div>
   )
 }
@@ -121,7 +150,7 @@ function SourcesSkeleton() {
           <Skeleton className="h-4 w-40" />
           <Skeleton className="hidden h-4 w-24 sm:block" />
           <Skeleton className="h-5 w-14" />
-          <Skeleton className="hidden h-5 w-20 md:block" />
+          <Skeleton className="hidden h-5 w-20 lg:block" />
           <Skeleton className="ml-auto h-5 w-9" />
         </div>
       ))}
@@ -129,13 +158,18 @@ function SourcesSkeleton() {
   )
 }
 
+/** Two selects per row on a phone, one row of three from sm. The search box has its own row until xl, where all of it fits on one line. */
+const SELECT_WIDTH = 'min-w-36 grow basis-0 sm:min-w-28 sm:max-w-56'
+
 export default function SourcesPage() {
   const { isAdmin } = usePermissions()
-  const wide = useIsWide()
+  const wide = useIsWide('lg')
   const qc = useQueryClient()
+  const alertId = useId()
   const q = useQuery({ queryKey: ['sources'], queryFn: ({ signal }) => listSources(signal) })
   const [confirm, setConfirm] = useState<Source | null>(null)
-  const [search, setSearch] = useState('')
+  const shownConfirm = useLatestWhileOpen(confirm) // the dialog text must not flash its fallback while it fades out
+  const search = useDebouncedInput()
   const [tier, setTier] = useState('')
   const [health, setHealth] = useState('')
   const [status, setStatus] = useState('')
@@ -161,24 +195,26 @@ export default function SourcesPage() {
   const toggle = (s: Source) => (s.enabled ? setConfirm(s) : m.mutate(s)) // disabling changes new estimates: confirm
 
   const all = q.data
+  const term = search.value.toLowerCase()
   const rows = useMemo(() => {
-    const term = search.trim().toLowerCase()
     const out = (all ?? []).filter(
       (s) =>
         (!term || [s.name, s.publisher, s.slug, s.licence_name].some((v) => v.toLowerCase().includes(term))) &&
         (!tier || s.default_tier === tier) &&
-        (!health || (s.health ?? 'unchecked') === health) &&
+        (!health || matchesHealth(s, health)) &&
         (!status || (status === 'enabled') === s.enabled),
     )
     const dir = sort.dir === 'asc' ? 1 : -1
     return out.sort((a, b) => dir * compare(a, b, sort.key) || a.name.localeCompare(b.name))
-  }, [all, search, tier, health, status, sort])
+  }, [all, term, tier, health, status, sort])
 
-  const filtering = !!(search.trim() || tier || health || status)
-  const clear = () => { setSearch(''); setTier(''); setHealth(''); setStatus('') }
+  const filtering = !!(term || tier || health || status)
+  const clear = () => { search.reset(); setTier(''); setHealth(''); setStatus('') }
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }))
   const staleCount = (all ?? []).filter((s) => s.enabled && isStale(s)).length
   const downCount = (all ?? []).filter((s) => s.enabled && s.health === 'down').length
+  // The alerts count enabled sources only, so "Show them" narrows to enabled ones as well; both filters stay visible and can be cleared.
+  const showThem = (h: string) => { search.reset(); setTier(''); setHealth(h); setStatus('enabled') }
 
   const control = (s: Source) =>
     isAdmin ? (
@@ -187,7 +223,7 @@ export default function SourcesPage() {
         <span aria-hidden className="w-16 text-sm text-fg-muted">{s.enabled ? 'Enabled' : 'Disabled'}</span>
       </span>
     ) : (
-      <Badge tone={s.enabled ? 'success' : 'neutral'} title={ADMIN_ONLY}>{s.enabled ? 'Enabled' : 'Disabled'}</Badge>
+      <Badge tone={s.enabled ? 'success' : 'neutral'}>{s.enabled ? 'Enabled' : 'Disabled'}</Badge>
     )
 
   return (
@@ -196,51 +232,72 @@ export default function SourcesPage() {
       {q.isPending ? (
         <SourcesSkeleton />
       ) : q.isError ? (
-        <ErrorState title="Could not load sources." error={q.error} onRetry={() => void q.refetch()} />
+        <ErrorState title="Could not load sources" error={q.error} onRetry={() => void q.refetch()} />
       ) : !q.data.length ? (
         <EmptyState icon={<Database />} title="No sources configured" description="Sources appear here once the backend has them set up." />
       ) : (
         <>
           {!isAdmin && <p className="text-sm text-fg-muted">{ADMIN_ONLY}</p>}
           {downCount > 0 && (
-            <Callout tone="danger" title="Some enabled sources are down">
-              {downCount} enabled {downCount === 1 ? 'source is' : 'sources are'} reporting a failure. New estimates may be missing their figures.
+            <Callout
+              tone="danger"
+              title="Some enabled sources are down"
+              action={
+                <Button variant="secondary" size="sm" aria-describedby={`${alertId}-down`} onClick={() => showThem('down')}>
+                  {downCount === 1 ? 'Show it' : 'Show them'}
+                </Button>
+              }
+            >
+              <span id={`${alertId}-down`}>
+                {downCount} enabled {downCount === 1 ? 'source is' : 'sources are'} reporting a failure. New estimates may be missing their figures.
+              </span>
             </Callout>
           )}
           {staleCount > 0 && (
-            <Callout tone="warning" title="Health checks are out of date">
-              {staleCount} enabled {staleCount === 1 ? 'source has' : 'sources have'} not been checked in over 2 days, so the status shown may no longer be true.
+            <Callout
+              tone="warning"
+              title="Health checks are out of date"
+              action={
+                <Button variant="secondary" size="sm" aria-describedby={`${alertId}-stale`} onClick={() => showThem(STALE)}>
+                  {staleCount === 1 ? 'Show it' : 'Show them'}
+                </Button>
+              }
+            >
+              <span id={`${alertId}-stale`}>
+                {staleCount} enabled {staleCount === 1 ? 'source has' : 'sources have'} not been checked in over {STALE_AGE}, so the status shown may no longer be true.
+              </span>
             </Callout>
           )}
 
-          <form role="search" aria-label="Filter sources" onSubmit={(e) => e.preventDefault()} className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface p-3 lg:grid-cols-5 lg:items-end">
-            <Field label="Search" className="col-span-2">
+          <FilterBar label={wide ? 'Filter sources' : 'Filter and sort sources'} filtered={filtering} onClear={clear}>
+            <Field label="Search" className="min-w-44 basis-full xl:basis-0 xl:grow-2 xl:max-w-80">
               <div className="relative">
                 <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" />
-                <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, publisher or licence" className="pl-9" />
+                <Input type="search" value={search.input} onChange={(e) => search.setInput(e.target.value)} placeholder="Name, publisher or licence" className="pl-9" autoComplete="off" />
               </div>
             </Field>
-            <Field label="Tier">
+            <Field label="Tier" className={SELECT_WIDTH}>
               <Select value={tier} onChange={(e) => setTier(e.target.value)}>
-                <option value="">All tiers</option>
+                <option value="">Any tier</option>
                 {['A', 'B', 'C', 'D'].map((t) => <option key={t} value={t}>Tier {t}</option>)}
               </Select>
             </Field>
-            <Field label="Health">
+            <Field label="Health" className={SELECT_WIDTH}>
               <Select value={health} onChange={(e) => setHealth(e.target.value)}>
-                <option value="">All health</option>
-                {Object.entries(HEALTH).map(([k, h]) => <option key={k} value={k}>{h.label} only</option>)}
+                <option value="">Any health</option>
+                {Object.entries(HEALTH).map(([k, h]) => <option key={k} value={k}>{h.label}</option>)}
+                <option value={STALE}>Check out of date</option>
               </Select>
             </Field>
-            <Field label="Status">
+            <Field label="Status" className={SELECT_WIDTH}>
               <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">All statuses</option>
-                <option value="enabled">Enabled only</option>
-                <option value="disabled">Disabled only</option>
+                <option value="">Any status</option>
+                <option value="enabled">Enabled</option>
+                <option value="disabled">Disabled</option>
               </Select>
             </Field>
             {!wide && (
-              <Field label="Sort by" className="col-span-2">
+              <Field label="Sort by" className="w-full">
                 <Select
                   value={`${sort.key}:${sort.dir}`}
                   onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key: key as SortKey, dir: dir as Sort['dir'] }) }}
@@ -251,24 +308,14 @@ export default function SourcesPage() {
                 </Select>
               </Field>
             )}
-            {filtering && (
-              <div className="col-span-2 lg:col-span-5">
-                <Button variant="ghost" size="sm" onClick={clear}>Clear filters</Button>
-              </div>
-            )}
-          </form>
+          </FilterBar>
 
           <p role="status" className="text-sm text-fg-muted">
             {filtering ? `Showing ${rows.length} of ${q.data.length} sources` : `${q.data.length} ${q.data.length === 1 ? 'source' : 'sources'}`}
           </p>
 
           {!rows.length ? (
-            <EmptyState
-              icon={<Search />}
-              title="No sources match"
-              description="Try a different search or clear the filters."
-              action={<Button variant="secondary" onClick={clear}>Clear filters</Button>}
-            />
+            <EmptyState icon={<Search />} title="No sources match" description="Try a different search, or clear the filters." />
           ) : wide ? (
             <Table caption="Data sources" captionHidden>
               <THead>
@@ -302,7 +349,7 @@ export default function SourcesPage() {
                 <li key={s.slug} className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-heading font-semibold text-fg-heading">{s.name}</p>
+                      <p className="font-heading font-semibold wrap-break-word text-fg-heading">{s.name}</p>
                       <p className="text-sm text-fg-muted">{s.publisher}</p>
                     </div>
                     <div className="shrink-0">{control(s)}</div>
@@ -330,7 +377,7 @@ export default function SourcesPage() {
       <ConfirmDialog
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={`Disable ${confirm?.name ?? 'source'}?`}
+        title={`Disable ${shownConfirm?.name ?? 'source'}?`}
         description="New estimates will stop fetching from this source. Existing facts are kept."
         confirmLabel="Disable"
         cancelLabel="Keep enabled"

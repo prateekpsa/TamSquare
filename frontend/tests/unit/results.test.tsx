@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,10 +58,15 @@ describe('AssumptionEditor', () => {
     expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'PATCH')).toHaveLength(0)
   })
 
-  it('sends If-Match and shows a conflict dialog on 412 that reloads', async () => {
+  it('after a 412 conflict reloads the server version and keeps what was typed', async () => {
+    let served = assumption
     fetchMock.mockImplementation(async (_p, o) => {
-      if (o?.method === 'PATCH') throw new ApiError(412, 'version_mismatch', 'Version mismatch')
-      return [assumption]
+      if (o?.method === 'PATCH') {
+        // Someone else saved meanwhile: from now on the server holds version 3.
+        served = { ...assumption, version: 3, range: { low: '20.000000', base: '33.000000', high: '45.000000' } }
+        throw new ApiError(412, 'version_mismatch', 'Version mismatch')
+      }
+      return [served]
     })
     await openEditor()
     await userEvent.clear(screen.getByLabelText(/^base/i))
@@ -72,10 +77,42 @@ describe('AssumptionEditor', () => {
     const patch = fetchMock.mock.calls.find(([, o]) => o?.method === 'PATCH')!
     expect(patch[0]).toBe('/estimates/e1/assumptions/a1')
     expect(patch[1]).toMatchObject({ ifMatch: '2', body: { range: { low: '25', base: '30', high: '50' } } })
-    const gets = fetchMock.mock.calls.filter(([, o]) => !o?.method).length
-    await userEvent.click(screen.getByRole('button', { name: /reload/i }))
+    // One way forward only: no "Keep editing" that would just conflict again.
+    expect(within(dialog).queryByRole('button', { name: /keep editing/i })).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: /review my changes/i }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([, o]) => !o?.method).length).toBeGreaterThan(gets))
+    // The form is still open with the typed value, and now shows the server's current values.
+    expect(screen.getByLabelText(/^base/i)).toHaveValue('30')
+    expect(await screen.findByText('Now 33%')).toBeInTheDocument()
+    // The next save carries the new version.
+    await userEvent.click(screen.getByRole('button', { name: /save/i }))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'PATCH')).toHaveLength(2))
+    expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'PATCH')[1][1]).toMatchObject({ ifMatch: '3' })
+  })
+
+  it('shows only exception badges: Edited and a version above 1', async () => {
+    fetchMock.mockImplementation(async () => [
+      assumption,
+      { ...assumption, id: 'a2', label: 'Plain one', version: 1, origin: 'agent' },
+      { ...assumption, id: 'a3', label: 'Mine', version: 1, origin: 'user' },
+    ])
+    wrap(<AssumptionEditor estimateId="e1" canEdit />)
+    await screen.findByText('Plain one')
+    expect(screen.queryByText(/suggested by agent/i)).not.toBeInTheDocument()
+    expect(screen.getAllByText('Edited')).toHaveLength(1)
+    expect(screen.getAllByText('v2')).toHaveLength(1)
+    expect(screen.queryByText('v1')).not.toBeInTheDocument()
+  })
+
+  it('reports unsaved edits to the page and clears the report when the form closes', async () => {
+    const onDirtyChange = vi.fn()
+    wrap(<AssumptionEditor estimateId="e1" canEdit onDirtyChange={onDirtyChange} />)
+    await userEvent.click(await screen.findByRole('button', { name: /edit cloud adoption share/i }))
+    await userEvent.type(screen.getByLabelText(/^base/i), '1')
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }))
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false))
   })
 })
 

@@ -137,6 +137,11 @@ export interface CodeMapping {
   niche_share_assumption_id?: string | null
   proposed_by?: string
   confirmed: boolean
+  /** Why the code was proposed: set by the code mapper; null for a code a user added. */
+  role?: 'buyer' | 'seller' | null
+  stage?: string | null
+  counted?: boolean | null
+  why?: string
 }
 
 export interface TaxonomyCode {

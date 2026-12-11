@@ -19,7 +19,7 @@ function useOnline(): boolean {
   )
 }
 
-/** Sticky notice while the browser reports no connection; a short toast when it returns. */
+/** Notice at the top of the page while the browser reports no connection; a short toast when it returns. */
 export function OfflineBanner() {
   const online = useOnline()
   const wasOffline = useRef(false)
@@ -32,7 +32,7 @@ export function OfflineBanner() {
   }, [online])
   if (online) return null
   return (
-    <div className="sticky top-topbar z-(--z-sticky) mb-4">
+    <div className="mb-4">
       <Callout tone="warning" role="status" title="You are offline">
         Changes cannot be saved until your connection is back.
       </Callout>

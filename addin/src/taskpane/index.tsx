@@ -5,8 +5,14 @@ import { createRoot } from "react-dom/client";
 // custom-functions-metadata-plugin appends the CustomFunctions.associate(...) calls to this module.
 import "../functions/functions";
 import { App } from "./App";
+import { applyTheme, watchColorScheme } from "./theme";
+
+// The OS preference first, so the boot screen matches; Office's theme once the host is ready.
+applyTheme();
 
 Office.onReady(() => {
+  applyTheme();
+  watchColorScheme();
   const container = document.getElementById("root");
   if (container) createRoot(container).render(<App />);
 });

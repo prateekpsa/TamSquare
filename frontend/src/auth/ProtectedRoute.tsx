@@ -9,7 +9,7 @@ import { useAuth } from './AuthProvider'
 
 /** Renders a loading state until /auth/me resolves, so protected pages never flash. */
 export function ProtectedRoute({ children, role }: { children: ReactNode; role?: string }) {
-  const { user, loading, unreachable, retry } = useAuth()
+  const { user, loading, unreachable, signedOutByUser, retry } = useAuth()
   const location = useLocation()
   if (loading)
     return (
@@ -27,22 +27,26 @@ export function ProtectedRoute({ children, role }: { children: ReactNode; role?:
       </main>
     )
   if (!user) {
-    const next = encodeURIComponent(location.pathname + location.search)
-    return <Navigate to={`/login?next=${next}`} replace />
+    // After the user's own sign-out, a plain login page: there is no page to "continue" to.
+    const next = signedOutByUser ? '' : `?next=${encodeURIComponent(location.pathname + location.search)}`
+    return <Navigate to={`/login${next}`} replace />
   }
   if (role && !user.roles.includes(role) && !user.roles.includes('admin'))
     return (
-      <Callout
-        tone="warning"
-        title="You do not have access to this page."
-        action={
-          <Link to="/" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
-            Go to estimates
-          </Link>
-        }
-      >
-        Ask an administrator if you need it.
-      </Callout>
+      <div>
+        <h1 className="mb-4 text-2xl">Access denied</h1>
+        <Callout
+          tone="warning"
+          title="You do not have access to this page."
+          action={
+            <Link to="/" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+              Go to estimates
+            </Link>
+          }
+        >
+          Ask an administrator if you need it.
+        </Callout>
+      </div>
     )
   return <>{children}</>
 }

@@ -179,6 +179,7 @@ def _global_cases() -> list[tuple[str, str, Any, tuple[int, ...]]]:
         ("get", "/api/v1/facts/{fact}", None, (401, 200, 200, 200, 200)),
         ("get", "/api/v1/facts/{fact}/snapshot", None, (401, 403, 302, 302, 302)),
         ("get", "/api/v1/audit-events", None, (401, 403, 403, 403, 200)),
+        ("get", "/api/v1/users", None, (401, 403, 403, 403, 200)),
         ("get", "/api/v1/schema/", None, (401, 403, 403, 403, 200)),
     ]
 

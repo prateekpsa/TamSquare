@@ -55,6 +55,11 @@ def _revoke_all_refresh_tokens(user_id: str) -> int:
     return len(rows)
 
 
+def revoke_user_sessions(user_id: str) -> int:
+    """Blacklist every live refresh token of a user (web and add-in), e.g. on deactivation."""
+    return _revoke_all_refresh_tokens(user_id)
+
+
 def revoke_on_refresh_reuse(
     token_class: type[RefreshToken],
     raw: str,

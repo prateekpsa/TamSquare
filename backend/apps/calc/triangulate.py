@@ -1,7 +1,9 @@
 """Combine method results: weights, central value, divergence (architecture.md §4.7).
 
-weight = tier weight × freshness weight. Tier D inputs can never move the central value:
-a method whose evidence includes a tier D fact gets weight 0 (it is still shown).
+weight = tier weight × freshness weight × (`unanchored_prior_weight`, default 0.5, when the
+method rests on an unanchored prior: an agent-proposed assumption no independent fact supports).
+Tier D inputs can never move the central value: a method whose evidence includes a tier D fact
+gets weight 0 (it is still shown).
 Methods more than 2× apart flag the estimate and name the input that drives the gap.
 
 Robust central value: when the methods are more than `outlier_trigger_ratio` (10×) apart, a
@@ -25,6 +27,7 @@ methods can be left after the filter): the range is then widened to span them al
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -45,6 +48,10 @@ DEFAULTS = {
     "outlier_exclusion": True,
     "outlier_trigger_ratio": "10",
     "outlier_band_ratio": "3",
+    # Multiplies the weight of a method that rests on an unanchored prior (an agent-proposed
+    # assumption no independent fact supports): a guess is worth less than a measured input.
+    # 1 turns the down-weighting off; tier D still gives 0.
+    "unanchored_prior_weight": "0.5",
 }
 
 
@@ -73,6 +80,9 @@ class WeightedMethod:
     note: str | None = None  # why the weight was set to 0 (outlier), if it was
     # Why the method carries no weight (tier D evidence, outlier); None when it has weight.
     exclusion: str | None = None
+    # The method rests on an unanchored prior: raw_weight already includes the down-weighting
+    # (so the blend node, which records raw weights, stays what lineage recomputes).
+    unanchored: bool = False
 
 
 @dataclass(frozen=True)
@@ -166,15 +176,31 @@ def _exclude_outliers(
     return out, tuple(notes)
 
 
-def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulation:
+def triangulate(
+    outcomes: list[MethodOutcome],
+    target_year: int,
+    unanchored: Collection[str] = (),
+) -> Triangulation:
+    """`unanchored`: the methods that multiply in an assumption no independent fact supports;
+    their weight is multiplied by the `unanchored_prior_weight` setting (default 0.5)."""
     if not outcomes:
         raise InsufficientEvidence("no method produced a result")
+    prior_factor = Decimal(str(_config()["unanchored_prior_weight"]))
     weighted: list[WeightedMethod] = []
     for o in outcomes:
         tw = tier_weight(o.node.worst_tier)
         fw, age = freshness_weight(o.node.oldest_period_end, target_year)
+        guess = o.method in unanchored
         weighted.append(
-            WeightedMethod(o.method, o.node.range, Decimal(0), tw * fw, o.node.worst_tier, age)
+            WeightedMethod(
+                o.method,
+                o.node.range,
+                Decimal(0),
+                tw * fw * (prior_factor if guess else Decimal(1)),
+                o.node.worst_tier,
+                age,
+                unanchored=guess,
+            )
         )
     if sum((w.raw_weight for w in weighted), Decimal(0)) <= 0:
         raise InsufficientEvidence("every method relies on tier D evidence")
@@ -186,6 +212,14 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
     weighted = [
         replace(w, weight=quantize(CONTEXT.divide(w.raw_weight, total_weight))) for w in weighted
     ]
+    guessed = [w.method.replace("_", "-") for w in weighted if w.unanchored and w.raw_weight > 0]
+    factor = Decimal(str(_config()["unanchored_prior_weight"])).normalize()
+    if factor != 1 and guessed and any(not w.unanchored and w.raw_weight > 0 for w in weighted):
+        notes = (
+            *notes,
+            f"{', '.join(guessed)} weighted ×{factor:f}: rests on an unanchored assumption "
+            "(no independent fact) while another method has anchored inputs",
+        )
     blended, widened = blend_range([(w.raw_weight, w.range) for w in weighted])
     combined = blended.quantized()
     if widened:

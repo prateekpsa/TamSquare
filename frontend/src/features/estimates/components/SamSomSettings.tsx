@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { getAssumptions, getEstimate, putSamSegments, putSomSettings, type SamSegment, type SamSegmentInput, type SomSettings } from '../../../api/results'
 import type { Assumption, Estimate, Range } from '../../../api/types'
-import { Badge, Button, Callout, Card, ConfirmDialog, Field, IconButton, Input, Select, Textarea, cn } from '../../../components/ui'
+import { Badge, Button, Callout, Card, ConfirmDialog, ErrorState, Field, IconButton, Input, Select, Skeleton, Textarea, cn, useLatestWhileOpen } from '../../../components/ui'
 import { estimateKey, useApplyRevision } from '../hooks/useEstimate'
 import { assumptionsKey } from '../hooks/useUpdateAssumption'
 import { trimZeros } from './valueFormat'
@@ -36,7 +36,11 @@ const rangeError = (r: Range) =>
 const percentRangeError = (r: Range) => rangeError(r) ?? (pctOver100(r) ? 'Percentages must be between 0 and 100' : null)
 const parseValues = (s: string) => s.split(',').map((v) => v.trim()).filter(Boolean)
 
-type Seg = { dimension: Dimension; values: string; share: Range; rationale: string }
+/** `id` keeps a segment's inputs in place when another one is removed; it is never sent or compared. */
+type Seg = { id: string; dimension: Dimension; values: string; share: Range; rationale: string }
+/** What counts as an edit: everything but the id. */
+const plain = (segs: Seg[]) => JSON.stringify(segs.map((s) => [s.dimension, s.values, s.share, s.rationale]))
+let segCounter = 0
 type SomForm = { horizon_years: string; share: Range; conversion_rate: Range; revenue_per_customer: Range }
 
 const DEFAULT_SOM: SomForm = {
@@ -51,7 +55,8 @@ const rangeOf = (a: Assumption | undefined): Range | undefined =>
   a ? { low: trimZeros(a.range.low), base: trimZeros(a.range.base), high: trimZeros(a.range.high) } : undefined
 
 const firstFreeDimension = (segs: Seg[]) => DIMENSIONS.find((d) => !segs.some((s) => s.dimension === d.value))?.value ?? 'custom'
-const newSeg = (taken: Seg[] = []): Seg => ({ dimension: firstFreeDimension(taken), values: '', share: EMPTY_RANGE, rationale: '' })
+const newSeg = (taken: Seg[] = []): Seg => ({ id: `new-${++segCounter}`, dimension: firstFreeDimension(taken), values: '', share: EMPTY_RANGE, rationale: '' })
+const EMPTY_SEG: Seg = { id: 'empty', dimension: 'geography', values: '', share: EMPTY_RANGE, rationale: '' }
 
 type SegErrors = { dimension?: string; values?: string; share?: string; rationale?: string }
 
@@ -121,8 +126,9 @@ function RangeFields({
           {hint}
         </p>
       )}
+      {/* No live-region role: after a failed save the focus moves to the first bad field, which reads this through aria-describedby. */}
       {error && (
-        <p id={errId} role="alert" className="text-xs font-medium text-danger-fg">
+        <p id={errId} className="text-xs font-medium text-danger-fg">
           {error}
         </p>
       )}
@@ -132,7 +138,16 @@ function RangeFields({
 
 const focusId = (id: string) => document.getElementById(id)?.focus()
 
-export default function SamSomSettings({ estimateId, currency }: { estimateId: string; currency: string }) {
+export default function SamSomSettings({
+  estimateId,
+  currency,
+  onDirtyChange,
+}: {
+  estimateId: string
+  currency: string
+  /** Reports whether either form holds unsaved edits, so the page can guard tab and route changes. */
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const qc = useQueryClient()
   const apply = useApplyRevision(estimateId)
   // The same queries the detail page and the assumptions list use, so no extra requests in the app.
@@ -148,6 +163,9 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
   })
   const spec = estimateQ.data?.spec
   const assumptions = assumptionsQ.data
+  // Until both have loaded the form would show invented defaults as if they were saved values.
+  const ready = !!estimateQ.data && !!assumptions
+  const loadError = !ready && (estimateQ.isError || assumptionsQ.isError)
 
   // What the server has now: the estimate's SAM segments and SOM horizon, and the share assumptions behind them.
   const byKey = useMemo(() => new Map((Array.isArray(assumptions) ? assumptions : []).map((a) => [a.key, a])), [assumptions])
@@ -156,12 +174,13 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
     () =>
       spec?.sam_segments?.length
         ? spec.sam_segments.map((s) => ({
+            id: `saved-${s.dimension}`,
             dimension: s.dimension,
             values: s.values.join(', '),
             share: rangeOf(byKey.get(`sam_share_${s.dimension}`)) ?? EMPTY_RANGE,
             rationale: '',
           }))
-        : [newSeg()],
+        : [EMPTY_SEG],
     [spec, byKey],
   )
   const savedSom = useMemo(() => {
@@ -185,17 +204,25 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
   const somIsNew = !!assumptions && !byKey.has('som_share') && !byKey.has('som_conversion_rate') && !byKey.has('som_revenue_per_customer')
 
   // The form shows the server's values until the person edits, then their edits win (also after saving).
+  // `…Saved` is the state last saved from this form: it is what "unchanged" means until the server data catches up.
   const [segsLocal, setSegsLocal] = useState<Seg[] | null>(null)
+  const [segsSaved, setSegsSaved] = useState<Seg[] | null>(null)
   const [somLocal, setSomLocal] = useState<SomForm | null>(null)
+  const [somSaved, setSomSaved] = useState<SomForm | null>(null)
   const segs = segsLocal ?? baselineSegs
   const som = somLocal ?? baselineSom
   const [samTried, setSamTried] = useState(false)
   const [somTried, setSomTried] = useState(false)
   const [removing, setRemoving] = useState<number | null>(null)
   const focusNewSeg = useRef(false)
+  // Where focus goes once a segment is gone: the removed button no longer exists.
+  const afterRemove = useRef<{ id: string; viaDialog: boolean } | null>(null)
 
-  const samDirty = segsLocal !== null && JSON.stringify(segsLocal) !== JSON.stringify(baselineSegs)
-  const somDirty = somLocal !== null && JSON.stringify(somLocal) !== JSON.stringify(baselineSom)
+  const samDirty = segsLocal !== null && plain(segsLocal) !== plain(segsSaved ?? baselineSegs)
+  const somDirty = somLocal !== null && JSON.stringify(somLocal) !== JSON.stringify(somSaved ?? baselineSom)
+  const anyDirty = samDirty || somDirty
+  useEffect(() => onDirtyChange?.(anyDirty), [anyDirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   const setSeg = (i: number, patch: Partial<Seg>) => setSegsLocal(segs.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   useEffect(() => {
@@ -204,6 +231,14 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
       focusId(`seg-val-${segs.length - 1}`)
     }
   }, [segs.length])
+  // Removed without a dialog (an empty segment): move focus as soon as the list has re-rendered.
+  useEffect(() => {
+    const target = afterRemove.current
+    if (target && !target.viaDialog) {
+      afterRemove.current = null
+      focusId(target.id)
+    }
+  }, [segs])
 
   const done = async (d: Parameters<typeof apply>[0], what: string) => {
     await apply(d)
@@ -217,7 +252,6 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
       qc.setQueryData<Estimate>(estimateKey(estimateId), (old) =>
         old?.spec ? { ...old, spec: { ...old.spec, sam_segments: sent.map(({ dimension, values }) => ({ dimension, values })) } } : old,
       )
-      setSegsLocal((cur) => (cur ?? segs).map((s) => ({ ...s, rationale: '' })))
     },
   })
   const somM = useMutation({
@@ -227,7 +261,6 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
       qc.setQueryData<Estimate>(estimateKey(estimateId), (old) =>
         old?.spec ? { ...old, spec: { ...old.spec, som: { ...old.spec.som, horizon_years: sent.horizon_years } } } : old,
       )
-      setSomLocal((cur) => cur ?? som)
     },
   })
 
@@ -254,7 +287,14 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
           ...(send ? { share: s.share, ...(s.rationale.trim() ? { rationale: s.rationale.trim() } : {}) } : {}),
         }
       })
-    sam.mutate(segments)
+    const snapshot = segs.map((s) => ({ ...s, rationale: '' }))
+    sam.mutate(segments, {
+      onSuccess: () => {
+        setSegsLocal(snapshot)
+        setSegsSaved(snapshot)
+        setSamTried(false)
+      },
+    })
   }
 
   const years = Number(som.horizon_years)
@@ -271,19 +311,33 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
     if (somErrors.share) return focusId('som-share-low')
     if (somErrors.conversion) return focusId('som-conv-low')
     if (somErrors.revenue) return focusId('som-rev-low')
-    somM.mutate({ ...som, horizon_years: years, revenue_per_customer: { ...som.revenue_per_customer, currency } })
+    const snapshot = som
+    somM.mutate(
+      { ...som, horizon_years: years, revenue_per_customer: { ...som.revenue_per_customer, currency } },
+      {
+        onSuccess: () => {
+          setSomLocal(snapshot)
+          setSomSaved(snapshot)
+          setSomTried(false)
+        },
+      },
+    )
   }
+  // Errors appear after the first Save press, not while typing.
   const shown = (e: string | null | undefined) => (somTried ? e : undefined)
 
-  const removeAt = (i: number) => {
+  const removeAt = (i: number, viaDialog: boolean) => {
     const next = segs.filter((_, j) => j !== i)
+    // Focus the Dimension of the segment that took its place (the previous one when the last was removed).
+    afterRemove.current = { id: `seg-dim-${Math.max(0, Math.min(i, next.length - 1))}`, viaDialog }
     setSegsLocal(next.length ? next : [newSeg()])
   }
   const askRemove = (i: number) => {
     const s = segs[i]
-    if (!s.values.trim() && isBlank(s.share) && !s.rationale.trim()) removeAt(i)
+    if (!s.values.trim() && isBlank(s.share) && !s.rationale.trim()) removeAt(i, false)
     else setRemoving(i)
   }
+  const removingSeg = useLatestWhileOpen(removing !== null ? (segs[removing] ?? null) : null)
   const allDimensionsUsed = segs.length >= DIMENSIONS.length
 
   return (
@@ -296,164 +350,191 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
           Narrow the market down to the part you can serve (SAM), then to the part you can win (SOM). Saving either form recalculates the results and creates a new revision.
         </p>
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card titleAs="h3" title="SAM segments" description="Who you can serve: filter the market by one or more dimensions.">
-          <form onSubmit={saveSam} noValidate className="space-y-3">
-            {segs.map((s, i) => {
-              const err = samErrors[i] ?? {}
-              const values = parseValues(s.values)
-              const dim = DIMENSIONS.find((d) => d.value === s.dimension)
-              return (
-                <fieldset key={i} className="space-y-3 rounded-md bg-surface-muted p-3">
-                  <legend className="sr-only">Segment {i + 1}</legend>
-                  <div className="flex items-end gap-2">
-                    <Field id={`seg-dim-${i}`} label="Dimension" error={err.dimension} className="w-40 shrink-0">
-                      <Select value={s.dimension} onChange={(e) => setSeg(i, { dimension: e.target.value as Dimension })}>
-                        {DIMENSIONS.map((d) => (
-                          <option key={d.value} value={d.value} disabled={d.value !== s.dimension && segs.some((x) => x.dimension === d.value)}>
-                            {d.label}
-                          </option>
-                        ))}
-                      </Select>
+      {!ready ? (
+        loadError ? (
+          <ErrorState
+            title="Could not load the SAM and SOM settings"
+            error={estimateQ.error ?? assumptionsQ.error}
+            onRetry={() => {
+              void estimateQ.refetch()
+              void assumptionsQ.refetch()
+            }}
+          />
+        ) : (
+          <div role="status" className="grid gap-4 xl:grid-cols-2">
+            <span className="sr-only">Loading SAM and SOM settings…</span>
+            {[0, 1].map((i) => (
+              <div key={i} aria-hidden className="space-y-3 rounded-lg border border-border bg-surface p-4">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-8 w-24" />
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card titleAs="h3" title="SAM segments" description="Who you can serve: filter the market by one or more dimensions.">
+            <form onSubmit={saveSam} noValidate className="space-y-3">
+              <p className="text-sm text-fg-muted">
+                Each segment narrows the market by one dimension. A share is optional: leave it blank to keep the current share. A segment with no share is left out of the SAM calculation, and a rationale is recorded only when you change a share.
+              </p>
+              {segs.map((s, i) => {
+                const err = samErrors[i] ?? {}
+                const values = parseValues(s.values)
+                const dim = DIMENSIONS.find((d) => d.value === s.dimension)
+                return (
+                  <fieldset key={s.id} className="space-y-3 rounded-md bg-surface-muted p-3">
+                    <legend className="sr-only">Segment {i + 1}</legend>
+                    <div className="flex items-end gap-2">
+                      <Field id={`seg-dim-${i}`} label="Dimension" error={err.dimension} className="w-40 shrink-0">
+                        <Select value={s.dimension} onChange={(e) => setSeg(i, { dimension: e.target.value as Dimension })}>
+                          {DIMENSIONS.map((d) => (
+                            <option key={d.value} value={d.value} disabled={d.value !== s.dimension && segs.some((x) => x.dimension === d.value)}>
+                              {d.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <div className="grow" />
+                      <IconButton label={`Remove segment ${i + 1}`} icon={<Trash2 />} onClick={() => askRemove(i)} />
+                    </div>
+                    <Field
+                      id={`seg-val-${i}`}
+                      label="Values"
+                      hint={`Separate values with commas, ${dim?.example.replace('e.g. ', 'for example ') ?? ''}.`}
+                      error={err.values}
+                    >
+                      <Input value={s.values} placeholder={dim?.example} onChange={(e) => setSeg(i, { values: e.target.value })} />
                     </Field>
-                    <div className="grow" />
-                    <IconButton
-                      label={`Remove segment ${i + 1}`}
-                      icon={<Trash2 />}
-                      onClick={() => askRemove(i)}
+                    {values.length > 0 && (
+                      <ul aria-hidden className="-mt-1 flex flex-wrap gap-1">
+                        {values.slice(0, MAX_VALUES).map((v, j) => (
+                          <li key={j} className="max-w-full truncate rounded-sm bg-surface-brand px-1.5 py-0.5 text-xs text-fg">
+                            {v}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <RangeFields
+                      id={`seg-share-${i}`}
+                      label="Share (%)"
+                      suffix="%"
+                      value={s.share}
+                      error={err.share}
+                      onChange={(share) => setSeg(i, { share })}
                     />
-                  </div>
-                  <Field
-                    id={`seg-val-${i}`}
-                    label="Values"
-                    hint={`Separate values with commas, ${dim?.example.replace('e.g. ', 'for example ') ?? ''}.`}
-                    error={err.values}
-                  >
-                    <Input value={s.values} placeholder={dim?.example} onChange={(e) => setSeg(i, { values: e.target.value })} />
-                  </Field>
-                  {values.length > 0 && (
-                    <ul aria-hidden className="-mt-1 flex flex-wrap gap-1">
-                      {values.slice(0, MAX_VALUES).map((v, j) => (
-                        <li key={j} className="max-w-full truncate rounded-sm bg-surface-brand px-1.5 py-0.5 text-xs text-fg">
-                          {v}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <RangeFields
-                    id={`seg-share-${i}`}
-                    label={`Share of the market in this segment (%), segment ${i + 1}`}
-                    hint="Optional. Leave blank to keep the current share. A segment with no share is left out of the SAM calculation."
-                    suffix="%"
-                    value={s.share}
-                    error={err.share}
-                    onChange={(share) => setSeg(i, { share })}
-                  />
-                  <Field
-                    id={`seg-why-${i}`}
-                    label="Rationale"
-                    hint="Optional. Recorded when you change the share."
-                    error={err.rationale}
-                  >
-                    <Textarea rows={2} value={s.rationale} onChange={(e) => setSeg(i, { rationale: e.target.value })} />
-                  </Field>
-                </fieldset>
-              )
-            })}
-            {sam.error && <SaveError error={sam.error} />}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={allDimensionsUsed}
-                title={allDimensionsUsed ? 'Every dimension is already in use' : undefined}
-                onClick={() => {
-                  focusNewSeg.current = true
-                  setSegsLocal([...segs, newSeg(segs)])
-                }}
+                    <Field id={`seg-why-${i}`} label="Rationale" error={err.rationale}>
+                      <Textarea rows={2} value={s.rationale} onChange={(e) => setSeg(i, { rationale: e.target.value })} />
+                    </Field>
+                  </fieldset>
+                )
+              })}
+              {sam.error && <SaveError error={sam.error} />}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={allDimensionsUsed}
+                  title={allDimensionsUsed ? 'Every dimension is already in use' : undefined}
+                  onClick={() => {
+                    focusNewSeg.current = true
+                    setSegsLocal([...segs, newSeg(segs)])
+                  }}
+                >
+                  <Plus aria-hidden />
+                  Add segment
+                </Button>
+                <Button type="submit" size="sm" loading={sam.isPending} disabled={!samDirty}>
+                  Save SAM
+                </Button>
+                {samDirty && !sam.isPending && <Badge tone="warning">Unsaved changes</Badge>}
+              </div>
+            </form>
+          </Card>
+          <Card titleAs="h3" title="SOM settings" description="What you can win: the share you reach, and what each customer is worth.">
+            <form onSubmit={saveSom} className="space-y-4" noValidate>
+              {somIsNew && (
+                <Callout tone="info">This estimate has no saved SOM settings yet. The numbers below are starting points: adjust them, then save.</Callout>
+              )}
+              <Field
+                id="som-years"
+                label="Horizon (years)"
+                hint="How far ahead the share is reached, 1 to 10 years."
+                error={shown(somErrors.horizon)}
+                className="w-40"
               >
-                <Plus aria-hidden />
-                Add segment
-              </Button>
-              <Button type="submit" size="sm" loading={sam.isPending}>
-                Save SAM
-              </Button>
-              {samDirty && !sam.isPending && <Badge tone="warning">Unsaved changes</Badge>}
-            </div>
-          </form>
-        </Card>
-        <Card titleAs="h3" title="SOM settings" description="What you can win: the share you reach, and what each customer is worth.">
-          <form onSubmit={saveSom} className="space-y-4" noValidate>
-            {somIsNew && (
-              <Callout tone="info">This estimate has no saved SOM settings yet. The numbers below are starting points: adjust them, then save.</Callout>
-            )}
-            <Field
-              id="som-years"
-              label="Horizon (years)"
-              hint="How far ahead the share is reached, 1 to 10 years."
-              error={shown(somErrors.horizon)}
-              className="w-40"
-            >
-              <Input
-                type="number"
-                min={1}
-                max={10}
-                step={1}
-                value={som.horizon_years}
-                onChange={(e) => setSomLocal({ ...som, horizon_years: e.target.value })}
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={som.horizon_years}
+                  onChange={(e) => setSomLocal({ ...som, horizon_years: e.target.value })}
+                />
+              </Field>
+              <RangeFields
+                id="som-share"
+                label="Market share (%)"
+                hint="Share of the SAM you can win within the horizon."
+                suffix="%"
+                value={som.share}
+                error={shown(somErrors.share)}
+                onChange={(share) => setSomLocal({ ...som, share })}
               />
-            </Field>
-            <RangeFields
-              id="som-share"
-              label="Market share (%)"
-              hint="Share of the SAM you can win within the horizon."
-              suffix="%"
-              value={som.share}
-              error={shown(somErrors.share)}
-              onChange={(share) => setSomLocal({ ...som, share })}
-            />
-            <RangeFields
-              id="som-conv"
-              label="Conversion rate (%)"
-              hint="Share of reached prospects who become customers."
-              suffix="%"
-              value={som.conversion_rate}
-              error={shown(somErrors.conversion)}
-              onChange={(conversion_rate) => setSomLocal({ ...som, conversion_rate })}
-            />
-            <RangeFields
-              id="som-rev"
-              label={`Revenue per customer (${currency})`}
-              hint="Revenue each customer brings in per year."
-              suffix={currency}
-              value={som.revenue_per_customer}
-              error={shown(somErrors.revenue)}
-              onChange={(revenue_per_customer) => setSomLocal({ ...som, revenue_per_customer })}
-            />
-            {somM.error && <SaveError error={somM.error} />}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" size="sm" loading={somM.isPending}>
-                Save SOM
-              </Button>
-              {somDirty && !somM.isPending && <Badge tone="warning">Unsaved changes</Badge>}
-            </div>
-          </form>
-        </Card>
-      </div>
+              <RangeFields
+                id="som-conv"
+                label="Conversion rate (%)"
+                hint="Share of reached prospects who become customers."
+                suffix="%"
+                value={som.conversion_rate}
+                error={shown(somErrors.conversion)}
+                onChange={(conversion_rate) => setSomLocal({ ...som, conversion_rate })}
+              />
+              <RangeFields
+                id="som-rev"
+                label={`Revenue per customer (${currency})`}
+                hint="Revenue each customer brings in per year."
+                suffix={currency}
+                value={som.revenue_per_customer}
+                error={shown(somErrors.revenue)}
+                onChange={(revenue_per_customer) => setSomLocal({ ...som, revenue_per_customer })}
+              />
+              {somM.error && <SaveError error={somM.error} />}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Never-saved settings can be saved as they stand; otherwise Save waits for a change. */}
+                <Button type="submit" size="sm" loading={somM.isPending} disabled={!somDirty && !somIsNew}>
+                  Save SOM
+                </Button>
+                {somDirty && !somM.isPending && <Badge tone="warning">Unsaved changes</Badge>}
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
         title="Remove this segment?"
         description={
-          removing !== null
-            ? `The ${dimLabel(segs[removing]?.dimension ?? '').toLowerCase()} segment leaves the SAM once you press Save SAM. Nothing changes until then.`
+          removingSeg
+            ? `The ${dimLabel(removingSeg.dimension).toLowerCase()} segment leaves the SAM once you press Save SAM. Nothing changes until then.`
             : ''
         }
         confirmLabel="Remove segment"
         tone="danger"
         onConfirm={() => {
-          if (removing !== null) removeAt(removing)
+          if (removing !== null) removeAt(removing, true)
           setRemoving(null)
+        }}
+        onCloseAutoFocus={(e) => {
+          const target = afterRemove.current
+          if (target?.viaDialog) {
+            afterRemove.current = null
+            e.preventDefault()
+            focusId(target.id)
+          }
         }}
       />
     </section>
@@ -463,7 +544,7 @@ export default function SamSomSettings({ estimateId, currency }: { estimateId: s
 /** Inline, persistent feedback when a save fails (success is confirmed by a toast). */
 function SaveError({ error }: { error: Error }) {
   return (
-    <Callout tone="danger" role="alert" title="Could not save settings.">
+    <Callout tone="danger" role="alert" title="Could not save settings">
       {error.message || 'Please try again.'}
     </Callout>
   )

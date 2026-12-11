@@ -25,9 +25,9 @@ export function Switch({ checked, onCheckedChange, label, disabled, id, classNam
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-label={aria['aria-label']}
-        className="inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-border-strong p-0.5 transition-colors duration-(--motion-fast) disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary"
+        className="inline-flex h-5 w-9 shrink-0 pointer-coarse:h-6 pointer-coarse:w-11 cursor-pointer items-center rounded-full bg-border-strong p-0.5 transition-colors duration-(--motion-fast) disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary"
       >
-        <S.Thumb className="block size-4 rounded-full bg-surface shadow-xs transition-transform duration-(--motion-fast) ease-standard data-[state=checked]:translate-x-4" />
+        <S.Thumb className="block size-4 rounded-full bg-surface shadow-xs transition-transform duration-(--motion-fast) ease-standard pointer-coarse:size-5 data-[state=checked]:translate-x-4 pointer-coarse:data-[state=checked]:translate-x-5" />
       </S.Root>
       {label && (
         <label htmlFor={sid} className={cn('text-sm', disabled ? 'cursor-not-allowed text-fg-subtle' : 'cursor-pointer text-fg')}>

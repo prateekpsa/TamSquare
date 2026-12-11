@@ -216,7 +216,7 @@ class AssumptionProposals(_Strict):
 
 
 class NarrativeDraft(_Strict):
-    """Output of write_report.v1.
+    """Output of write_report.v2.
 
     Numbers appear only as placeholders, validated by apps/agent/citation_validator.py:
       {{result:TAM.base}}  {{result:SAM.low}}  {{fact:<uuid>}}  {{assumption:<key>.base}}

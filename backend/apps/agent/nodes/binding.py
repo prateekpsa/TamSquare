@@ -218,6 +218,18 @@ def _household_rank(currencies: frozenset[str]) -> Rank:
     return rank
 
 
+def buyer_basis(buyers: list[Fact]) -> str | None:
+    """What one buyer is in a bottom-up count: 'persons', 'households' or 'businesses'.
+    The annual spend it is multiplied with must be stated on the same basis."""
+    if not buyers:
+        return None
+    if all(f.unit == "persons" for f in buyers):
+        return "persons"
+    if all("household" in _label(f) for f in buyers):
+        return "households"
+    return "businesses"
+
+
 def _order(f: Fact, rank: int) -> tuple[Any, ...]:
     return (rank, SOURCE_RANK.get(f.source.slug, 9), -f.period_end.toordinal(), str(f.pk))
 
@@ -445,6 +457,7 @@ class _Builder:
         implied_value: str | None = None,
         max_percent: int | None = None,
         min_percent: int | None = None,
+        buyer_basis: str | None = None,
     ) -> dict[str, Any]:
         description: dict[str, Any] = {
             "key": key,
@@ -454,6 +467,8 @@ class _Builder:
             "geography": geography,
             "purpose": purpose,
         }
+        if buyer_basis:
+            description["buyer_basis"] = buyer_basis
         if applies_to:
             description["applies_to"] = applies_to[:400]
         if implied_value:
@@ -557,6 +572,7 @@ class _Builder:
                 geography=geography,
                 applies_to=" + ".join(_magnitude(f) for f in buyers),
                 implied_value=implied,
+                buyer_basis=buyer_basis(buyers),
             ),
             self.slot(
                 f"adoption_share_{g}",

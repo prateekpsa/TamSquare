@@ -1,9 +1,10 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { Inbox, Plus, Search, SearchX, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { listEstimates, type EstimateFilters } from '../../../api/estimates'
-import type { EstimateListItem, EstimateStatus } from '../../../api/types'
+import { errorMessage } from '../../../api/client'
+import type { EstimateListItem, EstimateStatus, ListEnvelope } from '../../../api/types'
 import { usePermissions } from '../../../auth/usePermissions'
 import { GradeBadge, Money, StatusBadge } from '../../../components/data'
 import { PageHeader } from '../../../components/layout/PageHeader'
@@ -25,7 +26,9 @@ import {
   THead,
   Tr,
 } from '../../../components/ui'
-import { formatDate } from '../../../lib/format'
+import { ageHours, formatDate, timeAgo } from '../../../lib/format'
+import { useIsWide } from '../../../lib/media'
+import ConfidentialityBadge from '../components/ConfidentialityBadge'
 import { estimateKeys } from '../queryKeys'
 
 const STATUSES: EstimateStatus[] = ['queued', 'parsing', 'awaiting_confirmation', 'running', 'completed', 'failed', 'cancelled']
@@ -66,34 +69,9 @@ function useNow(ms = 60_000) {
   return now
 }
 
-const TABLE_QUERY = '(min-width: 64rem)'
-const subscribeWide = (cb: () => void) => {
-  if (typeof matchMedia !== 'function') return () => {}
-  const m = matchMedia(TABLE_QUERY)
-  m.addEventListener('change', cb)
-  return () => m.removeEventListener('change', cb)
-}
-/** True when there is room for the table; below that the list becomes cards. Defaults to the table. */
-const useWide = () =>
-  useSyncExternalStore(
-    subscribeWide,
-    () => typeof matchMedia !== 'function' || matchMedia(TABLE_QUERY).matches,
-    () => true,
-  )
-
-const relFmt = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-
 /** "2 days ago" for the last month; null for anything older (show the full date instead). */
 function relativeDate(iso: string, now: number): string | null {
-  const t = new Date(iso).getTime()
-  if (Number.isNaN(t)) return null
-  const sec = Math.round((t - now) / 1000)
-  const abs = Math.abs(sec)
-  if (abs < 45) return 'Just now'
-  if (abs < 3600) return relFmt.format(Math.round(sec / 60), 'minute')
-  if (abs < 86_400) return relFmt.format(Math.round(sec / 3600), 'hour')
-  if (abs < 86_400 * 30) return relFmt.format(Math.round(sec / 86_400), 'day')
-  return null
+  return ageHours(iso, now) > 24 * 30 ? null : timeAgo(iso, now)
 }
 
 function LiveDot() {
@@ -219,7 +197,9 @@ function SkeletonList({ wide }: { wide: boolean }) {
 export default function EstimateListPage() {
   const { has } = usePermissions()
   const navigate = useNavigate()
-  const wide = useWide()
+  // The table needs room; below this width the list becomes cards.
+  const wide = useIsWide('lg')
+  const qc = useQueryClient()
   const now = useNow()
   const [params, setParams] = useSearchParams()
 
@@ -263,7 +243,7 @@ export default function EstimateListPage() {
     return () => clearTimeout(t)
   }, [qInput, q, update])
 
-  const filters: EstimateFilters = { status, mine, q }
+  const filters = useMemo<EstimateFilters>(() => ({ status, mine, q }), [status, mine, q])
   const filtered = !!(status || mine || q)
   const clearFilters = () => {
     pushedQ.current = ''
@@ -277,10 +257,29 @@ export default function EstimateListPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     placeholderData: keepPreviousData,
-    refetchInterval: (qr) => (qr.state.data?.pages.some((p) => p.results.some((e) => LIVE.has(e.status))) ? POLL_MS : false),
   })
   const items = query.data?.pages.flatMap((p) => p.results) ?? []
   const hasLive = items.some((e) => LIVE.has(e.status))
+
+  // While something is running only the first page is polled (an infinite query would refetch every
+  // page that was loaded). Fresh rows are merged into the cached first page by id; the cursors stay as they were.
+  const listKey = useMemo(() => estimateKeys.list(filters), [filters])
+  const head = useQuery({
+    queryKey: [...listKey, 'head'],
+    queryFn: ({ signal }) => listEstimates(filters, null, signal),
+    enabled: hasLive,
+    refetchInterval: POLL_MS,
+  })
+  useEffect(() => {
+    const fresh = head.data
+    if (!fresh) return
+    const byId = new Map(fresh.results.map((e) => [e.id, e]))
+    qc.setQueryData<InfiniteData<ListEnvelope<EstimateListItem>, string | null>>(listKey, (old) => {
+      if (!old?.pages.length) return old
+      const [first, ...rest] = old.pages
+      return { ...old, pages: [{ ...first, results: first.results.map((e) => byId.get(e.id) ?? e) }, ...rest] }
+    })
+  }, [head.data, qc, listKey])
   const stale = query.isPlaceholderData
   const showSkeleton = query.isPending || (stale && items.length === 0)
   const canCreate = has('estimate.create')
@@ -389,10 +388,12 @@ export default function EstimateListPage() {
                   // The link is the one tab stop and the keyboard path; the row click is a bigger target for the mouse.
                   <Tr key={e.id} interactive className="focus-within:bg-surface-muted" onClick={(ev) => openRow(ev, e.id)}>
                     <Td className="min-w-64">
-                      <Link to={`/estimates/${e.id}`} className="line-clamp-2 font-medium text-link hover:text-link-hover">
+                      <Link to={`/estimates/${e.id}`} title={e.question} className="line-clamp-2 font-medium text-link hover:text-link-hover">
                         {e.question}
                       </Link>
-                      <span className="mt-0.5 block text-xs text-fg-muted capitalize">{e.confidentiality}</span>
+                      <div className="mt-1">
+                        <ConfidentialityBadge value={e.confidentiality} />
+                      </div>
                     </Td>
                     <Td numeric>
                       <Headline e={e} />
@@ -419,11 +420,14 @@ export default function EstimateListPage() {
                     {/* The link stretches over the whole card, so the card is one target and one tab stop. */}
                     <Link
                       to={`/estimates/${e.id}`}
+                      title={e.question}
                       className="line-clamp-3 font-medium text-link after:absolute after:inset-0 after:rounded-lg hover:text-link-hover"
                     >
                       {e.question}
                     </Link>
-                    <span className="mt-0.5 block text-xs text-fg-muted capitalize">{e.confidentiality}</span>
+                    <div className="mt-1">
+                      <ConfidentialityBadge value={e.confidentiality} />
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusCell status={e.status} />
@@ -456,7 +460,7 @@ export default function EstimateListPage() {
             </Button>
           }
         >
-          {query.error instanceof Error ? query.error.message : 'Check your connection and try again.'}
+          {errorMessage(query.error)}
         </Callout>
       )}
 

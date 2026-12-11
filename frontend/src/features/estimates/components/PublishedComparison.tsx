@@ -1,11 +1,12 @@
-import { Plus } from 'lucide-react'
+import { FileSearch, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { Estimate, EstimateResult } from '../../../api/types'
 import { usePermissions } from '../../../auth/usePermissions'
 import { toDecimal } from '../../../lib/decimal'
 import { Money, TierBadge } from '../../../components/data'
-import { Badge, Button, Table, TBody, Td, Th, THead, Tr } from '../../../components/ui'
+import { Badge, Button, EmptyState, Table, TBody, Td, Th, THead, Tr } from '../../../components/ui'
 import PublishedFigureForm from '../../published/components/PublishedFigureForm'
+import { humanize } from './valueFormat'
 
 type Comparison = NonNullable<Estimate['published_comparisons']>[number]
 
@@ -19,14 +20,20 @@ function versusTam(value: string, currency: string, tam?: EstimateResult): strin
   return `${pct.isZero() ? '' : pct.isPositive() ? '+' : '−'}${pct.abs().toString()}% vs our TAM`
 }
 
+/** How closely a published figure's scope matches ours, in words. */
+const SCOPE: Record<string, string> = { full: 'Same scope', partial: 'Partly the same scope', none: 'Different scope' }
+const scopeLabel = (match: string) => SCOPE[match] ?? humanize(match)
+
 type Props = {
+  /** The estimate on screen: adding a figure refreshes it so the new row appears. */
+  estimateId: string
   comparisons: Comparison[] | null | undefined
   tam?: EstimateResult
   onOpenFact: (id: string) => void
 }
 
 /** Published market figures next to our TAM. Tier D figures are a cross-check only, never an input. */
-export default function PublishedComparison({ comparisons, tam, onOpenFact }: Props) {
+export default function PublishedComparison({ estimateId, comparisons, tam, onOpenFact }: Props) {
   const { isAdmin, roles } = usePermissions()
   const canAdd = isAdmin || roles.includes('analyst')
   const [adding, setAdding] = useState(false)
@@ -43,9 +50,13 @@ export default function PublishedComparison({ comparisons, tam, onOpenFact }: Pr
           </Button>
         )}
       </div>
-      {canAdd && <PublishedFigureForm open={adding} onOpenChange={setAdding} onCreated={() => setAdding(false)} />}
+      {canAdd && <PublishedFigureForm estimateId={estimateId} open={adding} onOpenChange={setAdding} onCreated={() => setAdding(false)} />}
       {!comparisons?.length ? (
-        <p className="text-sm text-fg-muted">No published figures to compare with.</p>
+        <EmptyState
+          icon={<FileSearch />}
+          title="No published figures yet"
+          description={canAdd ? 'Add a figure from a published report to compare it with this estimate.' : 'Nothing from published reports has been added to compare with this estimate.'}
+        />
       ) : (
         <Table caption="Published figures compared with this estimate" captionHidden>
           <THead>
@@ -57,32 +68,33 @@ export default function PublishedComparison({ comparisons, tam, onOpenFact }: Pr
             </tr>
           </THead>
           <TBody>
-            {comparisons.map((c) => (
-              <Tr key={c.fact_id}>
-                <Td>
-                  <button
-                    type="button"
-                    className="rounded-sm text-left text-link underline underline-offset-2 hover:text-link-hover"
-                    onClick={() => onOpenFact(c.fact_id)}
-                  >
-                    {c.publisher}: {c.title}
-                  </button>
-                </Td>
-                <Td numeric>
-                  <Money value={c.value} currency={c.currency} />
-                  {versusTam(c.value, c.currency, tam) && (
-                    <span className="block text-xs text-fg-muted">{versusTam(c.value, c.currency, tam)}</span>
-                  )}
-                </Td>
-                <Td>
-                  <span className="inline-flex flex-wrap items-center gap-2">
-                    <TierBadge tier={c.tier} />
-                    {c.tier === 'D' && <Badge tone="neutral">cross-check only</Badge>}
-                  </span>
-                </Td>
-                <Td>{c.scope_match}</Td>
-              </Tr>
-            ))}
+            {comparisons.map((c) => {
+              const versus = versusTam(c.value, c.currency, tam)
+              return (
+                <Tr key={c.fact_id}>
+                  <Td>
+                    <button
+                      type="button"
+                      className="rounded-sm text-left text-link underline underline-offset-2 hover:text-link-hover"
+                      onClick={() => onOpenFact(c.fact_id)}
+                    >
+                      {c.publisher}: {c.title}
+                    </button>
+                  </Td>
+                  <Td numeric>
+                    <Money value={c.value} currency={c.currency} />
+                    {versus && <span className="block text-xs text-fg-muted">{versus}</span>}
+                  </Td>
+                  <Td>
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <TierBadge tier={c.tier} />
+                      {c.tier === 'D' && <Badge tone="neutral">Cross-check only</Badge>}
+                    </span>
+                  </Td>
+                  <Td>{scopeLabel(c.scope_match)}</Td>
+                </Tr>
+              )
+            })}
           </TBody>
         </Table>
       )}

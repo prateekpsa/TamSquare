@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
@@ -299,9 +300,52 @@ def estimate_detail(estimate: Estimate) -> dict[str, Any]:
     }
 
 
-def code_mapping_payload(mapping: CodeMapping) -> dict[str, Any]:
-    code = mapping.industry_code
+def code_roles(estimate: Estimate, mappings: Sequence[CodeMapping]) -> dict[str, Any]:
+    """What the code mapper decided about each proposed code, read once per estimate: the buyer
+    or seller role per geography (map_codes step), the value-chain stage of each seller code
+    (Estimate.spec) and the seller codes of each geography. Nothing new is stored: it is read
+    back from those records."""
+    step = estimate.steps.filter(step="map_codes", status="succeeded").order_by("-id").first()
+    geographies = ((step.detail or {}).get("geographies") or {}) if step else {}
+    spec = estimate.spec if isinstance(estimate.spec, dict) else {}
+    sellers: dict[str, list[tuple[str, str]]] = {}
+    for m in mappings:
+        role = ((geographies.get(m.geography) or {}).get("roles") or {}).get(m.industry_code.code)
+        if role == "seller":
+            sellers.setdefault(m.geography, []).append(
+                (m.industry_code.code, m.industry_code.title)
+            )
     return {
+        "geographies": geographies,
+        "stages": spec.get("seller_stages") or {},
+        "sellers": sellers,
+    }
+
+
+def _explain(role: str | None, stage: str | None, counted: bool | None) -> str:
+    if role == "buyer":
+        return (
+            "Buyer industry: the businesses that buy the product. Its establishment count or "
+            "revenue sizes the demand."
+        )
+    if role == "seller" and counted is False:
+        return (
+            f"Seller industry at the {stage} stage. Not counted in the supply-side method: a "
+            "code that makes the product covers the same goods, so adding its revenue would "
+            "count the same value twice."
+        )
+    if role == "seller":
+        what = "makes the product" if stage in (None, "producer", "unspecified") else f"{stage}"
+        return f"Seller industry ({what}): its revenue feeds the supply-side method."
+    return "Added by you: used as given, with no buyer or seller role from the code mapper."
+
+
+def code_mapping_payload(
+    mapping: CodeMapping, roles: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """`roles` (from code_roles) adds why the code was proposed: role, stage, counted, why."""
+    code = mapping.industry_code
+    payload = {
         "id": str(mapping.pk),
         "geography": mapping.geography,
         "system": code.system.slug,
@@ -314,6 +358,35 @@ def code_mapping_payload(mapping: CodeMapping) -> dict[str, Any]:
         ),
         "proposed_by": mapping.proposed_by,
         "confirmed": mapping.confirmed,
+    }
+    if roles is not None:
+        payload.update(_role_fields(mapping, roles))
+    return payload
+
+
+def _role_fields(mapping: CodeMapping, roles: dict[str, Any]) -> dict[str, Any]:
+    from apps.agent.nodes import value_chain
+
+    code = mapping.industry_code
+    geo = (roles["geographies"].get(mapping.geography) or {}).get("roles") or {}
+    role = geo.get(code.code)
+    stage: str | None = None
+    counted: bool | None = None
+    if role == "seller":
+        stage = value_chain.stage_of(
+            roles["stages"], mapping.geography, code.code, code.title
+        ).stage
+        siblings = [
+            value_chain.stage_of(roles["stages"], mapping.geography, c, t)
+            for c, t in roles["sellers"].get(mapping.geography, [])
+        ]
+        kept, _, _ = value_chain.one_stage(siblings)
+        counted = any(k.code == code.code for k in kept) if siblings else True
+    return {
+        "role": role,
+        "stage": stage,
+        "counted": counted,
+        "why": _explain(role, stage, counted),
     }
 
 

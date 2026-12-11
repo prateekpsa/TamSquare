@@ -7,14 +7,15 @@ export const DropdownMenu = M.Root
 export const DropdownMenuTrigger = M.Trigger
 export const DropdownMenuGroup = M.Group
 
-export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', ...props }: ComponentProps<typeof M.Content>) {
+export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', collisionPadding = 8, ...props }: ComponentProps<typeof M.Content>) {
   return (
     <M.Portal>
       <M.Content
         sideOffset={sideOffset}
         align={align}
+        collisionPadding={collisionPadding}
         className={cn(
-          'z-(--z-dropdown) min-w-48 rounded-md border border-border bg-surface p-1 text-sm text-fg shadow-lg animate-fade-in',
+          'z-(--z-popover) max-h-(--radix-dropdown-menu-content-available-height) min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-md border border-border bg-surface p-1 text-sm text-fg shadow-lg animate-fade-in data-[state=closed]:animate-fade-out',
           className,
         )}
         {...props}
@@ -37,7 +38,7 @@ export function DropdownMenuItem({ className, tone = 'default', ...props }: Comp
 }
 
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof M.Label>) {
-  return <M.Label className={cn('px-2 py-1.5 text-xs text-fg-subtle', className)} {...props} />
+  return <M.Label className={cn('px-2 py-1.5 text-xs text-fg-muted', className)} {...props} />
 }
 
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof M.Separator>) {

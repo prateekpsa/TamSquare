@@ -58,7 +58,7 @@ from apps.calc.persist import LineageWriter, assumption_value, fact_value, new_r
 from apps.calc.triangulate import InsufficientEvidence, MethodOutcome, Triangulation, triangulate
 from apps.calc.values import CalcValue
 from apps.estimates.models import CodeMapping, Estimate, EstimateResult, SamSegment, SomSetting
-from apps.ledger.models import Assumption, AssumptionOrigin, Fact, FactStatus
+from apps.ledger.models import Assumption, Fact, FactStatus
 from core.models import Method
 
 DEFAULT_SOM_HORIZON = 3
@@ -458,9 +458,13 @@ def _central_node(ctx: _Context, m: _Measure) -> NodeResult:
     return ctx.add(node)
 
 
-def _triangulate(m: _Measure, target_year: int) -> Triangulation:
+def _triangulate(
+    m: _Measure, target_year: int, priors: Mapping[str, Sequence[str]] | None = None
+) -> Triangulation:
+    """Methods that rest on an unanchored prior are down-weighted (triangulate.py); the weights
+    are what _central_node records in the blend node, so lineage recomputes the same value."""
     outcomes = [MethodOutcome(r.method, r.node) for r in m.runs if r.node is not None]
-    m.triangulation = triangulate(outcomes, target_year)
+    m.triangulation = triangulate(outcomes, target_year, unanchored=set(priors or {}))
     return m.triangulation
 
 
@@ -629,12 +633,12 @@ def _finish_derived(
     problems.extend(r.note for r in runs if r.node is None and r.note)
     if not any(r.node for r in runs):
         return m
+    priors = _priors(ctx, runs)
     try:
-        tri = _triangulate(m, _target_year(ctx.estimate))
+        tri = _triangulate(m, _target_year(ctx.estimate), priors)
     except InsufficientEvidence as exc:
         problems.append(f"{measure}: {exc}")
         return m
-    priors = _priors(ctx, runs)
     if parent is not None and parent.grade is not None:
         m.grade = _derived_grade(tri, parent.measure, parent.grade, priors)
     else:
@@ -653,19 +657,17 @@ def _target_year(estimate: Estimate) -> int:
 
 
 def _priors(ctx: _Context, runs: list[_MethodRun]) -> dict[str, list[str]]:
-    """Method → labels of the agent-proposed assumptions it uses that no fact supports (guesses
-    the user has not replaced): the grade counts such a method as no better than tier C."""
+    """Method → labels of the assumptions it uses that no fact supports: guesses, whoever typed
+    them. The grade counts such a method as no better than tier C. An edit by a user changes the
+    number, not the evidence: only a supporting fact anchors an assumption, so editing a share
+    and writing a rationale does not lift the grade."""
     priors: dict[str, list[str]] = {}
     for run in runs:
         if run.node is None:
             continue
         for ref in sorted(_assumptions_used(run.node, ctx.nodes)):
             a = ctx.by_id.get(ref)
-            if (
-                a is not None
-                and a.origin == AssumptionOrigin.AGENT
-                and not a.supporting_facts.exists()
-            ):
+            if a is not None and not a.supporting_facts.exists():
                 priors.setdefault(run.method, []).append(a.key)
     return priors
 
@@ -813,7 +815,8 @@ def run_calculation(estimate: Estimate) -> CalculationOutcome:
         )
     tam = _Measure("TAM", tam_runs)
     # InsufficientEvidence propagates: every computed method relies on tier D evidence.
-    tam.grade = grade(_triangulate(tam, _target_year(estimate)), _priors(ctx, tam.runs))
+    tam_priors = _priors(ctx, tam.runs)
+    tam.grade = grade(_triangulate(tam, _target_year(estimate), tam_priors), tam_priors)
     measures = [tam]
 
     sam = _sam(ctx, plan, tam, problems)

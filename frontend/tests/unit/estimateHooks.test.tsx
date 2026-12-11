@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '../../src/api/client'
 import type { Estimate } from '../../src/api/types'
 import { estimateKey, NARRATIVE_POLL_LIMIT_MS, useApplyRevision, useEstimate } from '../../src/features/estimates/hooks/useEstimate'
+import { publishStreamMode } from '../../src/features/estimates/hooks/streamState'
 
 vi.mock('../../src/api/client', async (orig) => ({
   ...(await orig<typeof import('../../src/api/client')>()),
@@ -70,5 +71,46 @@ describe('useEstimate narrative polling (F7)', () => {
     renderHook(() => useEstimate('e1'), { wrapper })
     await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useEstimate polling while a run is active', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => {
+    publishStreamMode('e1', null)
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+  const running = () => base({ status: 'running', narrative: null })
+
+  it('polls every few seconds when there is no progress stream', async () => {
+    const { wrapper } = setup()
+    fetchMock.mockResolvedValue(running())
+    renderHook(() => useEstimate('e1'), { wrapper })
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_000) })
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('does not poll while the live connection is up, and resumes when it drops', async () => {
+    const { wrapper } = setup()
+    fetchMock.mockResolvedValue(running())
+    renderHook(() => useEstimate('e1'), { wrapper })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    act(() => publishStreamMode('e1', 'live'))
+    const calls = fetchMock.mock.calls.length
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+    expect(fetchMock.mock.calls.length).toBe(calls)
+
+    // The stream went away (or fell back to polling elsewhere is covered by its own hook): this hook polls again.
+    act(() => publishStreamMode('e1', 'connecting'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_000) })
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(calls)
+  })
+
+  it('returns only the fields the page reads', () => {
+    const { wrapper } = setup()
+    fetchMock.mockResolvedValue(base())
+    const { result } = renderHook(() => useEstimate('e1'), { wrapper })
+    expect(Object.keys(result.current).sort()).toEqual(['data', 'error', 'isError', 'isPending', 'narrativeGaveUp', 'refetch'])
   })
 })

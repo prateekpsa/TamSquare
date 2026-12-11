@@ -210,6 +210,7 @@ class BaseConnector(ABC):
                     per_second=self.source.rate_limit_per_second,
                     per_day=self.source.rate_limit_per_day,
                 ),
+                cache_responses=True,  # still off unless SOURCE_RESPONSE_CACHE_TTL_SECONDS > 0
             )
         return self._client
 

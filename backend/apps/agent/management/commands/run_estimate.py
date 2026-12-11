@@ -16,7 +16,13 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from apps.agent.management.commands.run_evaluation import eval_user, lineage_metrics, money
+from apps.agent.management.commands.run_evaluation import (
+    FRESH_HELP,
+    apply_fresh,
+    eval_user,
+    lineage_metrics,
+    money,
+)
 from apps.calc.lineage import verify_lineage
 from apps.estimates.models import Estimate
 from apps.estimates.narrative import narrative_html
@@ -35,10 +41,13 @@ class Command(BaseCommand):
             default="internal",
         )
         parser.add_argument("--resume", default=None, metavar="ESTIMATE_ID")
+        parser.add_argument("--fresh", action="store_true", help=FRESH_HELP)
 
     def handle(self, *args: Any, **options: Any) -> None:
         from apps.agent.tasks import run_graph
 
+        if options["fresh"]:
+            apply_fresh()
         if options["resume"]:
             estimate = Estimate.objects.get(pk=options["resume"])
             run_graph(str(estimate.pk), auto_confirm=options["auto_confirm"], resume=True)

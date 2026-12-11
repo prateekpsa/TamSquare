@@ -1,18 +1,23 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { memo, useCallback, useId, useMemo, useState, type ReactNode } from 'react'
+import { getFact } from '../../../api/facts'
 import { getCalcNode, getEstimate, getMethodTree, getAssumptions } from '../../../api/results'
-import type { CalcNode, MethodInput, MethodTree as MethodTreeData, Range } from '../../../api/types'
+import type { CalcNode, Fact, MethodInput, MethodTree as MethodTreeData, Range } from '../../../api/types'
 import { GradeBadge, TierBadge } from '../../../components/data'
 import { Badge, Button, Callout, Card, Spinner, cn, type BadgeTone } from '../../../components/ui'
 import { assumptionsKey } from '../hooks/useUpdateAssumption'
 import { estimateKey } from '../hooks/useEstimate'
+import { collectFactInputs } from './factInputs'
 import { RangeStrip } from './RangeStrip'
-import { formatPlain, formatUnitValue, formatWeight, humanize, prettyFormula, type UnitSpec } from './valueFormat'
+import { formatUnitValue, formatWeight, humanize, prettyFormula, type UnitSpec } from './valueFormat'
 
 type Ctx = { estimateId: string; onOpenFact: (id: string) => void; onOpenAssumption: (id: string) => void }
-/** Ctx plus what the whole tree shares: expand/collapse-all state and how to read each assumption's unit. */
-type Env = Ctx & { epoch: number; allOpen: boolean; units: Map<string, UnitSpec> }
+/** Ctx plus what the whole tree shares: expand/collapse-all state and how to read each assumption's and fact's unit. */
+type Env = Ctx & { epoch: number; allOpen: boolean; units: Map<string, UnitSpec>; factUnits: Map<string, UnitSpec> }
+
+/** Levels that start open: the result and its direct inputs. Deeper ones open on demand. */
+const OPEN_LEVELS = 2
 
 const MEASURE_NAMES: Record<string, string> = {
   TAM: 'Total addressable market',
@@ -47,10 +52,10 @@ function Formula({ children, raw }: { children: ReactNode; raw?: string }) {
 }
 
 function RoleLabel({ role }: { role: string }) {
-  return <span className="min-w-20 shrink-0 text-xs font-medium tracking-wide text-fg-subtle uppercase">{role.replace(/_/g, ' ')}</span>
+  return <span className="min-w-20 shrink-0 text-xs font-medium text-fg-subtle">{humanize(role)}</span>
 }
 
-function TruncatedNode({ input, env }: { input: MethodInput; env: Env }) {
+function TruncatedNode({ input, env, depth }: { input: MethodInput; env: Env; depth: number }) {
   const [open, setOpen] = useState(false)
   const q = useQuery({
     queryKey: ['calc-node', env.estimateId, input.id],
@@ -79,10 +84,10 @@ function TruncatedNode({ input, env }: { input: MethodInput; env: Env }) {
         </Button>
       </span>
     )
-  return <NodeView node={q.data} env={env} />
+  return <NodeView node={q.data} env={env} depth={depth} />
 }
 
-function InputView({ input, env }: { input: MethodInput; env: Env }) {
+const InputView = memo(function InputView({ input, env, depth }: { input: MethodInput; env: Env; depth: number }) {
   if (input.kind === 'fact')
     return (
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -92,7 +97,7 @@ function InputView({ input, env }: { input: MethodInput; env: Env }) {
         </button>
         {input.value && (
           <span data-numeric className="font-medium text-fg" title="Value as sourced">
-            {formatPlain(input.value)}
+            {formatUnitValue(input.value, env.factUnits.get(input.id))}
           </span>
         )}
         {input.tier && <TierBadge tier={input.tier} />}
@@ -111,18 +116,18 @@ function InputView({ input, env }: { input: MethodInput; env: Env }) {
       </span>
     )
   }
-  if (input.node && !input.node.truncated) return <NodeView node={input.node} env={env} />
+  if (input.node && !input.node.truncated) return <NodeView node={input.node} env={env} depth={depth} />
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <RoleLabel role={input.role} />
-      <TruncatedNode input={input} env={env} />
+      <TruncatedNode input={input} env={env} depth={depth} />
     </span>
   )
-}
+})
 
 /** A calculation node: a disclosure button (aria-expanded) over a nested list of its inputs. */
-function NodeView({ node, env, showRange = true }: { node: CalcNode; env: Env; showRange?: boolean }) {
-  const [open, setOpen] = useState(true)
+const NodeView = memo(function NodeView({ node, env, depth, showRange = true }: { node: CalcNode; env: Env; depth: number; showRange?: boolean }) {
+  const [open, setOpen] = useState(depth < OPEN_LEVELS)
   // "Expand all" / "Collapse all" bump the epoch; adopt the new state once per bump (during render, no effect needed).
   const [seenEpoch, setSeenEpoch] = useState(env.epoch)
   if (seenEpoch !== env.epoch) {
@@ -150,13 +155,13 @@ function NodeView({ node, env, showRange = true }: { node: CalcNode; env: Env; s
         {open &&
           node.inputs.map((i) => (
             <li key={`${i.kind}-${i.id}-${i.role}`}>
-              <InputView input={i} env={env} />
+              <InputView input={i} env={env} depth={depth + 1} />
             </li>
           ))}
       </ul>
     </div>
   )
-}
+})
 
 const sameRange = (a: Range, b: Range) => a.low === b.low && a.base === b.base && a.high === b.high
 
@@ -172,6 +177,33 @@ function useAssumptionUnits(estimateId: string) {
     if (Array.isArray(q.data)) for (const a of q.data) m.set(a.id, { unit: a.unit, currency: (a as { currency?: string | null }).currency })
     return m
   }, [q.data])
+}
+
+/**
+ * Unit and currency of each fact the tree uses, so "2400000" reads "2,400,000 enterprises" or "USD 600".
+ * The same per-fact query the source ledger and the fact drawer use (cached for five minutes);
+ * values show without a unit until it arrives.
+ */
+function useFactUnits(tree: MethodTreeData | undefined) {
+  const ids = useMemo(() => (tree ? collectFactInputs(tree).map((f) => f.id) : []), [tree])
+  const combine = useCallback(
+    (results: UseQueryResult<Fact>[]) => {
+      const m = new Map<string, UnitSpec>()
+      results.forEach((r, i) => {
+        if (r.data && typeof r.data === 'object') m.set(ids[i], { unit: r.data.unit, currency: r.data.currency })
+      })
+      return m
+    },
+    [ids],
+  )
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['fact', id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => getFact(id, signal),
+      staleTime: 5 * 60_000,
+    })),
+    combine,
+  })
 }
 
 /** Currency per measure, read from the estimate the detail page already loaded (no extra request). */
@@ -192,9 +224,15 @@ export default function MethodTree({ revision, ...ctx }: Ctx & { revision?: numb
     queryFn: ({ signal }) => getMethodTree(ctx.estimateId, revision, signal),
   })
   const units = useAssumptionUnits(ctx.estimateId)
+  const factUnits = useFactUnits(q.data)
   const currencyOf = useMeasureCurrencies(ctx.estimateId)
   const [view, setView] = useState({ epoch: 0, allOpen: true })
-  const env: Env = { ...ctx, units, ...view }
+  const { estimateId, onOpenFact, onOpenAssumption } = ctx
+  // One stable object, so the memoised tree nodes only re-render when something they show has changed.
+  const env = useMemo<Env>(
+    () => ({ estimateId, onOpenFact, onOpenAssumption, units, factUnits, ...view }),
+    [estimateId, onOpenFact, onOpenAssumption, units, factUnits, view],
+  )
   const setAll = (allOpen: boolean) => setView((v) => ({ epoch: v.epoch + 1, allOpen }))
   return (
     <section aria-labelledby="mt-h" className="space-y-4">
@@ -231,7 +269,7 @@ export default function MethodTree({ revision, ...ctx }: Ctx & { revision?: numb
           role="alert"
           action={
             <Button variant="secondary" size="sm" onClick={() => q.refetch()}>
-              Retry
+              Try again
             </Button>
           }
         >
@@ -277,7 +315,7 @@ export default function MethodTree({ revision, ...ctx }: Ctx & { revision?: numb
                         </div>
                         {me.range && <RangeStrip range={me.range} format={money} variant="tiles" className="mb-3 max-w-md" />}
                         {me.root ? (
-                          <NodeView node={me.root} env={env} showRange={!me.range || !sameRange(me.range, me.root.range)} />
+                          <NodeView node={me.root} env={env} depth={0} showRange={!me.range || !sameRange(me.range, me.root.range)} />
                         ) : (
                           <p className="text-sm text-fg-muted">
                             No calculation detail for this method.

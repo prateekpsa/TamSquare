@@ -1,7 +1,6 @@
 import { CheckCircle2, ListChecks, Search, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { toast } from 'sonner'
 import { ApiError } from '../../../api/client'
 import { createEstimate } from '../../../api/estimates'
 import { usePermissions } from '../../../auth/usePermissions'
@@ -56,19 +55,19 @@ export default function NewEstimatePage() {
       navigate(`/estimates/${created.id}`)
     } catch (e) {
       if (e instanceof ApiError && e.status < 500) keyRef.current = null
-      const msg = errorMessage(e)
-      setError(msg)
-      toast.error(msg)
+      // Shown inline beside the Send button; a toast as well would say it twice.
+      setError(errorMessage(e))
     }
   }
 
   return (
-    <div>
+    // Header and form share one column, so their left edges line up.
+    <div className="mx-auto w-full max-w-dialog-wide">
       <PageHeader
         title="New estimate"
         description="Ask a market-sizing question: the product, who buys it, where, and the year. I will propose industry codes for you to confirm, then build a traceable TAM, SAM and SOM."
       />
-      <div className="mx-auto w-full max-w-dialog-wide space-y-6">
+      <div className="space-y-6">
         <Card className="p-4 sm:p-6">
           {has('estimate.create') ? (
             <QuestionForm onSubmit={submit} error={error} draftKey={QUESTION_DRAFT_KEY} autoFocus />

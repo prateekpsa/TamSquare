@@ -31,10 +31,12 @@ import {
 } from '../../../components/ui'
 import { formatPercent, toDecimal } from '../../../lib/decimal'
 import { estimateKeys } from '../queryKeys'
+import { CodeRole, type CodeRoleInfo } from './CodeRole'
 
-type Row = ConfirmMapping & { title: string; confidence?: string }
+type Row = ConfirmMapping & { title: string; confidence?: string } & CodeRoleInfo
 const key = (r: { geography: string; system: string; code: string }) => `${r.geography}|${r.system}|${r.code}`
 
+const SEARCH_ID = 'code-search'
 const TITLE = 'Confirm industry codes'
 const DESCRIPTION =
   'Check the codes proposed for each geography. Mark a code as niche when only part of the industry is in scope; a niche-share assumption is then added.'
@@ -49,6 +51,18 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const hintId = useId()
+  // The key of the row whose Remove button should take focus once the removed row is gone.
+  const focusAfter = useRef<string | 'search' | null>(null)
+  useEffect(() => {
+    const target = focusAfter.current
+    if (!target) return
+    focusAfter.current = null
+    const el =
+      target === 'search'
+        ? document.getElementById(SEARCH_ID)
+        : document.querySelector<HTMLElement>(`[data-remove-key="${CSS.escape(target)}"]`)
+    el?.focus()
+  }, [rows])
 
   // Local edits start from the proposals; later refetches do not overwrite them.
   const proposed = useMemo<Row[]>(
@@ -60,6 +74,10 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
         title: m.title,
         is_niche: m.is_niche,
         confidence: m.confidence,
+        role: m.role,
+        stage: m.stage,
+        counted: m.counted,
+        why: m.why,
       })),
     [mappings.data],
   )
@@ -82,7 +100,11 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
     const index = list.findIndex((r) => key(r) === k)
     const removed = list[index]
     if (!removed) return
-    setRows(list.filter((r) => key(r) !== k))
+    const rest = list.filter((r) => key(r) !== k)
+    // Focus the row that moved into this place (the one before it when the last was removed), or the search box.
+    const neighbour = rest[Math.min(index, rest.length - 1)]
+    focusAfter.current = neighbour ? key(neighbour) : 'search'
+    setRows(rest)
     // Undo puts the code back where it was; the toast outlives the row's remove button.
     toast(`Removed ${removed.code}`, {
       action: {
@@ -129,7 +151,8 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
 
   return (
     <Card title={TITLE} description={DESCRIPTION}>
-      <div className="space-y-4">
+      {/* A disabled fieldset stops every control inside while the codes are being confirmed. */}
+      <fieldset disabled={submitting} className="m-0 min-w-0 space-y-4 border-0 p-0">
         {list.length === 0 ? (
           <EmptyState
             title="No codes selected"
@@ -170,7 +193,10 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
                       {r.geography} · {r.system}
                     </span>
                   </Td>
-                  <Td>{r.title}</Td>
+                  <Td>
+                    {r.title}
+                    <CodeRole role={r.role} stage={r.stage} counted={r.counted} why={r.why} />
+                  </Td>
                   <Td className="text-xs whitespace-nowrap text-fg-muted max-sm:hidden">{r.system}</Td>
                   <Td>{r.confidence ? <ConfidenceMeter value={r.confidence} /> : <Badge tone="info">Added</Badge>}</Td>
                   <Td>
@@ -180,7 +206,8 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
                         checked={r.is_niche}
                         onCheckedChange={(checked) => update(key(r), { is_niche: checked })}
                       />
-                      <span aria-hidden className="text-xs text-fg-muted">
+                      {/* Phones: the switch alone; the label stays available to screen readers. */}
+                      <span aria-hidden className="text-xs text-fg-muted max-sm:sr-only">
                         {r.is_niche ? 'Part of industry' : 'Whole industry'}
                       </span>
                     </span>
@@ -188,6 +215,7 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
                   <Td className="text-right">
                     <IconButton
                       size="sm"
+                      data-remove-key={key(r)}
                       label={`Remove ${r.code}`}
                       icon={<Trash2 />}
                       onClick={() => remove(key(r))}
@@ -200,7 +228,7 @@ export function CodeConfirmation({ estimateId, onConfirmed }: { estimateId: stri
         )}
 
         <CodeSearch geographies={[...systems.keys()]} systems={systems} selected={selected} onAdd={add} />
-      </div>
+      </fieldset>
 
       {/* Confirm bar: stays in view at the bottom of the viewport while the card scrolls. */}
       <div className="sticky bottom-0 z-(--z-sticky) -mx-4 mt-4 -mb-4 space-y-3 rounded-b-lg border-t border-border bg-surface px-4 py-3">
@@ -279,7 +307,7 @@ function ConfidenceMeter({ value }: { value: string }) {
   const level = confidenceLevel(v)
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
-      <span aria-hidden className="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-bg">
+      <span aria-hidden className="block h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-bg max-sm:hidden">
         <span
           className={cn(
             'block h-full rounded-full',
@@ -288,8 +316,8 @@ function ConfidenceMeter({ value }: { value: string }) {
           )}
         />
       </span>
-      <span className="text-sm tabular-nums text-fg">{formatPercent(value, 0)}</span>
-      <span className="text-xs text-fg-muted">{level}</span>
+      <span className="text-sm tabular-nums text-fg max-sm:sr-only">{formatPercent(value, 0)}</span>
+      <span className="text-xs text-fg-muted max-sm:text-sm max-sm:text-fg">{level}</span>
     </div>
   )
 }
@@ -380,6 +408,7 @@ function CodeSearch({
             <div ref={anchorRef} className="relative min-w-0 flex-1">
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" />
               <Input
+                id={SEARCH_ID}
                 type="search"
                 role="combobox"
                 aria-label="Search industry codes"

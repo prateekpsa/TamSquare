@@ -1,4 +1,5 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { memo } from 'react'
 import { IconButton } from '../ui/IconButton'
 import { cn } from '../ui/cn'
 import { Tooltip } from '../ui/Tooltip'
@@ -9,11 +10,11 @@ import { NavList } from './NavList'
  * The outer column stretches the full page height (so the white panel and its rule never end
  * mid-page); the nav inside it sticks under the top bar and scrolls on its own if it is too tall.
  */
-export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle(): void }) {
+export const Sidebar = memo(function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle(): void }) {
   return (
     <div
       className={cn(
-        'hidden shrink-0 border-r border-border bg-surface transition-all duration-(--motion-base) ease-standard lg:block',
+        'hidden shrink-0 border-r border-border bg-surface transition-width duration-(--motion-base) ease-standard lg:block',
         collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
       )}
     >
@@ -34,4 +35,4 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle(
       </nav>
     </div>
   )
-}
+})

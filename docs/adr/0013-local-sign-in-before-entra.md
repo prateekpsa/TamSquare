@@ -25,7 +25,8 @@ The web app uses local email + password sign-in for now. Entra ID is added later
 - A failed sign-in (unknown email, wrong password or inactive user) returns `401` with one
   generic message and is audited as `auth.login_failed`. The auth endpoints are throttled at
   30/minute per client IP.
-- There is no self-registration. An admin creates or updates users with
+- There is no self-registration. An admin creates, deactivates and changes the role of users in
+  the web app (Admin → Users, `api_contracts.md` §9.1), or creates or updates them with
   `python manage.py create_local_user --email ... --name ... --role viewer|analyst|admin`. The
   password is read from a prompt, or from `TAMSQUARE_NEW_USER_PASSWORD` for scripts, never from
   the command line.

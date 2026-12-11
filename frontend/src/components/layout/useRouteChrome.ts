@@ -9,6 +9,7 @@ export function routeTitle(pathname: string): string {
   if (pathname.startsWith('/estimates/')) return 'Estimate'
   if (pathname.startsWith('/sources')) return 'Sources'
   if (pathname.startsWith('/admin/audit')) return 'Audit log'
+  if (pathname.startsWith('/admin/users')) return 'Users'
   return 'Page not found'
 }
 

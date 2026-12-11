@@ -22,7 +22,8 @@ export function TierBadge({ tier, className }: { tier: Tier; className?: string 
       )}
     >
       Tier {tier}
-      <span className="sr-only"> ({text})</span>
+      {/* The meaning only: "Tier A" is already the visible text, so do not read it twice. */}
+      <span className="sr-only"> ({text.replace(/^Tier [A-Z]:\s*/, '')})</span>
     </span>
   )
 }

@@ -1,18 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { getAssumptions } from '../../../api/results'
-import { formatNumber } from '../../../lib/decimal'
-import { Table, TBody, Td, Th, THead, Tr } from '../../../components/ui'
+import { Button, Callout, Skeleton, Table, TBody, Td, Th, THead, Tr } from '../../../components/ui'
 import { assumptionsKey } from '../hooks/useUpdateAssumption'
-
-/** Grouped, no trailing zeros: "1200000.000000" → "1,200,000", "0.350000" → "0.35". */
-const trim = (v: string) => {
-  const n = formatNumber(v, 4)
-  return n.includes('.') ? n.replace(/\.?0+$/, '') : n
-}
-const withUnit = (v: string, unit: string) => (unit === 'percent' ? `${trim(v)}%` : unit ? `${trim(v)} ${unit}` : trim(v))
-/** "25–50%": the unit is said once at the end for percentages. */
-const spanOf = (low: string, high: string, unit: string) =>
-  unit === 'percent' ? `${trim(low)}–${trim(high)}%` : `${withUnit(low, unit)}–${withUnit(high, unit)}`
+import { formatUnitRange, formatUnitValue } from './valueFormat'
 
 /**
  * Read-only summary of the assumptions on the Overview tab. Shares the AssumptionEditor query,
@@ -20,7 +10,40 @@ const spanOf = (low: string, high: string, unit: string) =>
  */
 export default function KeyAssumptions({ estimateId, onOpen }: { estimateId: string; onOpen: (id: string) => void }) {
   const q = useQuery({ queryKey: assumptionsKey(estimateId), queryFn: ({ signal }) => getAssumptions(estimateId, signal) })
-  if (!q.data?.length) return null
+  if (q.isPending)
+    return (
+      <section aria-labelledby="key-assumptions-h" className="space-y-3">
+        <h2 id="key-assumptions-h" className="text-lg">
+          Key assumptions
+        </h2>
+        <div role="status" className="space-y-2 rounded-lg border border-border bg-surface p-4">
+          <span className="sr-only">Loading key assumptions…</span>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-5" />
+          ))}
+        </div>
+      </section>
+    )
+  if (q.isError)
+    return (
+      <section aria-labelledby="key-assumptions-h" className="space-y-3">
+        <h2 id="key-assumptions-h" className="text-lg">
+          Key assumptions
+        </h2>
+        <Callout
+          tone="danger"
+          role="alert"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void q.refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          Could not load the assumptions.
+        </Callout>
+      </section>
+    )
+  if (!q.data.length) return null
   return (
     <section aria-labelledby="key-assumptions-h" className="space-y-3">
       <h2 id="key-assumptions-h" className="text-lg">
@@ -35,23 +58,26 @@ export default function KeyAssumptions({ estimateId, onOpen }: { estimateId: str
           </tr>
         </THead>
         <TBody>
-          {q.data.map((a) => (
-            <Tr key={a.id}>
-              <Td>
-                <button
-                  type="button"
-                  className="rounded-sm text-left text-link underline underline-offset-2 hover:text-link-hover"
-                  onClick={() => onOpen(a.id)}
-                >
-                  {a.label}
-                </button>
-              </Td>
-              <Td numeric>{withUnit(a.range.base, a.unit)}</Td>
-              <Td numeric className="text-fg-muted">
-                {spanOf(a.range.low, a.range.high, a.unit)}
-              </Td>
-            </Tr>
-          ))}
+          {q.data.map((a) => {
+            const spec = { unit: a.unit, currency: a.currency }
+            return (
+              <Tr key={a.id}>
+                <Td>
+                  <button
+                    type="button"
+                    className="rounded-sm text-left text-link underline underline-offset-2 hover:text-link-hover"
+                    onClick={() => onOpen(a.id)}
+                  >
+                    {a.label}
+                  </button>
+                </Td>
+                <Td numeric>{formatUnitValue(a.range.base, spec)}</Td>
+                <Td numeric className="text-fg-muted">
+                  {formatUnitRange(a.range.low, a.range.high, spec)}
+                </Td>
+              </Tr>
+            )
+          })}
         </TBody>
       </Table>
     </section>

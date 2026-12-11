@@ -134,6 +134,56 @@ def _minimal_slots(wanted: dict[str, dict[str, Any]], required: set[str]) -> lis
     return [{k: wanted[key][k] for k in MINIMAL_SLOT_FIELDS if k in wanted[key]} for key in keys]
 
 
+# What one buyer is, as an assumption's own words state it. A spend stated per household cannot
+# be multiplied by a head count of persons (the pet-food overshoot), nor a per-person spend by
+# households. Conservative: only explicit "per household"-style wording counts, and a rationale
+# that shows the conversion (÷ household size, "per person") is accepted.
+_BASIS_PATTERNS: dict[str, re.Pattern[str]] = {
+    "households": re.compile(
+        r"\bper[- ](?:household|family|families)\b|\b(?:each|every|average|typical)\s+"
+        r"(?:household|family)\b|\bhousehold[- ](?:spend\w*|expenditure|consumption)\b",
+        re.IGNORECASE,
+    ),
+    "persons": re.compile(
+        r"\bper[- ](?:person|capita|head|individual|adult|inhabitant|resident)\b",
+        re.IGNORECASE,
+    ),
+    "businesses": re.compile(
+        r"\bper[- ](?:business|company|firm|establishment|enterprise|store|outlet|location)\b",
+        re.IGNORECASE,
+    ),
+}
+# A household figure converted to persons (a rationale that shows its working is accepted).
+_PERSON_CONVERSION = re.compile(
+    r"\bdivid\w*\s+by\b|÷|\b(?:persons|people|members|individuals|adults)\s+per\s+"
+    r"(?:household|family)\b|\bhousehold\s+size\b",
+    re.IGNORECASE,
+)
+_BASIS_UNIT = {"persons": "person", "households": "household", "businesses": "business"}
+
+
+def _basis_conflict(proposal: AssumptionProposal, basis: str) -> str | None:
+    """Reason when the assumption is stated on a different basis than the count it multiplies.
+    The label decides when it names a basis; else the rationale, unless that also shows the
+    conversion to the right basis."""
+    for text in (proposal.label, proposal.rationale):
+        stated = {b for b, rx in _BASIS_PATTERNS.items() if rx.search(text)}
+        if basis == "persons" and _PERSON_CONVERSION.search(text):
+            stated.add("persons")
+        if not stated:
+            continue
+        if basis in stated:
+            return None
+        wrong = _BASIS_UNIT[sorted(stated)[0]]
+        right = _BASIS_UNIT[basis]
+        return (
+            f"basis mismatch: this spend is multiplied by a count of {right.upper()}S but it is "
+            f"stated per {wrong}; state the annual spend per {right} (a household figure must be "
+            "divided by the average household size)"
+        )
+    return None
+
+
 def _check(proposal: AssumptionProposal, slot: dict[str, Any] | None) -> str | None:
     if slot is None:
         return "not a requested assumption"
@@ -155,10 +205,20 @@ def _check(proposal: AssumptionProposal, slot: dict[str, Any] | None) -> str | N
             f"share too low: base {proposal.base.normalize():f}% is under the {floor}% minimum "
             f"for a product that is the main output of the industry ({slot['label'][:120]})"
         )
+    basis = slot.get("buyer_basis")
+    if basis and slot["unit"] == "money":
+        return _basis_conflict(proposal, basis)
     return None
 
 
 UNANCHORED_MIN_SPREAD = Decimal(3)  # high / low of an assumption no independent fact supports
+
+
+def _round_sig(value: Decimal, figures: int = 3) -> Decimal:
+    """Three significant figures: a widened bound is a judgement, not 51.9615."""
+    if value == 0:
+        return value
+    return value.quantize(Decimal(1).scaleb(value.adjusted() - figures + 1))
 
 
 def widen_unanchored(
@@ -183,8 +243,8 @@ def widen_unanchored(
     )
     return p.model_copy(
         update={
-            "low": low.quantize(Decimal("0.0001")),
-            "high": high.quantize(Decimal("0.0001")),
+            "low": _round_sig(low),
+            "high": _round_sig(high),
             "rationale": (p.rationale + note)[:2000],
         }
     )

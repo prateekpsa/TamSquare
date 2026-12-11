@@ -58,6 +58,27 @@ describe('CodeConfirmation', () => {
     expect(screen.getByText('2 codes selected, 1 niche')).toBeInTheDocument()
   })
 
+  it('says why each code was proposed: buyer or seller, stage, and whether it is counted', async () => {
+    fetchMock.mockImplementation(async () => ({
+      results: [
+        { ...MAPPINGS[0], role: 'buyer', stage: null, counted: null, why: 'Buyer industry: the businesses that buy the product.' },
+        { ...MAPPINGS[1], role: 'seller', stage: 'retailer', counted: false, why: 'Not counted in the supply-side method.' },
+        { id: 'cm3', geography: 'FR', system: 'NACE', code: 'C99', title: 'Added', confidence: '0.5', is_niche: false, confirmed: false, role: null, why: 'Added by you.' },
+      ],
+    }))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <CodeConfirmation estimateId="e1" onConfirmed={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Buyer')).toBeInTheDocument()
+    expect(within(table).getByText('Seller · retailer · not counted')).toBeInTheDocument()
+    expect(within(table).getByText('Not counted in the supply-side method.')).toBeInTheDocument()
+    expect(within(table).queryByText('Added by you.')).not.toBeInTheDocument()
+  })
+
   it('toggles niche, removes a row and posts the edited list', async () => {
     const { onConfirmed } = setup()
     await userEvent.click(await screen.findByRole('switch', { name: /Niche: 28\.25\.13\.80/ }))
@@ -101,5 +122,43 @@ describe('CodeConfirmation', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: 'Confirm codes and continue' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Some codes were rejected: Unknown code C28.25.')
+  })
+
+  it('moves focus to the neighbouring row after a removal, and to the search box after the last one', async () => {
+    setup()
+    await screen.findByText('C28.25')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove C28.25' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove 28.25.13.80' })).toHaveFocus())
+    await userEvent.click(screen.getByRole('button', { name: 'Remove 28.25.13.80' }))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search industry codes' })).toHaveFocus())
+  })
+
+  it('locks the whole form while the codes are being confirmed', async () => {
+    let release!: () => void
+    fetchMock.mockImplementation(async (path, o) => {
+      if (o?.method === 'POST') await new Promise<void>((r) => (release = r))
+      return String(path).includes('/taxonomy/') ? { results: SEARCH } : { results: MAPPINGS }
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <CodeConfirmation estimateId="e1" onConfirmed={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('C28.25')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm codes and continue' }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Niche: C28\.25/ })).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Remove C28.25' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Search industry codes' })).toBeDisabled()
+    release()
+  })
+
+  it('keeps the confidence level as text for phones and the niche label for screen readers', async () => {
+    setup()
+    await screen.findByText('C28.25')
+    // The percentage and the bar are hidden on narrow screens by CSS only; the level is always visible.
+    expect(screen.getByText('82%')).toHaveClass('max-sm:sr-only')
+    expect(screen.getByText('High')).not.toHaveClass('max-sm:sr-only')
+    expect(screen.getAllByText('Part of industry')[0]).toHaveClass('max-sm:sr-only')
   })
 })

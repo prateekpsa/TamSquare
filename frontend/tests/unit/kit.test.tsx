@@ -43,12 +43,19 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('type', 'button')
   })
 
-  it('loading disables, marks busy and announces a status', () => {
-    render(<Button loading>Save</Button>)
-    const btn = screen.getByRole('button', { name: /Save/ })
-    expect(btn).toBeDisabled()
+  it('loading keeps focus, marks busy and ignores clicks', async () => {
+    const onClick = vi.fn()
+    render(<Button loading onClick={onClick}>Save</Button>)
+    const btn = screen.getByRole('button', { name: 'Save' })
+    // aria-disabled, not disabled: a keyboard user keeps their place, and the name is not "Working… Save".
+    expect(btn).not.toBeDisabled()
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
     expect(btn).toHaveAttribute('aria-busy', 'true')
-    expect(within(btn).getByRole('status')).toHaveTextContent('Working…')
+    expect(within(btn).queryByRole('status')).not.toBeInTheDocument()
+    btn.focus()
+    await userEvent.click(btn)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(btn).toHaveFocus()
   })
 
   it('renders variants differently', () => {

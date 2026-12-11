@@ -5,12 +5,28 @@ import { factSnapshotUrl, getFact } from '../../../api/facts'
 import type { Fact } from '../../../api/types'
 import { usePermissions } from '../../../auth/usePermissions'
 import { KeyValueList, TierBadge, tierExplanation, type KeyValueItem } from '../../../components/data'
-import { buttonClass, Button, Callout, Drawer, Skeleton } from '../../../components/ui'
+import { buttonClass, CopyButton, Drawer, ErrorState, Skeleton, useLatestWhileOpen } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
 import { formatDay, formatPlain, formatUnitValue } from '../../estimates/components/valueFormat'
-import { CopyButton } from './CopyButton'
 
 const isEmpty = (v: ReactNode) => v === null || v === undefined || v === false || v === ''
+
+/** "Tier A: official statistics" -> "Official statistics": the badge beside it already says which tier. */
+const tierMeaning = (tier: string) => {
+  const t = tierExplanation(tier).replace(/^Tier \w+:\s*/, '')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+/** "https://www.eurostat.europa.eu/databrowser/view/x" -> "eurostat.europa.eu/…"; the full link stays in the title and the copy button. */
+function shortUrl(url: string): string {
+  try {
+    const u = new URL(url)
+    const host = u.host.replace(/^www\./, '')
+    return u.pathname.length > 1 || u.search ? `${host}/…` : host
+  } catch {
+    return url
+  }
+}
 
 const citationText = (f: Fact) => f.citation?.text?.trim() ?? ''
 
@@ -36,7 +52,7 @@ function factItems(f: Fact): KeyValueItem[] {
       value: (
         <span className="flex flex-wrap items-center gap-2">
           <TierBadge tier={f.tier} />
-          <span aria-hidden>{tierExplanation(f.tier)}</span>
+          <span aria-hidden>{tierMeaning(f.tier)}</span>
         </span>
       ),
     },
@@ -63,18 +79,18 @@ function factItems(f: Fact): KeyValueItem[] {
       label: 'Link',
       value:
         f.source_url && /^https?:\/\//i.test(f.source_url) ? (
-          <span className="flex items-start gap-1">
+          <span className="flex items-center gap-1">
             <a
               href={f.source_url}
               target="_blank"
               rel="noopener noreferrer"
               title={f.source_url}
-              className="min-w-0 break-all text-link underline underline-offset-2 hover:text-link-hover"
+              className="min-w-0 truncate text-link underline underline-offset-2 hover:text-link-hover"
             >
-              {f.source_url}
+              {shortUrl(f.source_url)}
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
-            <CopyButton text={f.source_url} label="Copy link" />
+            <CopyButton value={f.source_url} label="Copy link" />
           </span>
         ) : null,
     },
@@ -85,7 +101,7 @@ function factItems(f: Fact): KeyValueItem[] {
           <code className="min-w-0 truncate font-mono text-xs" title={f.id}>
             {f.id}
           </code>
-          <CopyButton text={f.id} label="Copy fact ID" />
+          <CopyButton value={f.id} label="Copy fact ID" />
         </span>
       ),
     },
@@ -96,10 +112,12 @@ function factItems(f: Fact): KeyValueItem[] {
 export default function FactDrawer({ factId, onClose }: { factId: string | null; onClose: () => void }) {
   const { isAdmin, roles } = usePermissions()
   const canSnapshot = isAdmin || roles.includes('analyst')
+  // Keep the last fact while the drawer closes, so it does not flash its loading state on the way out.
+  const shownId = useLatestWhileOpen(factId)
   const q = useQuery({
-    queryKey: ['fact', factId],
-    queryFn: ({ signal }) => getFact(factId!, signal),
-    enabled: !!factId,
+    queryKey: ['fact', shownId],
+    queryFn: ({ signal }) => getFact(shownId!, signal),
+    enabled: !!shownId,
   })
   const f = q.data
   return (
@@ -117,17 +135,7 @@ export default function FactDrawer({ factId, onClose }: { factId: string | null;
           ))}
         </div>
       ) : q.isError || !f ? (
-        <Callout
-          tone="danger"
-          role="alert"
-          action={
-            <Button variant="secondary" size="sm" onClick={() => void q.refetch()}>
-              Try again
-            </Button>
-          }
-        >
-          Could not load this source.
-        </Callout>
+        <ErrorState title="Could not load this source" error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <div className="space-y-5">
           <KeyValueList items={factItems(f)} />
@@ -137,7 +145,7 @@ export default function FactDrawer({ factId, onClose }: { factId: string | null;
                 <h3 id="fact-citation-h" className="text-sm">
                   Citation
                 </h3>
-                <CopyButton text={citationText(f)} label="Copy citation" />
+                <CopyButton value={citationText(f)} label="Copy citation" />
               </div>
               <p className="break-words rounded-md bg-surface-muted p-3 text-sm text-fg">{citationText(f)}</p>
               <p className="text-xs text-fg-muted">Keep any attribution notice and licence terms in this citation when you reuse the figure.</p>
@@ -170,7 +178,7 @@ export default function FactDrawer({ factId, onClose }: { factId: string | null;
                 <code title={f.snapshot.content_sha256} className="min-w-0 truncate font-mono text-fg">
                   {f.snapshot.content_sha256}
                 </code>
-                <CopyButton text={f.snapshot.content_sha256} label="Copy SHA-256" />
+                <CopyButton value={f.snapshot.content_sha256} label="Copy SHA-256" />
               </p>
             </section>
           )}

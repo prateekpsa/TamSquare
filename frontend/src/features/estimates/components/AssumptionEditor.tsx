@@ -12,7 +12,7 @@ import { Badge, Button, Callout, Card, ConfirmDialog, Dialog, EmptyState, Field,
 import { assumptionsKey, useUpdateAssumption } from '../hooks/useUpdateAssumption'
 import { estimateKey } from '../hooks/useEstimate'
 import { RangeStrip } from './RangeStrip'
-import { formatUnitValue, humanize, trimZeros, unitHint, unitSuffix, type UnitSpec } from './valueFormat'
+import { formatUnitValue, trimZeros, unitHint, unitSuffix, type UnitSpec } from './valueFormat'
 
 /** The API also sends the currency of a money assumption. */
 type AssumptionRow = Assumption & { currency?: string | null }
@@ -47,9 +47,6 @@ const errStatus = (e: unknown) => (e as { status?: number } | null)?.status
 const isConflict = (e: unknown) => errStatus(e) === 412 || errStatus(e) === 409
 
 const specOf = (a: AssumptionRow): UnitSpec => ({ unit: a.unit, currency: a.currency })
-
-const ORIGIN: Record<string, string> = { agent: 'Suggested by agent', user: 'Edited by a user', template: 'From template' }
-const originLabel = (o: string) => ORIGIN[o] ?? humanize(o)
 
 /** A number input with its unit shown inside the field: "35 %", "660 USD". */
 function UnitInput({ suffix, className, ...props }: ComponentProps<typeof Input> & { suffix: string }) {
@@ -100,14 +97,9 @@ function EditForm({
   })
 
   useEffect(() => setFocus('low'), [setFocus])
-  useEffect(() => {
-    onDirtyChange(isDirty)
-    if (!isDirty) return
-    // The browser's own "leave site?" prompt covers closing the tab or reloading with unsaved edits.
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isDirty, onDirtyChange])
+  // The page asks before leaving while this is dirty (tab change, route change, reload).
+  useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
 
   const submit = handleSubmit((v) => {
     update.mutate(
@@ -173,13 +165,21 @@ function EditForm({
         <Button variant="secondary" disabled={update.isPending} onClick={() => onDone(false)}>
           Cancel
         </Button>
-        <p className="text-xs text-fg-subtle">Saving recalculates the results.</p>
       </div>
     </form>
   )
 }
 
-export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: string; canEdit: boolean }) {
+export default function AssumptionEditor({
+  estimateId,
+  canEdit,
+  onDirtyChange,
+}: {
+  estimateId: string
+  canEdit: boolean
+  /** Reports whether a form holds unsaved edits, so the page can guard tab and route changes. */
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const qc = useQueryClient()
   const q = useQuery({
     queryKey: assumptionsKey(estimateId),
@@ -191,9 +191,15 @@ export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: 
   const dirty = useRef(false)
   const [leaveTo, setLeaveTo] = useState<{ next: string | null } | null>(null)
   const returnFocusTo = useRef<string | null>(null)
-  const setDirty = useCallback((d: boolean) => {
-    dirty.current = d
-  }, [])
+  // Leaving the tab unmounts the form (and its own report); make sure the page is not left marked dirty.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+  const setDirty = useCallback(
+    (d: boolean) => {
+      dirty.current = d
+      onDirtyChange?.(d)
+    },
+    [onDirtyChange],
+  )
 
   const go = (next: string | null) => {
     if (editing && next === null) returnFocusTo.current = editing
@@ -209,11 +215,11 @@ export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: 
     returnFocusTo.current = null
   }, [editing])
 
-  const reload = async () => {
-    setConflict(false)
-    go(null)
-    await Promise.all([qc.invalidateQueries({ queryKey: assumptionsKey(estimateId) }), qc.invalidateQueries({ queryKey: estimateKey(estimateId) })])
-    toast.info('Showing the latest values.')
+  // After a version conflict the form stays open with what the person typed, and the list reloads
+  // so the next save carries the server's current version (and the "Now" hints show its values).
+  const onConflict = () => {
+    setConflict(true)
+    void Promise.all([qc.invalidateQueries({ queryKey: assumptionsKey(estimateId) }), qc.invalidateQueries({ queryKey: estimateKey(estimateId) })])
   }
   return (
     <section aria-labelledby="as-h" className="space-y-3">
@@ -242,7 +248,7 @@ export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: 
           role="alert"
           action={
             <Button variant="secondary" size="sm" onClick={() => q.refetch()}>
-              Retry
+              Try again
             </Button>
           }
         >
@@ -258,7 +264,12 @@ export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: 
             const isEditing = editing === a.id
             const sources = a.supporting_fact_ids?.length ?? 0
             return (
-              <li key={a.id} id={`assumption-${a.id}`} tabIndex={-1} className="rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-focus">
+              <li
+                key={a.id}
+                id={`assumption-${a.id}`}
+                tabIndex={-1}
+                className="scroll-mt-topbar-tabs rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-focus"
+              >
                 <Card
                   titleAs="h3"
                   title={a.label}
@@ -277,18 +288,33 @@ export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: 
                       estimateId={estimateId}
                       a={a}
                       onDone={(saved) => (saved ? go(null) : request(null))}
-                      onConflict={() => setConflict(true)}
+                      onConflict={onConflict}
                       onDirtyChange={setDirty}
                     />
                   ) : (
                     <>
                       <RangeStrip range={a.range} format={(v) => formatUnitValue(v, spec)} variant="tiles" className="max-w-lg" />
                       {a.rationale && <p className="mt-3 text-sm text-fg-muted">{a.rationale}</p>}
-                      <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
-                        <Badge tone={a.origin === 'user' ? 'info' : 'neutral'}>{originLabel(a.origin)}</Badge>
-                        <Badge title="Every edit creates a new version">Version {a.version}</Badge>
-                        {sources > 0 && <span>Backed by {sources} {sources === 1 ? 'source' : 'sources'}</span>}
-                      </p>
+                      {(a.origin === 'user' || a.version > 1 || sources > 0) && (
+                        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+                          {a.origin === 'user' && (
+                            <Badge tone="info" title="Edited by a user">
+                              Edited
+                            </Badge>
+                          )}
+                          {a.version > 1 && (
+                            <Badge title={`Version ${a.version}: every edit creates a new version`}>
+                              <span aria-hidden>v{a.version}</span>
+                              <span className="sr-only">Version {a.version}</span>
+                            </Badge>
+                          )}
+                          {sources > 0 && (
+                            <span>
+                              Backed by {sources} {sources === 1 ? 'source' : 'sources'}
+                            </span>
+                          )}
+                        </p>
+                      )}
                     </>
                   )}
                 </Card>
@@ -301,15 +327,8 @@ export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: 
         open={conflict}
         onOpenChange={setConflict}
         title="This assumption changed"
-        description="Someone else saved a newer version while you were editing. Reload to see the latest values, then apply your change again."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConflict(false)}>
-              Keep editing
-            </Button>
-            <Button onClick={reload}>Reload</Button>
-          </>
-        }
+        description="Someone else saved a newer version while you were editing. The latest values are loaded and what you typed is still in the form. Check it, then save again."
+        footer={<Button onClick={() => setConflict(false)}>Review my changes</Button>}
       />
       <ConfirmDialog
         open={leaveTo !== null}

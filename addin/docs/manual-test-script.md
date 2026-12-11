@@ -67,7 +67,7 @@ Uploaded add-ins last only for that browser session; upload again after clearing
 | 3.2 | Look at the pane. | The Email field has keyboard focus. Fields are labelled "Email" and "Password" |
 | 3.3 | Click Sign in with both fields empty. | Alert "Enter your email and password."; no request in the Network tab (web) |
 | 3.4 | Enter the correct email and a wrong password, click Sign in. | While waiting, the button reads "Signing in…" and is disabled. Then alert "Email or password is incorrect." and focus returns to the Email field. Typed values stay. |
-| 3.5 | Enter the correct password and press Enter (do not click). | Pane switches to "Signed in as <display name>" with a **Sign out** button, **Sources for the selected cell** and **Workbook > Refresh TAM cells** |
+| 3.5 | Enter the correct password and press Enter (do not click). | Pane header shows "Signed in as <display name>" with a **Sign out** button and a **Refresh TAM cells** icon button; focus moves to the **Sources for the selected cell** heading |
 | 3.6 | Look at the cell from 3.1 without touching it. | The cell resumes by itself and moves on to `Calculating…` (see section 4) |
 | 3.7 | Web only: dev tools, Application tab. | No token in Local Storage, Session Storage or Cookies for https://localhost:3000 |
 
@@ -93,20 +93,20 @@ Needs an estimate whose status is `awaiting_confirmation`.
 
 | # | Step | Expected result |
 | --- | --- | --- |
-| 5.1 | Pane, section **Codes to confirm**. | Lists the question and the cell address, for example `(Sheet1!B2)`, with a **Review codes** button |
-| 5.2 | Click **Review codes**. | "Loading proposed codes…", then heading "Confirm industry codes" (focused), the question, **Back**, **Open in the web app**, and "Proposed mappings" listing `GEO · system code — title (confidence x)` |
+| 5.1 | Pane, section **Codes to confirm**. | Lists the question and the cell address, for example `Sheet1!B2`, with a **Review codes** button |
+| 5.2 | Click **Review codes**. | "Loading proposed codes…", then heading "Confirm industry codes" (focused), the question, **Open in the web app**, "Proposed mappings" listing each code and title with `GEO · system name · NN% confidence` (for example `US · NAICS 2022 · 91% confidence`), and a footer with **Back** and **Confirm N mappings** that stays at the bottom while you scroll |
 | 5.3 | Tick and untick **Niche code** on a mapping using the mouse, then Tab to it and press Space. | Checkbox toggles both ways |
 | 5.4 | Click **Remove** on one mapping. | It disappears; the button count drops, for example "Confirm 2 mappings" to "Confirm 1 mapping". Remove all: "No mappings..." text and Confirm is disabled |
 | 5.5 | Under "Add a code", type a search term, press Enter (or click Search). | Button shows "Searching…" then a "Search results" list with **Add** buttons. Zero hits show "No codes found." |
 | 5.6 | Change **System** and search again. | Results come from the chosen system |
-| 5.7 | Clear **Geography** and click **Add** on a hit. | Alert "Enter the geography (ISO country code) the code applies to." |
-| 5.8 | Enter `US` (lower case is accepted) and click **Add**. | The code joins the mappings as non-niche. Adding the same code and geography twice does not duplicate it |
-| 5.9 | Click **Confirm N mappings**. | Button shows "Confirming…" and is disabled, then "Codes confirmed. The estimate is running; the cell updates when it completes." |
-| 5.10 | Click **Back**. | The estimate is gone from **Codes to confirm** (the heading disappears if it was the only one) |
+| 5.7 | Clear **Geography** and click **Add** on a hit. | The Geography field turns red and shows "Enter the geography (ISO country code) the code applies to." under it |
+| 5.8 | Enter `US` (lower case is accepted) and click **Add**. | The code joins the mappings as non-niche and its button changes to **Added**. Adding the same code and geography twice does not duplicate it |
+| 5.9 | Click **Confirm N mappings**. | Button shows "Confirming…" and is disabled, then a green "Codes confirmed" box (focused) with **Back to sources** |
+| 5.10 | Click **Back to sources**. | The estimate is gone from **Codes to confirm** (the heading disappears if it was the only one) |
 | 5.11 | Watch the cell. | It returns to `Calculating… (running)` and finishes with a number |
-| 5.12 | Error handling: confirm with the estimate already confirmed elsewhere (for example confirm in the web app first, then confirm in the pane). | Alert shows the API message and code, for example `... (invalid_state)`; form stays so you can go Back. A 400 shows the message and `(validation_error)` |
-| 5.13 | Keyboard only: Tab through the confirmation view. | Every control is reachable and shows a focus indicator; Enter on Back, Add, Remove, Confirm works; each button has a clear name (for example "Remove US naics_2022 541940") |
-| 5.14 | Select the waiting cell instead of using the list. | The pane's **Sources for the selected cell** shows status "awaiting confirmation" and a **Confirm industry codes** button that opens the same view |
+| 5.12 | Error handling: confirm with the estimate already confirmed elsewhere (for example confirm in the web app first, then confirm in the pane). | Alert above the footer shows the API message (no error code); the form stays so you can go Back |
+| 5.13 | Keyboard only: Tab through the confirmation view. | Every control is reachable and shows a focus indicator; Enter on Back, Add, Remove, Confirm works; each button has a clear name (for example "Remove US NAICS 2022 541940"). **Back** returns focus to the button that opened the view |
+| 5.14 | Select the waiting cell instead of using the list. | The pane's **Sources for the selected cell** shows the status badge "Awaiting confirmation" and a **Confirm industry codes** button that opens the same view |
 
 ## 6. TAM.RANGE and TAM.SOURCE
 
@@ -131,9 +131,9 @@ in the pane and copy the id from the URL (`.../estimates/<id>`). The pane does n
 
 | # | Step | Expected result |
 | --- | --- | --- |
-| 7.1.1 | Select an empty cell. | "Selected: <address>" and "Select a TAM.ESTIMATE, TAM.RANGE or TAM.SOURCE cell to see its sources." No API request |
-| 7.1.2 | Select the TAM.ESTIMATE cell, then a TAM.RANGE cell, then a TAM.SOURCE cell. | For each: "Loading estimate…", then Status, a **Results** table (Measure, Low, Base, High, Grade; currency shown with Base) and **Top sources** |
-| 7.1.3 | Look at each source. | A tier badge (A, B, C, D) with a tooltip such as "Official statistics", the label, value with unit, period and geography, and the source name as a link |
+| 7.1.1 | Select an empty cell. | "Selected" with the address, "This cell has no TamSquare estimate.", "Select a TAM.ESTIMATE, TAM.RANGE or TAM.SOURCE cell to see its sources." and the three formulas. No API request |
+| 7.1.2 | Select the TAM.ESTIMATE cell, then a TAM.RANGE cell, then a TAM.SOURCE cell. | For each: a loading placeholder, then a status badge, **Results** (one block per measure: grade, base value with currency, low and high) and **Top sources**. A running estimate updates by itself every 5 seconds; a failed one says why |
+| 7.1.3 | Look at each source. | A tier badge (Tier A to D, outlined) with a tooltip such as "Official statistics", the label, value with its currency once (no "USD … USD"), period and geography, and the source name as a link |
 | 7.1.4 | Click a source link. | Opens in your browser (not inside the pane). A source with no URL, or a non-http(s) URL, is shown as plain text |
 | 7.1.5 | Click **Open in the TamSquare web app**. | Browser opens `http://localhost:5173/estimates/<id>` |
 | 7.1.6 | Click **Reload**. | The estimate is fetched again |

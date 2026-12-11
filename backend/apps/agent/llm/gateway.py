@@ -18,6 +18,7 @@ Tests use FakeGateway (settings.LLM_GATEWAY_CLASS or the `fake_llm` fixture).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -29,6 +30,7 @@ from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
 from django.conf import settings
+from django.core.cache import cache
 from django.utils.module_loading import import_string
 from pydantic import BaseModel, ValidationError
 
@@ -123,11 +125,111 @@ def set_gateway(gateway: LLMGateway | None) -> None:
 
 
 def get_gateway() -> LLMGateway:
+    """The installed gateway, or the configured one wrapped in the reply cache."""
     if _override is not None:
         return _override
     path = getattr(settings, "LLM_GATEWAY_CLASS", "apps.agent.llm.gateway.LiteLLMGateway")
     cls: Callable[[], LLMGateway] = import_string(path)
-    return cls()
+    return CachingGateway(cls())
+
+
+# --- Reply cache -----------------------------------------------------------------------------
+
+
+def llm_cache_enabled() -> bool:
+    """Master switch (LLM_CACHE_ENABLED) and a positive TTL (LLM_CACHE_TTL_SECONDS)."""
+    return bool(getattr(settings, "LLM_CACHE_ENABLED", False)) and (
+        int(getattr(settings, "LLM_CACHE_TTL_SECONDS", 0)) > 0
+    )
+
+
+class CachingGateway:
+    """Reply cache around a gateway: the same request gets the same reply, so an analyst who
+    re-runs a question gets the same answer unless the inputs (or the model) changed.
+
+    The key hashes the model route, prompt id + file hash, the rendered prompt (so every
+    variable) and the reply schema. Only the hash is used as a key; no prompt text, reply or
+    secret is ever logged, and confidential requests never touch the cache (neither read nor
+    write). Replies are stored as JSON and re-validated on a hit; a bad entry is a miss.
+    """
+
+    def __init__(self, inner: LLMGateway) -> None:
+        self._inner = inner
+        self._hit_model: str | None = None
+
+    @property
+    def last_model(self) -> str:
+        return self._hit_model or self._inner.last_model
+
+    def structured(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, Any],
+        schema: type[T],
+        *,
+        confidentiality: str,
+    ) -> T:
+        self._hit_model = None
+        key = None
+        if confidentiality != "confidential" and llm_cache_enabled():
+            key = self._key(prompt_id, variables, schema, confidentiality)
+        if key is not None:
+            hit = self._read(key, schema)
+            if hit is not None:
+                reply, model = hit
+                self._hit_model = model
+                log.info("llm_call", model=model, prompt_id=prompt_id, cache_hit=True)
+                return reply
+        reply = self._inner.structured(
+            prompt_id, variables, schema, confidentiality=confidentiality
+        )
+        if key is not None:
+            self._write(key, reply, self._inner.last_model)
+        return reply
+
+    def _key(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, Any],
+        schema: type[BaseModel],
+        confidentiality: str,
+    ) -> str | None:
+        describe = getattr(self._inner, "cache_material", None)
+        try:
+            if describe is not None:
+                material = describe(prompt_id, variables, schema, confidentiality)
+            else:  # gateways without prompt files (tests): the raw request
+                material = {
+                    "gateway": type(self._inner).__name__,
+                    "prompt_id": prompt_id,
+                    "variables": dict(variables),
+                    "schema": schema.model_json_schema(),
+                }
+            if material is None:
+                return None
+            payload = json.dumps(material, sort_keys=True, default=str, ensure_ascii=False)
+        except Exception:  # an uncacheable request is simply not cached
+            return None
+        return f"llm:reply:v1:{hashlib.sha256(payload.encode()).hexdigest()}"
+
+    @staticmethod
+    def _read(key: str, schema: type[T]) -> tuple[T, str] | None:
+        try:
+            stored = cache.get(key)
+            if not isinstance(stored, dict):
+                return None
+            return schema.model_validate_json(stored["reply"]), str(stored["model"])
+        except Exception as exc:  # cache outage or an entry that no longer validates
+            log.warning("llm_cache_error", op="get", error=type(exc).__name__)
+            return None
+
+    @staticmethod
+    def _write(key: str, reply: BaseModel, model: str) -> None:
+        try:
+            ttl = int(getattr(settings, "LLM_CACHE_TTL_SECONDS", 0))
+            cache.set(key, {"reply": reply.model_dump_json(), "model": model}, timeout=ttl)
+        except Exception as exc:
+            log.warning("llm_cache_error", op="set", error=type(exc).__name__)
 
 
 # --- LiteLLM implementation ------------------------------------------------------------------
@@ -282,6 +384,17 @@ def _openai_cost_usd(usage: Any) -> float | None:
     return round(cost, 6)
 
 
+_SAMPLING_PARAMS = ("temperature", "seed")
+
+
+def _rejects_sampling_params(exc: Exception) -> bool:
+    """A 400-style refusal that names temperature or seed (some models only take defaults)."""
+    if type(exc).__name__ not in {"BadRequestError", "UnsupportedParamsError"}:
+        return False
+    text = str(exc).lower()
+    return any(name in text for name in _SAMPLING_PARAMS)
+
+
 class _TransportError(Exception):
     """The provider could not be reached or refused the call."""
 
@@ -296,6 +409,30 @@ class LiteLLMGateway:
     @property
     def last_model(self) -> str:
         return self._last_model
+
+    def cache_material(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, Any],
+        schema: type[BaseModel],
+        confidentiality: str,
+    ) -> dict[str, Any] | None:
+        """What determines a reply, for the cache key (no secrets: model names, the rendered
+        prompt and sampling settings). None when the prompt cannot be rendered."""
+        try:
+            rendered = render_prompt(prompt_id, variables, prompt_dir=self._prompt_dir)
+        except PromptError:
+            return None
+        return {
+            "routes": [route.model for route in routes_for(confidentiality)],
+            "prompt_id": rendered.prompt.id,
+            "prompt_sha256": rendered.prompt.sha256,
+            "system": rendered.system,
+            "user": rendered.user,
+            "schema": _compact_schema(schema.model_json_schema()),
+            "seed": int(getattr(settings, "LLM_SEED", 0)),
+            "reasoning_effort": str(getattr(settings, "OPENAI_REASONING_EFFORT", "none")),
+        }
 
     def structured(
         self,
@@ -417,7 +554,16 @@ class LiteLLMGateway:
 
         started = time.monotonic()
         try:
-            response = litellm.completion(**kwargs)
+            try:
+                response = litellm.completion(**kwargs)
+            except Exception as exc:
+                if not _rejects_sampling_params(exc):
+                    raise
+                # The model refuses fixed sampling settings: ask again without them.
+                log.info("llm_sampling_params_dropped", model=route.model, prompt_id=prompt.id)
+                for name in _SAMPLING_PARAMS:
+                    kwargs.pop(name, None)
+                response = litellm.completion(**kwargs)
         except Exception as exc:  # provider/network failure; message may echo the request
             latency_ms = int((time.monotonic() - started) * 1000)
             log.warning(
@@ -438,6 +584,7 @@ class LiteLLMGateway:
             model=route.model,
             prompt_id=prompt.id,
             prompt_sha256=prompt.sha256,
+            cache_hit=False,
             attempt=attempt,
             latency_ms=latency_ms,
             prompt_tokens=getattr(usage, "prompt_tokens", None),

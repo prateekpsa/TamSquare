@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type Control, type UseFormSetFocus } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -8,42 +8,48 @@ import { createPublishedFigure } from '../../../api/facts'
 import { usePermissions } from '../../../auth/usePermissions'
 import { Button, Callout, Checkbox, cn, ConfirmDialog, Dialog, Field, Input, Select, Textarea } from '../../../components/ui'
 import { formatUnitValue } from '../../estimates/components/valueFormat'
+import { estimateKeys } from '../../estimates/queryKeys'
 
-const req = (max: number) => z.string().trim().min(1, 'Required').max(max, `At most ${max} characters`)
+const req = (what: string, max: number) =>
+  z.string().trim().min(1, `Enter ${what}.`).max(max, `Use at most ${max} characters.`)
 /** Today as YYYY-MM-DD in the user's own time zone (what a date input uses). */
 const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 const fields = z.object({
-  publisher: req(200),
-  title: req(500),
+  publisher: req('the publisher', 200),
+  title: req('the report title', 500),
   publication_date: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date')
-    .refine((d) => d <= today(), 'The publication date cannot be in the future'),
-  url: z.string().trim().url('Enter a URL').refine((u) => u.startsWith('https://'), 'Must start with https://'),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the publication date.')
+    .refine((d) => d <= today(), 'The publication date cannot be in the future.'),
+  url: z
+    .string()
+    .trim()
+    .url('Enter a full link, for example https://example.com/report.')
+    .refine((u) => u.startsWith('https://'), 'The link must start with https://.'),
   method_disclosed: z.boolean(),
-  method_notes: z.string().max(2000, 'At most 2000 characters'),
-  label: req(300),
+  method_notes: z.string().max(2000, 'Use at most 2000 characters.'),
+  label: req('a label for the figure', 300),
   value: z
     .string()
     .trim()
-    .regex(/^\d+(\.\d+)?$/, 'Enter a plain number, without separators or suffixes such as M')
-    .refine((v) => Number(v) > 0, 'Must be greater than 0'),
+    .regex(/^\d+(\.\d+)?$/, 'Enter the value as a plain number, without separators or suffixes such as M.')
+    .refine((v) => Number(v) > 0, 'The value must be greater than 0.'),
   unit: z.enum(['money', 'count', 'percent']),
   currency: z.string().trim(),
-  period_label: req(40),
-  geography: req(20),
-  quote: req(2000),
-  page_ref: z.string().max(40, 'At most 40 characters'),
+  period_label: req('the period the figure covers', 40),
+  geography: req('a geography code', 20),
+  quote: req('the quote that states the figure', 2000),
+  page_ref: z.string().max(40, 'Use at most 40 characters.'),
 })
 const schema = fields.superRefine((v, ctx) => {
-  if (v.unit === 'money' && !v.currency) ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Required for money values' })
+  if (v.unit === 'money' && !v.currency) ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Enter the currency for a money value.' })
   else if (v.unit === 'money' && !/^[A-Z]{3}$/.test(v.currency))
-    ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Three-letter code, e.g. USD' })
+    ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Use a three-letter currency code, for example USD.' })
   if (v.unit === 'percent' && /^\d+(\.\d+)?$/.test(v.value) && Number(v.value) > 100)
-    ctx.addIssue({ code: 'custom', path: ['value'], message: 'A percentage is between 0 and 100' })
+    ctx.addIssue({ code: 'custom', path: ['value'], message: 'A percentage must be between 0 and 100.' })
 })
 type Values = z.infer<typeof schema>
 
@@ -74,14 +80,19 @@ function ValuePreview({ control }: { control: Control<Values> }) {
 }
 
 export interface PublishedFigureFormProps {
+  /** The estimate on screen: its comparison table is refreshed once the figure is saved. */
+  estimateId?: string
   onCreated?: () => void
   /** When given, the form renders inside a Dialog controlled by these props; otherwise inline. */
   open?: boolean
   onOpenChange?(open: boolean): void
 }
 
-export default function PublishedFigureForm({ onCreated, open, onOpenChange }: PublishedFigureFormProps) {
+const FORM_ID = 'pf-form'
+
+export default function PublishedFigureForm({ estimateId, onCreated, open, onOpenChange }: PublishedFigureFormProps) {
   const inDialog = open !== undefined
+  const qc = useQueryClient()
   const { isAdmin, roles } = usePermissions()
   const {
     register,
@@ -117,6 +128,7 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
       }),
     onSuccess: () => {
       toast.success('Published figure added.')
+      if (estimateId) void qc.invalidateQueries({ queryKey: estimateKeys.detail(estimateId) })
       reset()
       setFormError(null)
       onCreated?.()
@@ -135,10 +147,8 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
             mapped++
           }
       }
-      if (mapped) {
-        setFormError(null)
-        toast.error('Please fix the highlighted fields.')
-      } else setFormError(e.message || 'Could not add the figure. Please try again.')
+      // Field problems show beside their fields; anything else shows once, above the buttons.
+      setFormError(mapped ? null : e.message || 'Could not add the figure. Try again.')
     },
   })
   if (!(isAdmin || roles.includes('analyst'))) return null
@@ -152,8 +162,22 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
   // Closing a half-filled form (Cancel, Escape, the overlay or the X) asks first.
   const requestClose = () => (isDirty && !m.isPending ? setDiscarding(true) : close())
 
+  const actions = (
+    <>
+      {inDialog && (
+        <Button variant="secondary" disabled={m.isPending} onClick={requestClose}>
+          Cancel
+        </Button>
+      )}
+      <Button type="submit" form={FORM_ID} loading={m.isPending}>
+        {m.isPending ? 'Adding…' : 'Add figure'}
+      </Button>
+    </>
+  )
+
   const form = (
     <form
+      id={FORM_ID}
       onSubmit={handleSubmit((v) => {
         setFormError(null)
         m.mutate(v)
@@ -164,17 +188,18 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
     >
       {inDialog && <FocusOnMount setFocus={setFocus} />}
       <fieldset disabled={m.isPending} className="min-w-0 space-y-5">
+        <p className="text-xs text-fg-muted">Fields marked * are required.</p>
         <Group title="The report">
-          <Field label="Publisher" id="pf-publisher" error={err('publisher')} hint="Who published it, e.g. Gartner.">
+          <Field label="Publisher" id="pf-publisher" required error={err('publisher')} hint="Who published it, e.g. Gartner.">
             <Input autoComplete="off" {...register('publisher')} />
           </Field>
-          <Field label="Report title" id="pf-title" error={err('title')}>
+          <Field label="Report title" id="pf-title" required error={err('title')}>
             <Input autoComplete="off" {...register('title')} />
           </Field>
-          <Field label="Publication date" id="pf-publication_date" error={err('publication_date')}>
+          <Field label="Publication date" id="pf-publication_date" required error={err('publication_date')}>
             <Input type="date" max={today()} {...register('publication_date')} />
           </Field>
-          <Field label="Report URL" id="pf-url" error={err('url')} hint="A link to the report; it must start with https://.">
+          <Field label="Report URL" id="pf-url" required error={err('url')} hint="A link to the report; it must start with https://.">
             <Input type="url" inputMode="url" autoComplete="off" placeholder="https://" {...register('url')} />
           </Field>
           <Controller
@@ -189,10 +214,10 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
           </Field>
         </Group>
         <Group title="The figure">
-          <Field label="Figure label" id="pf-label" error={err('label')} hint="What the number measures, e.g. Global cloud accounting market." className="sm:col-span-2">
+          <Field label="Figure label" id="pf-label" required error={err('label')} hint="What the number measures, e.g. Global cloud accounting market." className="sm:col-span-2">
             <Input autoComplete="off" {...register('label')} />
           </Field>
-          <Field label="Unit" id="pf-unit">
+          <Field label="Unit" id="pf-unit" required>
             <Select {...register('unit')}>
               <option value="money">Money</option>
               <option value="count">Count</option>
@@ -200,7 +225,7 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
             </Select>
           </Field>
           {unit === 'money' ? (
-            <Field label="Currency" id="pf-currency" error={err('currency')} hint="Three-letter code, e.g. USD.">
+            <Field label="Currency" id="pf-currency" required error={err('currency')} hint="Three-letter code, e.g. USD.">
               <Input
                 autoComplete="off"
                 maxLength={3}
@@ -214,6 +239,7 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
           <Field
             label="Value"
             id="pf-value"
+            required
             error={err('value')}
             hint={
               <>
@@ -223,10 +249,10 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
           >
             <Input inputMode="decimal" autoComplete="off" {...register('value')} />
           </Field>
-          <Field label="Period" id="pf-period_label" error={err('period_label')} hint="The year or period it covers, e.g. 2025.">
+          <Field label="Period" id="pf-period_label" required error={err('period_label')} hint="The year or period it covers, e.g. 2025.">
             <Input autoComplete="off" {...register('period_label')} />
           </Field>
-          <Field label="Geography code" id="pf-geography" error={err('geography')} hint="e.g. US, DE or EU.">
+          <Field label="Geography code" id="pf-geography" required error={err('geography')} hint="e.g. US, DE or EU.">
             <Input autoComplete="off" {...register('geography')} />
           </Field>
           <Field label="Page reference" id="pf-page_ref" error={err('page_ref')} hint="Optional, e.g. p. 14.">
@@ -235,6 +261,7 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
           <Field
             label="Quote containing the value"
             id="pf-quote"
+            required
             error={err('quote')}
             hint="Paste the sentence or table row that states the figure, word for word."
             aside={`${quote.length}/${QUOTE_MAX}`}
@@ -249,16 +276,7 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
           {formError}
         </Callout>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        {inDialog && (
-          <Button variant="secondary" disabled={m.isPending} onClick={requestClose}>
-            Cancel
-          </Button>
-        )}
-        <Button type="submit" loading={m.isPending}>
-          {m.isPending ? 'Adding…' : 'Add figure'}
-        </Button>
-      </div>
+      {!inDialog && <div className="flex flex-wrap justify-end gap-2">{actions}</div>}
     </form>
   )
 
@@ -269,6 +287,8 @@ export default function PublishedFigureForm({ onCreated, open, onOpenChange }: P
         open={open}
         onOpenChange={(o) => (o ? onOpenChange?.(true) : requestClose())}
         size="wide"
+        busy={m.isPending}
+        footer={actions}
         title={TITLE}
         description="Record a figure from a published report so estimates can be compared with it."
       >

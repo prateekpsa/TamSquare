@@ -63,7 +63,9 @@ export default function RangeChart({ results }: { results: EstimateResult[] }) {
       <div
         className={narrow ? 'h-64' : 'h-56'}
         role="img"
-        aria-label={results.map((r) => `${r.measure}: ${r.range.low} to ${r.range.high}, base ${r.range.base}`).join('; ')}
+        aria-label={results
+          .map((r) => `${r.measure}: ${formatMoney(r.range.low, r.currency)} to ${formatMoney(r.range.high, r.currency)}, base ${formatMoney(r.range.base, r.currency)}`)
+          .join('; ')}
       >
         <ResponsiveContainer width="100%" height="100%">
           {/* accessibilityLayer off: the wrapper's role="img" label is the accessible version. */}

@@ -35,6 +35,7 @@ from apps.estimates.serializers import (
     assumption_payload,
     calc_node_tree,
     code_mapping_payload,
+    code_roles,
     estimate_detail,
     estimate_list_item,
     method_tree,
@@ -249,7 +250,9 @@ class CodeMappingListView(_EstimateView):
             .select_related("industry_code__system")
             .order_by("geography", "-confidence", "industry_code__code")
         )
-        return Response({"results": [code_mapping_payload(m) for m in rows]})
+        mappings = list(rows)
+        roles = code_roles(estimate, mappings)
+        return Response({"results": [code_mapping_payload(m, roles) for m in mappings]})
 
 
 class CodeMappingConfirmView(_EditView):

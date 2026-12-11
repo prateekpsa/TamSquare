@@ -150,7 +150,13 @@ def test_percent_needs_percent_sign_and_ranges_are_refused() -> None:
 def test_money_currency_may_come_from_the_quote() -> None:
     page = "Annual licences cost 1,200 US dollars per seat in 2025."
     result = validate_figure(
-        fig(value_text="1,200", quote=page, scope="Annual licence price per seat"), page
+        fig(
+            value_text="1,200",
+            quote=page,
+            scope="Annual licence price per seat",
+            figure_type="price",
+        ),
+        page,
     )
     assert result.value == Decimal("1200")
 
@@ -168,3 +174,135 @@ def test_money_currency_may_come_from_the_quote() -> None:
 )
 def test_parse_period(text: str, expected: tuple[str, date, date]) -> None:
     assert parse_period(text) == expected
+
+
+# --- Unit scale (published figures) ----------------------------------------------------------
+
+DE_PAGE = (
+    "Der deutsche Fahrradmarkt erreichte 2024 einen Umsatz von 5,16 Mrd. € laut Branchenverband.\n"
+    "Der Markt lag bei 5,16 Mio. Euro im Jahr 2024.\n"
+    "Der Umsatz betrug 5.160 Mio. € im Jahr 2024.\n"
+    "Der Umsatz lag bei 2,1 Billionen Euro im Jahr 2024.\n"
+    "Germany's bicycle market reached EUR 5.16 billion in 2024.\n"
+    "A niche market was worth EUR 5.16 in 2024 per the survey.\n"
+    "Revenue was EUR 5,160 in 2024 according to a small sample.\n"
+)
+
+
+def de_fig(**overrides: Any) -> ExtractedFigure:
+    data: dict[str, Any] = {
+        "value_text": "5,16 Mrd. €",
+        "unit": "money",
+        "currency": "EUR",
+        "figure_type": "market_size",
+        "scope": "German bicycle market",
+        "period": "2024",
+        "geography": "DE",
+        "quote": "Der deutsche Fahrradmarkt erreichte 2024 einen Umsatz von 5,16 Mrd. € laut "
+        "Branchenverband.",
+    }
+    data.update(overrides)
+    return ExtractedFigure.model_validate(data)
+
+
+def test_german_mrd_with_decimal_comma_is_scaled() -> None:
+    assert validate_figure(de_fig(), DE_PAGE).value == Decimal("5160000000")
+
+
+def test_german_mio_is_scaled() -> None:
+    result = validate_figure(
+        de_fig(
+            value_text="5,16 Mio. Euro",
+            quote="Der Markt lag bei 5,16 Mio. Euro im Jahr 2024.",
+            figure_type="price",
+        ),
+        DE_PAGE,
+    )
+    assert result.value == Decimal("5160000")
+
+
+def test_unscaled_value_when_quote_says_billion_is_refused() -> None:
+    """The EUR 5.16K case: the scale word was dropped from value_text."""
+    with pytest.raises(FigureRejected, match="scale word"):
+        validate_figure(
+            de_fig(
+                value_text="EUR 5.16",
+                quote="Germany's bicycle market reached EUR 5.16 billion in 2024.",
+            ),
+            DE_PAGE,
+        )
+
+
+def test_unscaled_value_when_quote_says_mrd_is_refused() -> None:
+    with pytest.raises(FigureRejected, match="scale word"):
+        validate_figure(de_fig(value_text="5,16"), DE_PAGE)
+
+
+def test_scale_word_after_currency_is_not_dropped() -> None:
+    page = "Der Markt erreichte 5,16 € Mrd. im Jahr 2024 laut Verband."
+    with pytest.raises(FigureRejected, match="scale word"):
+        validate_figure(de_fig(value_text="5,16", quote=page), page)
+
+
+def test_ambiguous_billion_word_is_refused() -> None:
+    with pytest.raises(FigureRejected, match="ambiguous"):
+        validate_figure(
+            de_fig(
+                value_text="2,1 Billionen Euro",
+                quote="Der Umsatz lag bei 2,1 Billionen Euro im Jahr 2024.",
+            ),
+            DE_PAGE,
+        )
+
+
+def test_ambiguous_thousands_group_with_foreign_scale_is_refused() -> None:
+    with pytest.raises(FigureRejected, match="ambiguous"):
+        validate_figure(
+            de_fig(
+                value_text="5.160 Mio. €",
+                quote="Der Umsatz betrug 5.160 Mio. € im Jahr 2024.",
+            ),
+            DE_PAGE,
+        )
+
+
+def test_market_size_below_floor_is_refused() -> None:
+    with pytest.raises(FigureRejected, match="implausibly small"):
+        validate_figure(
+            de_fig(
+                value_text="EUR 5.16",
+                quote="A niche market was worth EUR 5.16 in 2024 per the survey.",
+            ),
+            DE_PAGE,
+        )
+    with pytest.raises(FigureRejected, match="implausibly small"):
+        validate_figure(
+            de_fig(
+                value_text="EUR 5,160",
+                quote="Revenue was EUR 5,160 in 2024 according to a small sample.",
+            ),
+            DE_PAGE,
+        )
+
+
+def test_floor_applies_to_market_size_only() -> None:
+    result = validate_figure(
+        de_fig(
+            value_text="EUR 5.16",
+            figure_type="price",
+            quote="A niche market was worth EUR 5.16 in 2024 per the survey.",
+        ),
+        DE_PAGE,
+    )
+    assert result.value == Decimal("5.16")
+
+
+def test_english_billion_still_valid() -> None:
+    result = validate_figure(
+        de_fig(
+            value_text="EUR 5.16 billion",
+            quote="Germany's bicycle market reached EUR 5.16 billion in 2024.",
+        ),
+        DE_PAGE,
+    )
+    assert result.value == Decimal("5160000000")

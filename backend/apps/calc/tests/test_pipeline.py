@@ -405,6 +405,37 @@ def test_recalculation_after_assumption_update_creates_a_new_revision() -> None:
     assert verify_lineage(estimate, 1).ok and verify_lineage(estimate, 2).ok
 
 
+@pytest.mark.django_db
+def test_a_user_edit_without_evidence_does_not_lift_the_grade() -> None:
+    """The edit changes the number, not the evidence: unsupported assumptions stay guesses."""
+    from apps.ledger.models import AssumptionOrigin
+
+    estimate = EstimateFactory.create()
+    _single_market(estimate)
+    Assumption.objects.filter(estimate=estimate).update(origin=AssumptionOrigin.AGENT)
+    before = run_calculation(estimate).results["TAM"]
+    assert before.grade in ("C", "D")  # every method rests on guesses
+
+    for key, (low, base, high) in {
+        "adoption": (60, 85, 95),
+        "software_share": ("0.2", "0.35", "0.5"),
+        "spend": (3000, 4200, 6000),
+    }.items():
+        a = Assumption.objects.get(estimate=estimate, key=key)
+        update_assumption(
+            a.pk,
+            expected_version=a.version,
+            low=D(str(low)),
+            base=D(str(base)),
+            high=D(str(high)),
+            rationale="Our own view, no source attached.",
+            user=estimate.created_by,
+        )
+    after = run_calculation(estimate).results["TAM"]
+    assert Assumption.objects.filter(estimate=estimate, origin=AssumptionOrigin.USER).count() == 3
+    assert after.grade == before.grade  # unchanged by typing a number and a rationale
+
+
 # --- property tests over the registered formulas ------------------------------------------------
 
 _PROPERTY_SETTINGS = settings(max_examples=30, deadline=None)

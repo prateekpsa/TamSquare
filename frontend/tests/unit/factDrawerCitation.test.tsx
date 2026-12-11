@@ -109,3 +109,60 @@ describe('FactDrawer citation', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Open fact' })).toHaveFocus())
   })
 })
+
+describe('FactDrawer details', () => {
+  it('shows a long link as its host with an ellipsis, keeps the full link in the title and copies the full link', async () => {
+    const url = 'https://www.eurostat.europa.eu/databrowser/view/sbs_sc_ovw/default/table?lang=en'
+    const { user, dialog } = await openDrawer({ ...FACT, source_url: url })
+    const link = await within(dialog).findByRole('link', { name: /eurostat\.europa\.eu/ })
+    expect(link).toHaveTextContent('eurostat.europa.eu/…')
+    expect(link).toHaveAttribute('title', url)
+    expect(link).toHaveAttribute('href', url)
+    await user.click(within(dialog).getByRole('button', { name: 'Copy link' }))
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe(url))
+  })
+
+  it('shows a bare host without an ellipsis when the link has no path', async () => {
+    const { dialog } = await openDrawer({ ...FACT, source_url: 'https://www.census.gov/' })
+    expect(await within(dialog).findByRole('link', { name: /census\.gov/ })).toHaveTextContent(/^census\.gov/)
+    expect(within(dialog).queryByText(/census\.gov\/…/)).not.toBeInTheDocument()
+  })
+
+  it('says the tier once: the badge names it and the explanation does not repeat it', async () => {
+    const { dialog } = await openDrawer(FACT)
+    await within(dialog).findByRole('region', { name: 'Citation' })
+    expect(within(dialog).getByText('Official statistics')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/^Tier A: official statistics$/)).not.toBeInTheDocument()
+  })
+
+  it('shows an error state with Try again when the fact cannot be loaded, and recovers', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('Boom'))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={qc}>
+        <Harness />
+      </QueryClientProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Open fact' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Could not load this source')).toBeInTheDocument()
+    fetchMock.mockResolvedValue(FACT)
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }))
+    expect(await within(dialog).findByRole('region', { name: 'Citation' })).toBeInTheDocument()
+  })
+
+  it('still shows the copy button where the clipboard is missing, and says so when pressed', async () => {
+    const { toast } = await import('sonner')
+    const { user, dialog } = await openDrawer(FACT)
+    const button = await within(dialog).findByRole('button', { name: 'Copy citation' })
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    try {
+      await user.click(button)
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/copying is not available/i))
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard)
+    }
+  })
+})

@@ -6,7 +6,7 @@ import { EmptyState } from '../../../components/ui'
 export default function ResultCards({ results }: { results: EstimateResult[] | null | undefined }) {
   return (
     <section aria-labelledby="results-h" className="space-y-3">
-      <h2 id="results-h" className="text-lg">
+      <h2 id="results-h" tabIndex={-1} className="scroll-mt-topbar-tabs text-lg focus:outline-none">
         Results
       </h2>
       {!results?.length ? (
@@ -14,13 +14,13 @@ export default function ResultCards({ results }: { results: EstimateResult[] | n
           <EmptyState title="No results yet." description="They appear here when the estimate completes." />
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-3" aria-label="Market size results">
+        <ul className="grid gap-4 md:grid-cols-3" aria-label="Market size results">
           {results.map((r) => (
             <li key={r.measure} className="flex">
               <MetricCard
                 id={`result-${r.measure}`}
                 tabIndex={-1}
-                className="flex-1 focus:outline-2 focus:outline-focus"
+                className="flex-1 scroll-mt-topbar-tabs focus:outline-2 focus:outline-focus"
                 title={r.measure}
                 titleAs="h3"
                 range={r.range}

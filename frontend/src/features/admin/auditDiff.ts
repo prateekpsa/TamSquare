@@ -10,6 +10,9 @@ export type ChangeRow = { key: string; before: string | null; after: string | nu
 export type ContextRow = { key: string; value: string }
 export type DataSummary = { changes: ChangeRow[]; context: ContextRow[]; unchanged: number }
 
+/** What an empty value is called everywhere in the audit log. */
+export const NOT_SET = 'Not set'
+
 const OLD_KEYS = ['old', 'before']
 const NEW_KEYS = ['new', 'after']
 const MAX_DEPTH = 5
@@ -17,7 +20,7 @@ const MAX_DEPTH = 5
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 function show(v: unknown): string {
-  if (v === null || v === undefined) return 'empty'
+  if (v === null || v === undefined) return NOT_SET
   if (typeof v === 'string') return v === '' ? '(empty text)' : v
   if (Array.isArray(v)) return v.every((x) => typeof x !== 'object' || x === null) ? v.map(show).join(', ') || '(none)' : JSON.stringify(v)
   return String(v)

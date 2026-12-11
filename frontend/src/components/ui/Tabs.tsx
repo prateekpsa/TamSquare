@@ -50,7 +50,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof T.Tri
   return (
     <T.Trigger
       className={cn(
-        '-mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 font-heading text-sm text-fg-muted transition-colors duration-(--motion-fast) hover:text-fg disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-fg-heading [&_svg]:size-4',
+        '-mb-px inline-flex h-10 shrink-0 focus-visible:-outline-offset-2 items-center gap-2 border-b-2 border-transparent px-3 font-heading text-sm text-fg-muted transition-colors duration-(--motion-fast) hover:text-fg disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-fg-heading [&_svg]:size-4',
         className,
       )}
       {...props}

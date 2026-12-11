@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { Toaster, type ToasterProps } from 'sonner'
 import { ApiError } from '../api/client'
 import { AuthProvider } from '../auth/AuthProvider'
+import { TooltipProvider } from '../components/ui/Tooltip'
+import { useMediaQuery } from '../lib/media'
 
 /** Toasts drawn entirely with theme tokens (Sonner's own colours are switched off). */
 const TOAST_OPTIONS: ToasterProps['toastOptions'] = {
@@ -37,10 +39,14 @@ function makeQueryClient() {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(makeQueryClient)
+  // Phones get toasts at the top, so they never cover a form's primary button.
+  const narrow = !useMediaQuery('(min-width: 40rem)', false)
   return (
     <QueryClientProvider client={client}>
-      <AuthProvider>{children}</AuthProvider>
-      <Toaster position="bottom-right" visibleToasts={4} toastOptions={TOAST_OPTIONS} />
+      <TooltipProvider>
+        <AuthProvider>{children}</AuthProvider>
+      </TooltipProvider>
+      <Toaster position={narrow ? 'top-center' : 'bottom-right'} visibleToasts={4} toastOptions={TOAST_OPTIONS} className="z-(--z-toast)!" />
     </QueryClientProvider>
   )
 }

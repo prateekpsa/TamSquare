@@ -3,6 +3,8 @@
 run_estimate.delay(id)     start the graph; it stops at await_confirmation (codes_proposed)
 resume_estimate.delay(id)  continue after services.confirm_codes
 retry_estimate.delay(id)   re-run a failed estimate (services.retry_estimate set it active again)
+regenerate_narrative.delay(id)   rewrite the report for the current revision after an edit
+                                 recalculated it (services.recalculate marked the old one stale)
 run_graph(id, auto_confirm=False)   same as run_estimate, synchronous (CLI, tests);
                                     auto_confirm accepts the proposed codes and finishes
 """
@@ -195,3 +197,32 @@ def resume_estimate(estimate_id: str) -> None:
 @shared_task(name="agent.retry_estimate")
 def retry_estimate(estimate_id: str) -> None:
     _safely(retry_graph, estimate_id)
+
+
+def regenerate_narrative_for(estimate_id: str) -> dict[str, Any] | None:
+    """Write the report for the estimate's current revision from its stored results.
+
+    Stops quietly if the estimate is gone, is not completed, or another edit has moved on to a
+    newer revision while the model was writing (that edit queued its own run).
+    """
+    from apps.agent.nodes import write_report
+
+    estimate = Estimate.objects.filter(pk=estimate_id).first()
+    if estimate is None or estimate.status != EstimateStatus.COMPLETED:
+        return None
+    revision = estimate.current_revision
+
+    def still_current() -> bool:
+        return Estimate.objects.filter(pk=estimate_id, current_revision=revision).exists()
+
+    state = write_report.state_from_db(estimate, revision)
+    return write_report.write_narrative(estimate, state, revision, still_current)
+
+
+@shared_task(name="agent.regenerate_narrative")
+def regenerate_narrative(estimate_id: str) -> None:
+    try:
+        regenerate_narrative_for(estimate_id)
+    except Exception:
+        # The figures are already current; the stale banner stays and the log says why.
+        log.exception("narrative_regeneration_failed", estimate=estimate_id)

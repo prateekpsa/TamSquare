@@ -108,14 +108,14 @@ describe("SignIn", () => {
     expect(emailInput().value).toBe("analyst@example.com");
   });
 
-  it("shows the API message and code for other API errors", async () => {
+  it("shows the API message, without the error code, for other API errors", async () => {
     mockFetch(() => errorEnvelope(429, "rate_limited", "Too many attempts."));
     const user = userEvent.setup();
     render(<SignIn />);
     await user.type(emailInput(), "analyst@example.com");
     await user.type(passwordInput(), "x");
     await user.click(submitButton());
-    expect((await screen.findByRole("alert")).textContent).toBe("Too many attempts. (rate_limited)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many attempts.");
   });
 
   it("shows a network error when the API is unreachable", async () => {
@@ -127,7 +127,7 @@ describe("SignIn", () => {
     await user.type(emailInput(), "analyst@example.com");
     await user.type(passwordInput(), "x");
     await user.click(submitButton());
-    expect((await screen.findByRole("alert")).textContent).toContain("(network_error)");
+    expect((await screen.findByRole("alert")).textContent).toBe("Cannot reach the TamSquare API. Check your connection.");
     expect(submitButton().disabled).toBe(false);
   });
 

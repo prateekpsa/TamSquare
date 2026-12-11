@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -92,5 +92,52 @@ describe('EstimateListPage', () => {
     expect(screen.getByText('Updating live')).toBeInTheDocument()
     expect(screen.getByText('(updating live)')).toBeInTheDocument()
     expect(screen.getByText('Just now')).toBeInTheDocument()
+  })
+
+  const item = (id: string, status: string, confidentiality = 'internal') => ({
+    id,
+    question: `Question ${id}`,
+    status,
+    confidentiality,
+    current_revision: null,
+    headline: null,
+    created_by: { id: 'u', display_name: 'Prateek' },
+    created_at: new Date().toISOString(),
+    completed_at: null,
+  })
+
+  it('shows confidentiality as the same badge the detail page uses, and the full question on hover', async () => {
+    mockFetch(() => json(200, { results: [item('e1', 'completed', 'confidential')], next_cursor: null, previous_cursor: null }))
+    renderWithProviders(<EstimateListPage />)
+    const link = await screen.findByRole('link', { name: 'Question e1' })
+    expect(link).toHaveAttribute('title', 'Question e1')
+    expect(screen.getByText('Confidential')).toHaveAttribute('title', expect.stringMatching(/owner and admins/i))
+  })
+
+  it('keeps refreshing running estimates by polling the first page only', async () => {
+    const calls: string[] = []
+    mockFetch((_m, url) => {
+      calls.push(url)
+      return url.includes('cursor=c2')
+        ? json(200, { results: [item('e9', 'completed')], next_cursor: null, previous_cursor: null })
+        : json(200, { results: [item('e1', 'running')], next_cursor: 'c2', previous_cursor: null })
+    })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      renderWithProviders(<EstimateListPage />)
+      await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+      expect(await screen.findByRole('link', { name: 'Question e9' })).toBeInTheDocument()
+      const before = calls.length
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(17_000)
+      })
+      const polled = calls.slice(before)
+      expect(polled.length).toBeGreaterThanOrEqual(1)
+      expect(polled.every((u) => !u.includes('cursor='))).toBe(true)
+      // The second page is still on screen.
+      expect(screen.getByRole('link', { name: 'Question e9' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -222,6 +222,13 @@ SPECTACULAR_SETTINGS = {
 OUTBOUND_USER_AGENT = env("OUTBOUND_USER_AGENT", default="TamSquare/0.1")
 SEC_USER_AGENT = env("SEC_USER_AGENT", default="")
 OUTBOUND_RATE_LIMITS_ENABLED = env.bool("OUTBOUND_RATE_LIMITS_ENABLED", default=True)
+# Official-API responses (2xx only) are cached by the request with credentials removed, so
+# repeat runs do not spend rate-limited calls (OECD ~60 downloads an hour). 0 disables.
+SOURCE_RESPONSE_CACHE_TTL_SECONDS = env.int(
+    "SOURCE_RESPONSE_CACHE_TTL_SECONDS", default=7 * 24 * 3600
+)
+# True: skip cache reads so connectors fetch fresh data (the new responses refresh the cache).
+SOURCE_RESPONSE_CACHE_BYPASS = env.bool("SOURCE_RESPONSE_CACHE_BYPASS", default=False)
 DATA_SOURCES_SEED = BASE_DIR / "data" / "sources" / "data_sources.json"
 TAXONOMY_DATA_DIR = BASE_DIR / "data" / "taxonomy"
 
@@ -243,6 +250,12 @@ LLM_GATEWAY_CLASS = "apps.agent.llm.gateway.LiteLLMGateway"
 LLM_HOSTED_MODELS: list[str] = env.list("LLM_HOSTED_MODELS", default=[])
 LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=300)
 LLM_SEED = env.int("LLM_SEED", default=0)
+# Reply cache: the same request (model route, prompt + rendered variables, schema) gets the same
+# stored reply, so re-running a question gives the same answer unless an input changed.
+# Confidential estimates are never cached. False disables it (the --fresh option of
+# run_estimate/run_evaluation does that for one run).
+LLM_CACHE_ENABLED = env.bool("LLM_CACHE_ENABLED", default=True)
+LLM_CACHE_TTL_SECONDS = env.int("LLM_CACHE_TTL_SECONDS", default=7 * 24 * 3600)
 
 # OpenAI: when OPENAI_API_KEY is set it serves every confidentiality level first (Ollama stays
 # the fallback). Only models in OPENAI_ALLOWED_MODELS are
@@ -264,6 +277,16 @@ TAVILY_API_KEY = env("TAVILY_API_KEY", default="")
 # Free plan: 1,000 credits a month (1 per basic search). Calls stop at this many per calendar
 # month (counted in the cache, so across workers), leaving a margin for manual use.
 TAVILY_MONTHLY_CREDIT_LIMIT = env.int("TAVILY_MONTHLY_CREDIT_LIMIT", default=900)
+# Web search results are cached (Redis) by provider, normalised query and parameters, so repeat
+# runs (accuracy benchmarks) see the same results and spend no Tavily credit. 0 disables.
+SEARCH_CACHE_TTL_SECONDS = env.int("SEARCH_CACHE_TTL_SECONDS", default=30 * 24 * 3600)
+# True: skip cache reads (fresh results; they refresh the cache). For operators.
+SEARCH_CACHE_BYPASS = env.bool("SEARCH_CACHE_BYPASS", default=False)
+# Master switch for the evidence caches (search results above and fetched pages): pages are
+# kept for EVIDENCE_CACHE_TTL_SECONDS so a re-run reads the same page text. Confidential
+# estimates are never cached. False disables them (the --fresh option does that for one run).
+EVIDENCE_CACHE_ENABLED = env.bool("EVIDENCE_CACHE_ENABLED", default=True)
+EVIDENCE_CACHE_TTL_SECONDS = env.int("EVIDENCE_CACHE_TTL_SECONDS", default=7 * 24 * 3600)
 EVIDENCE_MAX_PAGE_BYTES = env.int("EVIDENCE_MAX_PAGE_BYTES", default=5 * 1024 * 1024)
 EVIDENCE_FETCH_TIMEOUT_SECONDS = env.int("EVIDENCE_FETCH_TIMEOUT_SECONDS", default=10)
 EVIDENCE_RESPECT_ROBOTS = env.bool("EVIDENCE_RESPECT_ROBOTS", default=True)

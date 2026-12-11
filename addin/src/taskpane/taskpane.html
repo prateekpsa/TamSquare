@@ -11,9 +11,16 @@
     <meta http-equiv="Content-Security-Policy" content="<%= csp %>" />
     <title>TamSquare</title>
     <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-    <link rel="stylesheet" href="taskpane.css" />
+    <!-- The ?v= query is a hash of the stylesheet (webpack.config.js), so Office's cache never serves an old copy. -->
+    <link rel="stylesheet" href="<%= cssHref %>" />
   </head>
   <body>
-    <div id="root"><main><p class="muted">Loading TamSquare…</p></main></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <img class="boot-mark" src="assets/logomark-192.png" alt="" width="56" height="56" />
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Loading TamSquare…</p>
+      </div>
+    </div>
   </body>
 </html>

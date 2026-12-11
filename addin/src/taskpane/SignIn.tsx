@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../api/errors";
 import { signIn } from "../auth/session";
+import { WEB_APP_BASE } from "../config";
+import { describeError } from "./errors";
+import { ExternalLink } from "./ExternalLink";
 
 export function SignIn() {
   const [email, setEmail] = useState("");
@@ -27,23 +30,21 @@ export function SignIn() {
       // The session listener in App switches the view; clear the password from component state.
       setPassword("");
     } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.code === "invalid_credentials"
-            ? "Email or password is incorrect."
-            : `${err.message} (${err.code})`
-          : "Sign-in failed.";
-      setError(message);
+      setError(
+        err instanceof ApiError && err.code === "invalid_credentials"
+          ? "Email or password is incorrect."
+          : describeError(err, "Sign-in failed."),
+      );
       setPending(false);
       emailRef.current?.focus();
     }
   }
 
   return (
-    <section aria-labelledby="signin-heading" className="card">
+    <section aria-labelledby="signin-heading" className="section signin">
       <h2 id="signin-heading">Sign in to TamSquare</h2>
-      <p className="muted">Your session lasts until you sign out or close the workbook.</p>
-      <form onSubmit={onSubmit} noValidate>
+      <p className="lede">TAM, SAM and SOM estimates in your workbook, with the sources behind every number.</p>
+      <form onSubmit={onSubmit} noValidate className="stack">
         <div className="field">
           <label htmlFor="signin-email">Email</label>
           <input
@@ -72,14 +73,18 @@ export function SignIn() {
           />
         </div>
         {error && (
-          <p id="signin-error" role="alert" className="error">
+          <p id="signin-error" role="alert" className="callout callout-danger">
             {error}
           </p>
         )}
-        <button type="submit" className="primary" disabled={pending} aria-busy={pending}>
+        <button type="submit" className="primary block" disabled={pending} aria-busy={pending}>
           {pending ? "Signing in…" : "Sign in"}
         </button>
       </form>
+      <p className="footnote">Your session lasts until you sign out or close the workbook.</p>
+      <p className="footnote">
+        <ExternalLink href={WEB_APP_BASE}>Open the TamSquare web app</ExternalLink>
+      </p>
     </section>
   );
 }

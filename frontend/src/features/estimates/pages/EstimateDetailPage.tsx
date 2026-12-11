@@ -1,22 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, BookOpen, Calculator, LayoutDashboard, SlidersHorizontal, XCircle } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { ApiError } from '../../../api/client'
+import { ApiError, errorMessage } from '../../../api/client'
 import { retryEstimate } from '../../../api/estimates'
 import { cancelEstimate, getMethodTree } from '../../../api/results'
-import type { Confidentiality, Estimate, Tier } from '../../../api/types'
+import type { Estimate, Tier } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthProvider'
 import { usePermissions } from '../../../auth/usePermissions'
 import { KeyValueList, StatusBadge } from '../../../components/data'
-import RangeChart from '../../../components/data/charts/RangeChart'
+import { RangeChartSkeleton } from '../../../components/data/charts/RangeChartSkeleton'
 import { PageHeader, PageSkeleton } from '../../../components/layout'
 import {
-  Badge,
-  type BadgeTone,
   Button,
-  Callout,
   ConfirmDialog,
   ErrorState,
   Tabs,
@@ -27,6 +24,8 @@ import {
 import { formatDate } from '../../../lib/format'
 import ExportMenu from '../../exports/components/ExportMenu'
 import FactDrawer from '../../facts/components/FactDrawer'
+import ConfidentialityBadge from '../components/ConfidentialityBadge'
+import StaleReportNotice from '../components/StaleReportNotice'
 import ActivityLog from '../components/ActivityLog'
 import AssumptionEditor from '../components/AssumptionEditor'
 import { CodeConfirmation } from '../components/CodeConfirmation'
@@ -41,20 +40,21 @@ import ResultCards from '../components/ResultCards'
 import SamSomSettings from '../components/SamSomSettings'
 import SourceLedger from '../components/SourceLedger'
 import { useEstimate } from '../hooks/useEstimate'
+import { useFocusWhenReady } from '../hooks/useFocusWhenReady'
+import { DISCARD_DESCRIPTION, DISCARD_TITLE, useDirtyRegistry } from '../hooks/useDirtyRegistry'
+import { LeaveGuard } from '../hooks/useUnsavedChanges'
 import { estimateKeys } from '../queryKeys'
 
+// The chart library is large and only the Overview tab needs it: load it on demand.
+const RangeChart = lazy(() => import('../../../components/data/charts/RangeChart'))
+
+const OUTCOME_ID = 'estimate-outcome'
 const CANCELLABLE = new Set(['queued', 'parsing', 'awaiting_confirmation', 'running'])
 const LIVE = new Set(['queued', 'parsing', 'running'])
 
 const TABS = ['overview', 'calculation', 'assumptions', 'sources', 'activity'] as const
 type Tab = (typeof TABS)[number]
 const isTab = (v: string | null): v is Tab => !!v && (TABS as readonly string[]).includes(v)
-
-const CONFIDENTIALITY: Record<Confidentiality, [string, BadgeTone]> = {
-  public: ['Public', 'neutral'],
-  internal: ['Internal', 'info'],
-  confidential: ['Confidential', 'warning'],
-}
 
 const newKey = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -75,13 +75,25 @@ function retryErrorMessage(e: unknown): string {
   return e instanceof Error && e.message ? e.message : 'Could not retry the estimate.'
 }
 
-/** Scroll to and focus an element by id; false when it is not rendered yet. */
-function focusEl(id: string): boolean {
-  const el = document.getElementById(id)
-  if (!el) return false
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  el.focus({ preventScroll: true })
-  return true
+/**
+ * The question as the page title, at most three lines. `onOverflow` tells the page whether the
+ * text is cut, so it can offer "Show full question".
+ */
+function QuestionTitle({ text, expanded, onOverflow }: { text: string; expanded: boolean; onOverflow: (overflowing: boolean) => void }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || expanded) return
+    const measure = () => onOverflow(el.scrollHeight > el.clientHeight + 1)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [text, expanded, onOverflow])
+  return (
+    <span ref={ref} className={expanded ? undefined : 'line-clamp-3'}>
+      {text}
+    </span>
+  )
 }
 
 const BUYER: Record<string, string> = { b2b: 'Businesses (B2B)', b2c: 'Consumers (B2C)', b2g: 'Government (B2G)' }
@@ -123,52 +135,70 @@ function CompletedBody({ e, canEdit, gaveUp, onOpenFact }: { e: Estimate; canEdi
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
   const tab: Tab = isTab(raw) ? raw : 'overview'
-  const setTab = (v: string) =>
-    setParams(
-      (p) => {
-        const next = new URLSearchParams(p)
-        next.set('tab', v)
-        return next
-      },
-      { replace: true },
-    )
+  const setTab = useCallback(
+    (v: string) =>
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p)
+          next.set('tab', v)
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+
+  // Unsaved edits in the assumption or SAM/SOM forms: leaving the tab or the page asks first.
+  const { dirty, report } = useDirtyRegistry()
+  const reportAssumptions = useCallback((d: boolean) => report('assumptions', d), [report])
+  const reportSamSom = useCallback((d: boolean) => report('samsom', d), [report])
+  const [pendingTab, setPendingTab] = useState<string | null>(null)
+  // Tabs activate on focus, so focus must not return to the tab that was refused: it would ask again.
+  const focusTabAfterDialog = useRef<string>(tab)
+
   // Switching tabs from far down a long tab would leave the new panel scrolled out of view.
   // Focus stays on the tab so arrow-key navigation keeps working.
   const tabsTop = useRef<HTMLDivElement>(null)
-  const onTabChange = (v: string) => {
+  const switchTab = (v: string) => {
     setTab(v)
     const top = tabsTop.current
-    if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView?.({ block: 'start' })
+    if (!top) return
+    // Scrolled past the top of the tabs when the marker sits behind the top bar (its scroll margin is the bar's height).
+    const barHeight = Number.parseFloat(getComputedStyle(top).scrollMarginTop) || 0
+    if (top.getBoundingClientRect().top < barHeight) top.scrollIntoView?.({ block: 'start' })
+  }
+  const onTabChange = (v: string) => {
+    if (v === tab) return
+    if (dirty) {
+      focusTabAfterDialog.current = tab
+      setPendingTab(v)
+    } else switchTab(v)
   }
 
   // Focus waits until the target tab has rendered (and loaded its data).
   const [pendingFocus, setPendingFocus] = useState<string | null>(null)
-  useEffect(() => {
-    if (!pendingFocus) return
-    let tries = 0
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const attempt = () => {
-      if (focusEl(pendingFocus) || ++tries >= 40) setPendingFocus(null)
-      else timer = setTimeout(attempt, 75)
-    }
-    const raf = requestAnimationFrame(attempt)
-    return () => {
-      cancelAnimationFrame(raf)
-      clearTimeout(timer)
-    }
-  }, [pendingFocus, tab])
+  const clearPendingFocus = useCallback(() => setPendingFocus(null), [])
+  useFocusWhenReady(pendingFocus, clearPendingFocus)
 
   const goTo = (target: Tab, elementId: string) => {
     if (tab !== target) setTab(target)
     setPendingFocus(elementId)
   }
-  const openAssumption = (id: string) => goTo('assumptions', `assumption-${id}`)
-  const onRef = (ref: string) => {
-    const [kind, rest = ''] = ref.split(':', 2)
-    if (kind === 'fact') onOpenFact(rest)
-    else if (kind === 'result') goTo('overview', `result-${rest.split('.')[0]}`)
-    else if (kind === 'assumption') openAssumption(rest)
-  }
+  const goToRef = useRef(goTo)
+  useEffect(() => {
+    goToRef.current = goTo
+  })
+  // Stable callbacks: the calculation tree and the report are memoised on them.
+  const openAssumption = useCallback((id: string) => goToRef.current('assumptions', `assumption-${id}`), [])
+  const onRef = useCallback(
+    (ref: string) => {
+      const [kind, rest = ''] = ref.split(':', 2)
+      if (kind === 'fact') onOpenFact(rest)
+      else if (kind === 'result') goToRef.current('overview', `result-${rest.split('.')[0]}`)
+      else if (kind === 'assumption') openAssumption(rest)
+    },
+    [onOpenFact, openAssumption],
+  )
 
   const revision = e.current_revision ?? undefined
   // Same query as MethodTree and SourceLedger: tiers for the narrative's fact figures.
@@ -215,10 +245,19 @@ function CompletedBody({ e, canEdit, gaveUp, onOpenFact }: { e: Estimate; canEdi
 
       <TabsContent value="overview" className="space-y-8">
         <ResultCards results={results} />
-        <RangeChart results={results} />
+        {results.length > 0 && (
+          <Suspense fallback={<RangeChartSkeleton />}>
+            <RangeChart results={results} />
+          </Suspense>
+        )}
         <Narrative html={e.narrative?.html} stale={e.narrative?.stale} gaveUp={gaveUp} onRef={onRef} factTiers={factTiers} />
         <KeyAssumptions estimateId={e.id} onOpen={openAssumption} />
-        <PublishedComparison comparisons={e.published_comparisons} tam={results.find((r) => r.measure === 'TAM')} onOpenFact={onOpenFact} />
+        <PublishedComparison
+          estimateId={e.id}
+          comparisons={e.published_comparisons}
+          tam={results.find((r) => r.measure === 'TAM')}
+          onOpenFact={onOpenFact}
+        />
         <SpecDetails spec={e.spec} />
       </TabsContent>
 
@@ -227,15 +266,9 @@ function CompletedBody({ e, canEdit, gaveUp, onOpenFact }: { e: Estimate; canEdi
       </TabsContent>
 
       <TabsContent value="assumptions" className="space-y-8">
-        {e.narrative?.stale && (
-          <Callout role="status" tone={gaveUp ? 'warning' : 'info'}>
-            {gaveUp
-              ? 'The report is out of date and has not been regenerated yet. Reload the page to check again.'
-              : 'The report is out of date and is being regenerated for the latest revision.'}
-          </Callout>
-        )}
-        <AssumptionEditor estimateId={e.id} canEdit={canEdit} />
-        {canEdit && <SamSomSettings estimateId={e.id} currency={results[0]?.currency ?? 'USD'} />}
+        {e.narrative?.stale && <StaleReportNotice gaveUp={gaveUp} />}
+        <AssumptionEditor estimateId={e.id} canEdit={canEdit} onDirtyChange={reportAssumptions} />
+        {canEdit && <SamSomSettings estimateId={e.id} currency={results[0]?.currency ?? 'USD'} onDirtyChange={reportSamSom} />}
       </TabsContent>
 
       <TabsContent value="sources">
@@ -245,6 +278,29 @@ function CompletedBody({ e, canEdit, gaveUp, onOpenFact }: { e: Estimate; canEdi
       <TabsContent value="activity">
         <ActivityLog steps={e.steps} />
       </TabsContent>
+
+      <LeaveGuard dirty={dirty} />
+      <ConfirmDialog
+        open={pendingTab !== null}
+        onOpenChange={(open) => !open && setPendingTab(null)}
+        title={DISCARD_TITLE}
+        description={DISCARD_DESCRIPTION}
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onConfirm={() => {
+          const next = pendingTab
+          setPendingTab(null)
+          if (next) {
+            focusTabAfterDialog.current = next
+            switchTab(next)
+          }
+        }}
+        onCloseAutoFocus={(ev) => {
+          ev.preventDefault()
+          document.querySelector<HTMLElement>(`[role="tab"][id$="-trigger-${focusTabAfterDialog.current}"]`)?.focus()
+        }}
+      />
     </Tabs>
   )
 }
@@ -261,7 +317,27 @@ export default function EstimateDetailPage() {
   // a second run. A new key is made after the retry is accepted.
   const retryKey = useRef(newKey())
   const [retryError, setRetryError] = useState<string | null>(null)
-  const [focusProgress, setFocusProgress] = useState(false)
+
+  // Focus requests: after a retry or a code confirmation the progress heading, when a run finishes
+  // the results heading (only if the user has not moved focus themselves).
+  const [focusReq, setFocusReq] = useState<{ id: string; idleOnly: boolean } | null>(null)
+  const clearFocusReq = useCallback(() => setFocusReq(null), [])
+  useFocusWhenReady(focusReq?.id ?? null, clearFocusReq, { onlyIfIdle: focusReq?.idleOnly })
+
+  // A page-level live region: the progress card's own announcements disappear with the card when the run ends.
+  const status = q.data?.status
+  const [announcement, setAnnouncement] = useState('')
+  const [seenStatus, setSeenStatus] = useState(status)
+  if (status !== seenStatus) {
+    setSeenStatus(status)
+    const wasRunning = !!seenStatus && (LIVE.has(seenStatus) || seenStatus === 'awaiting_confirmation')
+    if (wasRunning && status === 'completed') {
+      setAnnouncement('The estimate is complete. The results are ready.')
+      setFocusReq({ id: 'results-h', idleOnly: true })
+    } else if (wasRunning && status === 'failed') setAnnouncement('The estimate failed.')
+    else if (wasRunning && status === 'cancelled') setAnnouncement('The estimate was cancelled.')
+  }
+
   const retry = useMutation({
     mutationFn: () => retryEstimate(id, retryKey.current),
     onMutate: () => setRetryError(null),
@@ -270,7 +346,7 @@ export default function EstimateDetailPage() {
       await q.refetch()
       void qc.invalidateQueries({ queryKey: estimateKeys.all })
       toast.success('Retry started.')
-      setFocusProgress(true)
+      setFocusReq({ id: 'progress-h', idleOnly: false })
     },
     onError: (err: unknown) => {
       setRetryError(retryErrorMessage(err))
@@ -281,28 +357,25 @@ export default function EstimateDetailPage() {
   const startRetry = () => {
     if (!retry.isPending) retry.mutate()
   }
-  // Move focus to the progress heading once the page has switched from the failure to the run.
-  const status = q.data?.status
-  useEffect(() => {
-    if (!focusProgress || !status || !LIVE.has(status)) return
-    const raf = requestAnimationFrame(() => {
-      focusEl('progress-h')
-      setFocusProgress(false)
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [focusProgress, status])
+  // The "Cancel estimate" button disappears with the run, so focus goes to the outcome message instead.
+  const focusOutcome = useRef(false)
   const cancel = useMutation({
     mutationFn: () => cancelEstimate(id),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Estimate cancelled.')
-      void q.refetch()
+      await q.refetch()
+      focusOutcome.current = true
     },
-    onError: (e: Error) => toast.error(e.message || 'Could not cancel.'),
+    onError: (e: Error) => toast.error(errorMessage(e) || 'Could not cancel the estimate.'),
     onSettled: () => setConfirmCancel(false),
   })
 
-  if (q.isPending) return <PageSkeleton label="Loading estimate…" />
-  if (q.isError) return <ErrorState title="Could not load this estimate" error={q.error} onRetry={() => void q.refetch()} />
+  // The question may be long: three lines, and a way to read the rest.
+  const [titleExpanded, setTitleExpanded] = useState(false)
+  const [titleOverflows, setTitleOverflows] = useState(false)
+
+  if (q.isPending) return <PageSkeleton variant="detail" label="Loading estimate…" />
+  if (q.isError || !q.data) return <ErrorState title="Could not load this estimate" error={q.error} onRetry={() => void q.refetch()} />
 
   const e = q.data
   // UI shaping only; the server enforces ownership (403).
@@ -316,7 +389,6 @@ export default function EstimateDetailPage() {
     error: retryError,
     exhausted: !retriesLeft,
   }
-  const [confLabel, confTone] = CONFIDENTIALITY[e.confidentiality] ?? [e.confidentiality, 'neutral']
   const metaLine = [
     e.created_by?.display_name,
     e.created_at ? `Created ${formatDate(e.created_at)}` : null,
@@ -325,13 +397,28 @@ export default function EstimateDetailPage() {
 
   return (
     <div className="space-y-6">
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       <PageHeader
-        breadcrumbs={[{ label: 'Estimates', to: '/' }, { label: e.question }]}
-        title={e.question}
+        breadcrumbs={[{ label: 'Estimates', to: '/' }, { label: 'Estimate' }]}
+        title={<QuestionTitle text={e.question} expanded={titleExpanded} onOverflow={setTitleOverflows} />}
+        description={
+          titleOverflows || titleExpanded ? (
+            <button
+              type="button"
+              aria-expanded={titleExpanded}
+              onClick={() => setTitleExpanded((v) => !v)}
+              className="rounded-sm text-sm text-link underline underline-offset-2 hover:text-link-hover"
+            >
+              {titleExpanded ? 'Show less' : 'Show full question'}
+            </button>
+          ) : undefined
+        }
         meta={
           <>
             <StatusBadge status={e.status} />
-            <Badge tone={confTone}>{confLabel}</Badge>
+            <ConfidentialityBadge value={e.confidentiality} />
             {metaLine.length > 0 && <span>{metaLine.join(' · ')}</span>}
           </>
         }
@@ -351,15 +438,25 @@ export default function EstimateDetailPage() {
       {e.status !== 'completed' && <SpecDetails spec={e.spec} />}
 
       {LIVE.has(e.status) && <ProgressTimeline estimateId={id} />}
-      {e.status === 'awaiting_confirmation' && <CodeConfirmation estimateId={id} onConfirmed={() => void q.refetch()} />}
+      {e.status === 'awaiting_confirmation' && (
+        <CodeConfirmation
+          estimateId={id}
+          onConfirmed={() => {
+            void q.refetch()
+            setFocusReq({ id: 'progress-h', idleOnly: false })
+          }}
+        />
+      )}
       {(e.status === 'failed' || e.status === 'cancelled') && (
         <>
-          <FailedCallout
-            status={e.status}
-            errorCode={e.error_code}
-            steps={e.steps}
-            retry={e.status === 'failed' && canEdit ? retryProps : undefined}
-          />
+          <div id={OUTCOME_ID} tabIndex={-1} className="scroll-mt-topbar rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-focus">
+            <FailedCallout
+              status={e.status}
+              errorCode={e.error_code}
+              steps={e.steps}
+              retry={e.status === 'failed' && canEdit ? retryProps : undefined}
+            />
+          </div>
           <section aria-labelledby="steps-h" className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
             <h2 id="steps-h" className="text-lg">
               Steps
@@ -381,6 +478,15 @@ export default function EstimateDetailPage() {
         cancelLabel="Keep running"
         loading={cancel.isPending}
         onConfirm={() => cancel.mutate()}
+        onCloseAutoFocus={(ev) => {
+          if (!focusOutcome.current) return
+          focusOutcome.current = false
+          const outcome = document.getElementById(OUTCOME_ID)
+          if (outcome) {
+            ev.preventDefault()
+            outcome.focus()
+          }
+        }}
       />
     </div>
   )

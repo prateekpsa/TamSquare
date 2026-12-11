@@ -1,12 +1,13 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ExternalLink } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { getFact } from '../../../api/facts'
 import { getMethodTree } from '../../../api/results'
 import type { Fact } from '../../../api/types'
 import { TierBadge } from '../../../components/data'
-import { Button, Callout, EmptyState, Field, Select, Skeleton, Spinner, Table, TBody, Td, Th, THead, Tr, cn } from '../../../components/ui'
+import { EmptyState, ErrorState, Field, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, cn } from '../../../components/ui'
 import { toDecimal } from '../../../lib/decimal'
+import { useIsWide } from '../../../lib/media'
 import { collectFactInputs, type FactInputRef } from './factInputs'
 import { formatDay, formatUnitValue, humanize } from './valueFormat'
 
@@ -33,6 +34,9 @@ const safeHref = (url: string | null | undefined) => (url && /^https?:\/\//i.tes
 /** Where a figure is used: "TAM · Bottom up". */
 const usedIn = (f: FactInputRef) => [...new Set(f.uses.map((u) => `${u.measure} · ${humanize(u.method)}`))].join(', ')
 
+/** "USD", "percent", "count": what a fact's value is measured in; empty while the fact has not loaded. */
+const unitKey = (fact?: Fact) => (fact ? (fact.currency ?? fact.unit ?? '') : '')
+
 function compare(a: Row, b: Row, { key, dir }: Sort): number {
   const sign = dir === 'asc' ? 1 : -1
   // Rows without the value (still loading, or the fact has none) always sort last.
@@ -43,9 +47,12 @@ function compare(a: Row, b: Row, { key, dir }: Sort): number {
     case 'tier':
       return sign * String(a.f.tier ?? '').localeCompare(String(b.f.tier ?? ''))
     case 'value': {
+      // Amounts in different units cannot be compared: group by unit, then order by value within a group.
       const x = toDecimal(a.f.value)
       const y = toDecimal(b.f.value)
-      return last(!x, !y) || (x && y ? sign * x.cmp(y) : 0)
+      const ua = unitKey(a.fact)
+      const ub = unitKey(b.fact)
+      return last(!x, !y) || last(!ua, !ub) || ua.localeCompare(ub) || (x && y ? sign * x.cmp(y) : 0)
     }
     case 'released': {
       const x = a.fact?.release_date
@@ -74,7 +81,7 @@ function SortHeader({ label, k, sort, onSort, numeric }: { label: string; k: Sor
   )
 }
 
-function FigureButton({ f, onOpenFact }: { f: FactInputRef; onOpenFact: (id: string) => void }) {
+const FigureButton = memo(function FigureButton({ f, onOpenFact }: { f: FactInputRef; onOpenFact: (id: string) => void }) {
   return (
     <button
       type="button"
@@ -84,7 +91,7 @@ function FigureButton({ f, onOpenFact }: { f: FactInputRef; onOpenFact: (id: str
       {f.label}
     </button>
   )
-}
+})
 
 function SourceCell({ row }: { row: Row }) {
   if (row.loading) return <Skeleton className="h-4 w-16" />
@@ -108,6 +115,72 @@ function SourceCell({ row }: { row: Row }) {
   )
 }
 
+const LedgerRow = memo(function LedgerRow({ row, onOpenFact }: { row: Row; onOpenFact: (id: string) => void }) {
+  const cell = (text: ReactNode) => (row.loading ? <Skeleton className="h-4 w-16" /> : text || DASH)
+  return (
+    <Tr>
+      <Td>
+        <FigureButton f={row.f} onOpenFact={onOpenFact} />
+        <p className="mt-0.5 text-xs text-fg-subtle">Used in {usedIn(row.f)}</p>
+      </Td>
+      {/* Fixed minimum width: the unit arrives with the fact, and the column must not move when it does. */}
+      <Td numeric className="min-w-40">
+        {row.loading ? <Skeleton className="ml-auto h-4 w-24" /> : valueText(row.f.value, row.fact)}
+      </Td>
+      <Td>{row.f.tier ? <TierBadge tier={row.f.tier} /> : DASH}</Td>
+      <Td>{cell(row.fact?.period?.label)}</Td>
+      <Td className="whitespace-nowrap">{cell(row.fact ? formatDay(row.fact.release_date) : DASH)}</Td>
+      <Td>
+        <SourceCell row={row} />
+      </Td>
+      <Td>{cell(row.fact?.source.licence_name)}</Td>
+    </Tr>
+  )
+})
+
+const LedgerCard = memo(function LedgerCard({ row, onOpenFact }: { row: Row; onOpenFact: (id: string) => void }) {
+  const cell = (text: ReactNode) => (row.loading ? <Skeleton className="h-4 w-16" /> : text || DASH)
+  return (
+    <li className="rounded-lg border border-border bg-surface p-4 shadow-xs">
+      <div className="flex items-start justify-between gap-3">
+        <FigureButton f={row.f} onOpenFact={onOpenFact} />
+        {row.f.tier && <TierBadge tier={row.f.tier} />}
+      </div>
+      <p data-numeric className="mt-1 min-h-6 text-base font-semibold text-fg">
+        {row.loading ? <Skeleton className="h-5 w-28" /> : valueText(row.f.value, row.fact)}
+      </p>
+      <p className="text-xs text-fg-subtle">Used in {usedIn(row.f)}</p>
+      <dl className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
+        <dt className="text-fg-muted">Period</dt>
+        <dd className="col-span-2">{cell(row.fact?.period?.label)}</dd>
+        <dt className="text-fg-muted">Released</dt>
+        <dd className="col-span-2">{cell(row.fact ? formatDay(row.fact.release_date) : DASH)}</dd>
+        <dt className="text-fg-muted">Source</dt>
+        <dd className="col-span-2">
+          <SourceCell row={row} />
+        </dd>
+        <dt className="text-fg-muted">Licence</dt>
+        <dd className="col-span-2">{cell(row.fact?.source.licence_name)}</dd>
+      </dl>
+    </li>
+  )
+})
+
+type FactState = { fact?: Fact; loading: boolean; failed: boolean }
+
+/** The skeleton of the ledger while the method tree loads: the same table on wide screens, cards on narrow ones. */
+function LedgerSkeleton() {
+  return (
+    <div role="status" className="space-y-2 rounded-lg border border-border bg-surface p-4">
+      <span className="sr-only">Loading sources…</span>
+      <Skeleton className="h-9 rounded-md" />
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="h-10" />
+      ))}
+    </div>
+  )
+}
+
 /**
  * Every fact input in the method tree with its provenance (period, release, source, licence).
  * Uses the method-tree query MethodTree uses and the per-fact query FactDrawer uses, so no new endpoint.
@@ -121,26 +194,37 @@ export default function SourceLedger({
   revision?: number
   onOpenFact: (id: string) => void
 }) {
+  const wide = useIsWide('md')
   const tree = useQuery({
     queryKey: ['method-tree', estimateId, revision],
     queryFn: ({ signal }) => getMethodTree(estimateId, revision, signal),
   })
   const inputs = useMemo(() => (tree.data ? collectFactInputs(tree.data) : []), [tree.data])
-  const facts = useQueries({
+  // `combine` keeps the result referentially stable while no fact has changed, so rows are not rebuilt on every render.
+  const combine = useCallback(
+    (results: UseQueryResult<Fact>[]): FactState[] => results.map((r) => ({ fact: r.data, loading: r.isPending, failed: r.isError })),
+    [],
+  )
+  const states = useQueries({
     queries: inputs.map((f) => ({
       queryKey: ['fact', f.id],
       queryFn: ({ signal }: { signal: AbortSignal }) => getFact(f.id, signal),
       staleTime: 5 * 60_000,
     })),
+    combine,
   })
   const [sort, setSort] = useState<Sort>({ key: 'order', dir: 'asc' })
-  const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }))
+  const onSort = useCallback(
+    (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' })),
+    [],
+  )
 
-  const rows: Row[] = inputs.map((f, i) => ({ f, fact: facts[i]?.data, loading: !!facts[i]?.isPending, failed: !!facts[i]?.isError }))
-  const sorted = sort.key === 'order' ? rows : [...rows].sort((a, b) => compare(a, b, sort))
-  const tierCounts = [...rows.reduce((m, r) => m.set(r.f.tier, (m.get(r.f.tier) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b))
-
-  const cell = (row: Row, text: ReactNode) => (row.loading ? <Skeleton className="h-4 w-16" /> : text || DASH)
+  const rows = useMemo<Row[]>(() => inputs.map((f, i) => ({ f, ...(states[i] ?? { loading: true, failed: false }) })), [inputs, states])
+  const sorted = useMemo(() => (sort.key === 'order' ? rows : [...rows].sort((a, b) => compare(a, b, sort))), [rows, sort])
+  const tierCounts = useMemo(
+    () => [...rows.reduce((m, r) => m.set(r.f.tier, (m.get(r.f.tier) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b)),
+    [rows],
+  )
 
   return (
     <section aria-labelledby="sources-h" className="space-y-3">
@@ -151,18 +235,9 @@ export default function SourceLedger({
         Every figure the calculation uses, with where it came from. Open a figure to see its full provenance and snapshot.
       </p>
       {tree.isPending ? (
-        <Spinner label="Loading sources…" />
+        <LedgerSkeleton />
       ) : tree.isError ? (
-        <Callout
-          role="alert"
-          tone="danger"
-          title="Could not load the sources."
-          action={
-            <Button variant="secondary" size="sm" onClick={() => void tree.refetch()}>
-              Try again
-            </Button>
-          }
-        />
+        <ErrorState title="Could not load the sources" error={tree.error} onRetry={() => void tree.refetch()} />
       ) : !inputs.length ? (
         <EmptyState icon={<BookOpen />} title="No sourced figures" description="This calculation uses no fact inputs." />
       ) : (
@@ -180,20 +255,22 @@ export default function SourceLedger({
                 </span>
               ))}
             </p>
-            <Field id="ledger-sort" label="Sort by" className="w-44 md:hidden">
-              <Select value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, dir: 'asc' })}>
-                {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
-                  <option key={k} value={k}>
-                    {SORT_LABELS[k]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {!wide && (
+              <Field id="ledger-sort" label="Sort by" className="w-44">
+                <Select value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, dir: 'asc' })}>
+                  {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+                    <option key={k} value={k}>
+                      {SORT_LABELS[k]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </div>
           <p role="status" className="sr-only">
             {sort.key === 'order' ? 'Sorted in the order the calculation uses them.' : `Sorted by ${SORT_LABELS[sort.key]}, ${sort.dir === 'asc' ? 'ascending' : 'descending'}.`}
           </p>
-          <div className="hidden md:block">
+          {wide ? (
             <Table caption="Source ledger: figures used in the calculation" captionHidden>
               <THead>
                 <tr>
@@ -208,50 +285,17 @@ export default function SourceLedger({
               </THead>
               <TBody>
                 {sorted.map((row) => (
-                  <Tr key={row.f.id}>
-                    <Td>
-                      <FigureButton f={row.f} onOpenFact={onOpenFact} />
-                      <p className="mt-0.5 text-xs text-fg-subtle">Used in {usedIn(row.f)}</p>
-                    </Td>
-                    <Td numeric>{valueText(row.f.value, row.fact)}</Td>
-                    <Td>{row.f.tier ? <TierBadge tier={row.f.tier} /> : DASH}</Td>
-                    <Td>{cell(row, row.fact?.period?.label)}</Td>
-                    <Td className="whitespace-nowrap">{row.loading ? cell(row, null) : formatDay(row.fact?.release_date)}</Td>
-                    <Td>
-                      <SourceCell row={row} />
-                    </Td>
-                    <Td>{cell(row, row.fact?.source.licence_name)}</Td>
-                  </Tr>
+                  <LedgerRow key={row.f.id} row={row} onOpenFact={onOpenFact} />
                 ))}
               </TBody>
             </Table>
-          </div>
-          <ul className="space-y-3 md:hidden">
-            {sorted.map((row) => (
-              <li key={row.f.id} className="rounded-lg border border-border bg-surface p-4 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <FigureButton f={row.f} onOpenFact={onOpenFact} />
-                  {row.f.tier && <TierBadge tier={row.f.tier} />}
-                </div>
-                <p data-numeric className="mt-1 text-base font-semibold text-fg">
-                  {valueText(row.f.value, row.fact)}
-                </p>
-                <p className="text-xs text-fg-subtle">Used in {usedIn(row.f)}</p>
-                <dl className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-fg-muted">Period</dt>
-                  <dd className="col-span-2">{cell(row, row.fact?.period?.label)}</dd>
-                  <dt className="text-fg-muted">Released</dt>
-                  <dd className="col-span-2">{row.loading ? cell(row, null) : formatDay(row.fact?.release_date)}</dd>
-                  <dt className="text-fg-muted">Source</dt>
-                  <dd className="col-span-2">
-                    <SourceCell row={row} />
-                  </dd>
-                  <dt className="text-fg-muted">Licence</dt>
-                  <dd className="col-span-2">{cell(row, row.fact?.source.licence_name)}</dd>
-                </dl>
-              </li>
-            ))}
-          </ul>
+          ) : (
+            <ul className="space-y-3">
+              {sorted.map((row) => (
+                <LedgerCard key={row.f.id} row={row} onOpenFact={onOpenFact} />
+              ))}
+            </ul>
+          )}
         </>
       )}
     </section>

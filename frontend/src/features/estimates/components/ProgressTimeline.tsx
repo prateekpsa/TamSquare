@@ -1,8 +1,8 @@
 import { Clock } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { TERMINAL_STATUSES, type EstimateStep } from '../../../api/types'
 import { StatusBadge, Stepper, type StepperItem } from '../../../components/data'
-import { Badge, Callout, cn, ErrorState, Spinner } from '../../../components/ui'
+import { Badge, cn, ErrorState, Spinner } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
 import { useEstimateEvents, type EventsMode } from '../hooks/useEstimateEvents'
 import { formatElapsed, STEPS, stepHint, stepLabel, summariseDetail } from './steps'
@@ -28,9 +28,12 @@ function stepperItems(steps: EstimateStep[]): StepperItem[] {
   })
 }
 
+const NO_STEPS: EstimateStep[] = []
+
 /** Static step list (no live connection): used for finished runs. */
 export function StepTimeline({ steps, label = 'Pipeline steps' }: { steps: EstimateStep[]; label?: string }) {
-  return <Stepper aria-label={label} steps={stepperItems(steps)} />
+  const items = useMemo(() => stepperItems(steps), [steps])
+  return <Stepper aria-label={label} steps={items} />
 }
 
 function earliestStart(steps: EstimateStep[], createdAt?: string): number | null {
@@ -42,33 +45,51 @@ function earliestStart(steps: EstimateStep[], createdAt?: string): number | null
   return Number.isNaN(c) ? null : c
 }
 
-function useNow(running: boolean) {
+/**
+ * The ticking clock lives here so only these few characters re-render each second, not the whole
+ * progress card (step list included). Its width is fixed so the badges beside it do not move.
+ */
+const Elapsed = memo(function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!running) return
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [running])
-  return now
-}
+  }, [])
+  return (
+    <span role="timer" className="inline-flex min-w-28 items-center gap-1" data-numeric>
+      <Clock aria-hidden className="size-4" />
+      Elapsed {formatElapsed(now - since)}
+    </span>
+  )
+})
 
+/** Connection state as one fixed-width badge, so it never changes the size of the card around it. */
 function ConnectionIndicator({ mode, reconnecting }: { mode: EventsMode; reconnecting: boolean }) {
   if (mode === 'done') return null
+  const box = 'min-w-28 justify-center'
   let badge
   if (mode === 'live')
     badge = (
-      <Badge tone="success">
+      <Badge tone="success" className={box} title="Progress updates arrive as they happen">
         <span aria-hidden className="size-2 rounded-full bg-success-fg" />
         Live
       </Badge>
     )
   else if (mode === 'polling')
     badge = (
-      <Badge tone="warning" title="Live updates unavailable; refreshing every 3 s">
+      <Badge tone="warning" className={box} title="Live updates are unavailable, so this page checks every few seconds">
         Polling
+        <span className="sr-only">: live updates are unavailable, so this page checks every few seconds</span>
       </Badge>
     )
-  else badge = reconnecting ? <Badge tone="warning">Reconnecting…</Badge> : <Badge>Connecting…</Badge>
+  else
+    badge = reconnecting ? (
+      <Badge tone="warning" className={box} title="The live connection dropped; progress may lag until it is back">
+        Reconnecting…
+      </Badge>
+    ) : (
+      <Badge className={box}>Connecting…</Badge>
+    )
   return (
     <span className="inline-flex items-center gap-1">
       <span className="sr-only">Connection:</span>
@@ -103,14 +124,13 @@ export function ProgressTimeline({ estimateId }: { estimateId: string }) {
   const [seenLive, setSeenLive] = useState(false)
   if (mode === 'live' && !seenLive) setSeenLive(true)
   const terminal = !!status && TERMINAL_STATUSES.includes(status)
-  const now = useNow(!terminal)
+  const steps = estimate?.steps ?? NO_STEPS
+  const items = useMemo(() => stepperItems(steps), [steps])
 
   if (isLoading) return <Spinner label="Loading progress…" />
   if (error && !estimate) return <ErrorState title="Could not load progress" error={error} />
 
-  const steps = estimate?.steps ?? []
   const start = earliestStart(steps, estimate?.created_at)
-  const items = stepperItems(steps)
   const finished = items.filter((i) => i.status === 'succeeded' || i.status === 'skipped').length
   const current = items.find((i) => i.status === 'running')
   // Said once per change of step, not on every tick: the list itself is not a live region.
@@ -121,18 +141,13 @@ export function ProgressTimeline({ estimateId }: { estimateId: string }) {
   return (
     <section aria-labelledby="progress-h" className="space-y-4 rounded-lg border border-border bg-surface p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="progress-h" tabIndex={-1} className="text-lg focus:outline-none">
+        <h2 id="progress-h" tabIndex={-1} className="scroll-mt-topbar text-lg focus:outline-none">
           Progress
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
           {status && <StatusBadge status={status} />}
           <ConnectionIndicator mode={mode} reconnecting={seenLive} />
-          {start != null && !terminal && (
-            <span role="timer" className="inline-flex items-center gap-1" data-numeric>
-              <Clock aria-hidden className="size-4" />
-              Elapsed {formatElapsed(now - start)}
-            </span>
-          )}
+          {start != null && !terminal && <Elapsed since={start} />}
         </div>
       </div>
       {!terminal && (
@@ -146,20 +161,10 @@ export function ProgressTimeline({ estimateId }: { estimateId: string }) {
           </p>
         </div>
       )}
-      {mode === 'polling' && !terminal && (
-        <Callout tone="warning" role="status">
-          Live updates are unavailable, so this page checks for progress every few seconds instead.
-        </Callout>
-      )}
-      {mode === 'connecting' && seenLive && !terminal && (
-        <Callout tone="warning" role="status">
-          The live connection dropped. Reconnecting; progress may lag until it is back.
-        </Callout>
-      )}
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <StepTimeline steps={steps} />
+      <Stepper aria-label="Pipeline steps" steps={items} />
     </section>
   )
 }

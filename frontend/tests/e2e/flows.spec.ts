@@ -46,13 +46,13 @@ test.describe('create an estimate', () => {
     const api = await mockApi(page, { writable: true })
     await page.goto('/estimates/new')
 
-    const send = page.getByRole('button', { name: 'Send question' })
+    const send = page.getByRole('button', { name: 'Send', exact: true })
     await send.click()
     await expect(page.getByRole('alert').filter({ hasText: /./ }).first()).toBeVisible()
 
     const question = 'What is the market for cloud accounting software for SMEs in Germany?'
     await page.getByRole('textbox', { name: 'Question' }).fill(question)
-    await page.getByLabel('Confidentiality').selectOption({ label: 'Confidential (local model only)' })
+    await page.getByLabel('Confidentiality').selectOption({ label: 'Confidential' })
     await send.click()
 
     await expect(page).toHaveURL(/\/estimates\/est-new$/)
@@ -121,7 +121,7 @@ test.describe('edit an assumption', () => {
     await expect(page.getByText('Cloud adoption share updated. Results recalculated.')).toBeVisible()
     await expect(card.getByText('40%', { exact: true })).toBeVisible()
     await expect(card.getByText('Updated after the new vendor survey.')).toBeVisible()
-    await expect(card.getByText('Edited by a user')).toBeVisible()
+    await expect(card.getByText('Edited', { exact: true })).toBeVisible()
     await expect(card.getByText('Version 3')).toBeVisible()
 
     const patch = api.requests.find((r) => r.method === 'PATCH')
@@ -152,7 +152,7 @@ test.describe('export to Excel', () => {
 
     const jobs = page.getByRole('list', { name: 'Export jobs' })
     await expect(jobs.getByText('Excel workbook', { exact: true })).toBeVisible()
-    await expect(jobs.getByText('ready', { exact: true })).toBeVisible()
+    await expect(jobs.getByText('Ready', { exact: true })).toBeVisible()
     const download = jobs.getByRole('link', { name: /Download Excel workbook/ })
     await expect(download).toHaveAttribute('href', '/api/v1/exports/download/token-exp-1')
 
@@ -174,7 +174,7 @@ test.describe('open a fact source', () => {
     await expect(drawer).toBeVisible()
     await expect(drawer.getByText('Eurostat SBS')).toBeVisible()
     await expect(drawer.getByText('© European Union')).toBeVisible()
-    await expect(drawer.getByText('CC BY 4.0')).toBeVisible()
+    await expect(drawer.getByText('CC BY 4.0', { exact: true })).toBeVisible()
     await expect(drawer.getByRole('link', { name: 'Download snapshot' })).toBeVisible()
 
     await page.keyboard.press('Escape')
@@ -191,7 +191,7 @@ test.describe('open a fact source', () => {
     await trigger.click()
 
     const drawer = page.getByRole('dialog', { name: 'SMEs in Germany' })
-    await expect(drawer.getByText('Enterprises by size class')).toBeVisible()
+    await expect(drawer.getByText(/^Enterprises by size class \(series/)).toBeVisible()
 
     await page.keyboard.press('Escape')
     await expect(drawer).toBeHidden()
