@@ -1,5 +1,5 @@
 import { useMutation, useQueries } from '@tanstack/react-query'
-import { ChevronDown, Download, FileJson, FileSpreadsheet, FileText, RefreshCw, X } from 'lucide-react'
+import { ChevronDown, Download, FileJson, FileSpreadsheet, RefreshCw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { ApiError } from '../../../api/client'
@@ -19,9 +19,10 @@ import {
   type BadgeTone,
 } from '../../../components/ui'
 
-const FORMATS: ExportFormat[] = ['xlsx', 'pdf', 'prov_json']
+// PDF is not offered: it depends on a server-side renderer that is not deployed. Add 'pdf' back here when it is.
+const FORMATS: ExportFormat[] = ['xlsx', 'prov_json']
 const LABELS: Record<ExportFormat, string> = { xlsx: 'Excel workbook', pdf: 'PDF report', prov_json: 'Provenance JSON' }
-const ICONS: Record<ExportFormat, ReactNode> = { xlsx: <FileSpreadsheet aria-hidden />, pdf: <FileText aria-hidden />, prov_json: <FileJson aria-hidden /> }
+const ICONS: Record<ExportFormat, ReactNode> = { xlsx: <FileSpreadsheet aria-hidden />, pdf: <FileJson aria-hidden />, prov_json: <FileJson aria-hidden /> }
 const TONE: Record<ExportJob['status'], BadgeTone> = { queued: 'neutral', running: 'info', ready: 'success', failed: 'danger', expired: 'warning' }
 const STATUS_TEXT: Record<ExportJob['status'], string> = {
   queued: 'Preparing',
@@ -85,7 +86,6 @@ export default function ExportMenu({ estimateId, revision }: { estimateId: strin
   const [panelOpen, setPanelOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [showPanel, setShowPanel] = useState(false)
-  const [pdfUnavailable, setPdfUnavailable] = useState(false)
   // Focus goes to the panel when a job starts; the menu must not pull it back to its button on the way out.
   const starting = useRef(false)
   const exportButton = useRef<HTMLButtonElement>(null)
@@ -141,14 +141,10 @@ export default function ExportMenu({ estimateId, revision }: { estimateId: strin
       setJobs((j) => ({ ...j, [format]: { ...job, format } }))
       setShowPanel(true)
     },
-    onError: (e: Error, format) => {
+    onError: (e: Error) => {
       starting.current = false
       exportButton.current?.focus()
       const status = e instanceof ApiError ? e.status : (e as { status?: number }).status
-      if (status === 503 && format === 'pdf') {
-        setPdfUnavailable(true) // shown beside the menu item, not as a toast
-        return
-      }
       toast.error(status === 409 ? 'There are no results to export yet.' : e.message || 'Could not start the export.')
     },
   })
@@ -182,14 +178,10 @@ export default function ExportMenu({ estimateId, revision }: { estimateId: strin
           }}
         >
           {FORMATS.map((f) => (
-            <DropdownMenuItem key={f} disabled={(f === 'pdf' && pdfUnavailable) || busy(f)} onSelect={() => start(f)}>
+            <DropdownMenuItem key={f} disabled={busy(f)} onSelect={() => start(f)}>
               {ICONS[f]}
               {LABELS[f]}
-              {f === 'pdf' && pdfUnavailable ? (
-                <span className="ml-auto text-xs text-fg-muted">Not available yet</span>
-              ) : (
-                busy(f) && <span className="ml-auto text-xs text-fg-muted">Preparing…</span>
-              )}
+              {busy(f) && <span className="ml-auto text-xs text-fg-muted">Preparing…</span>}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -212,7 +204,6 @@ export default function ExportMenu({ estimateId, revision }: { estimateId: strin
           </PopoverContent>
         </Popover>
       )}
-      {pdfUnavailable && <span className="text-xs text-fg-muted">PDF export isn't available yet.</span>}
       <p role="status" className="sr-only">
         {announcement}
       </p>

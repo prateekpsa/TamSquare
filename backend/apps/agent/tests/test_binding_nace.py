@@ -24,10 +24,12 @@ SPEC = MarketSpec.model_validate(
 )  # fmt: skip
 
 
-def _turnover(code: str, value: str, *, year: int = 2022, measure: str = "NETTUR_MEUR") -> Fact:
+def _turnover(
+    code: str, value: str, *, year: int = 2022, measure: str = "NETTUR_MEUR", unit: str = "money"
+) -> Fact:
     link("nace_r2_1", "47.63", "nace_r2", {code: "partial"})
     fact: Fact = FactFactory.create(
-        source=DataSource.objects.get(slug="eurostat"), unit="money", currency="EUR",
+        source=DataSource.objects.get(slug="eurostat"), unit=unit, currency="EUR",
         label=f"Eurostat SBS: Net turnover, NACE Rev. 2 {code}, Germany, {year}; matches "
         "NACE Rev. 2.1 47.63 (partial correspondence)",
         value=Decimal(value), geography="DE", dataset=None,
@@ -42,7 +44,8 @@ def test_every_linked_rev2_code_is_summed_not_one_picked() -> None:
     sporting = _turnover("47.64", "5000000000")
     online = _turnover("47.91", "9000000000")
     other_year = _turnover("47.99", "300000000", year=2021)  # not the same year: not summed
-    other_measure = _turnover("47.64", "80", measure="ENT_NR")
+    # A count of enterprises, not money: it must never tie with the turnover series.
+    other_measure = _turnover("47.64", "80", measure="ENT_NR", unit="count")
     refs = [
         FactRef(id=str(f.pk), geography="DE", category="official", source="eurostat", code="47.63")
         for f in (sporting, online, other_year, other_measure)

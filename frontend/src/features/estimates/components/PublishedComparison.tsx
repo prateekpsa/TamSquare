@@ -22,7 +22,7 @@ function versusTam(value: string, currency: string, tam?: EstimateResult): strin
 
 /** How closely a published figure's scope matches ours, in words. */
 const SCOPE: Record<string, string> = { full: 'Same scope', partial: 'Partly the same scope', none: 'Different scope' }
-const scopeLabel = (match: string) => SCOPE[match] ?? humanize(match)
+const scopeLabel = (match: string | null | undefined) => (match ? (SCOPE[match] ?? humanize(match)) : 'Not assessed')
 
 type Props = {
   /** The estimate on screen: adding a figure refreshes it so the new row appears. */
@@ -78,7 +78,7 @@ export default function PublishedComparison({ estimateId, comparisons, tam, onOp
                       className="rounded-sm text-left text-link underline underline-offset-2 hover:text-link-hover"
                       onClick={() => onOpenFact(c.fact_id)}
                     >
-                      {c.publisher}: {c.title}
+                      {[c.publisher, c.title].filter(Boolean).join(': ') || 'Published figure'}
                     </button>
                   </Td>
                   <Td numeric>

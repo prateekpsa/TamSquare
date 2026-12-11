@@ -58,6 +58,19 @@ describe('PublishedComparison', () => {
     expect(screen.queryByText('partial')).not.toBeInTheDocument()
   })
 
+  it('renders a figure whose scope, publisher and title are null (as the API sends them)', () => {
+    wrap(
+      <PublishedComparison
+        estimateId="e1"
+        tam={TAM}
+        onOpenFact={() => {}}
+        comparisons={[row({ scope_match: null }), row({ fact_id: 'f2', publisher: null, title: null, scope_match: null })]}
+      />,
+    )
+    expect(screen.getAllByText('Not assessed')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Published figure' })).toBeInTheDocument()
+  })
+
   it('opens the fact from a row', async () => {
     const onOpenFact = vi.fn()
     wrap(<PublishedComparison estimateId="e1" tam={TAM} onOpenFact={onOpenFact} comparisons={[row()]} />)

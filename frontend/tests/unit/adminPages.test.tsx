@@ -278,17 +278,6 @@ describe('ExportMenu', () => {
     expect(link).toHaveAttribute('href', '/api/v1/exports/download/t')
     expect(screen.getByText('Ready')).toBeInTheDocument()
   })
-
-  it('shows a callout when PDF export returns 503', async () => {
-    mockFetch((method) =>
-      method === 'POST' ? json(503, { error: { code: 'pdf_unavailable', message: 'PDF disabled.' } }) : json(200, {}),
-    )
-    renderWithProviders(<ExportMenu estimateId="e1" />)
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Export' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'PDF report' }))
-    expect(await screen.findByText("PDF export isn't available yet.")).toBeInTheDocument()
-  })
 })
 
 describe('PublishedFigureForm', () => {

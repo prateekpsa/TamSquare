@@ -90,12 +90,14 @@ export interface EstimateResult {
 
 export interface PublishedComparison {
   fact_id: string
-  publisher: string
-  title: string
+  /** Null for a figure that is not linked to a published report. */
+  publisher: string | null
+  title: string | null
   value: string
   currency: string
   tier: Tier
-  scope_match: 'full' | 'partial' | 'none' | string
+  /** The API does not assess scope yet and sends null. */
+  scope_match: 'full' | 'partial' | 'none' | string | null
 }
 
 export interface Estimate {
