@@ -1,6 +1,6 @@
 # Build Plan — TamSquare
 
-Status: Draft for approval · Version 0.2 · 10 Dec 2026
+Status: Draft for approval · Version 0.3 · 11 Dec 2026
 
 Seven phases, built in order, each ending with a gate that must pass before the next phase starts. There is no fixed challenge deadline, so durations are working estimates for one or two developers and favour depth over speed.
 
@@ -10,14 +10,14 @@ Related documents: `architecture.md`, `database_schema.md`, `api_contracts.md`, 
 
 ## Overview
 
-| Phase | Name | Estimate | Gate | Status (10 Dec 2026) |
+| Phase | Name | Estimate | Gate | Status (11 Dec 2026) |
 | --- | --- | --- | --- | --- |
 | 0 | Confirm and document | Week 1 | Architecture, schema, contracts, security and plan approved | ✅ Built; document approval and problem-statement mapping open |
 | 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests | ✅ Done; gate passed; remaining gaps closed 11 Dec 2026 (open items listed under Phase 1) |
-| 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage | 🟡 Built and tested; gate not yet passed (10-question evaluation pending) |
-| 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export | 🟡 Built and unit-tested; browser walkthrough, Playwright and Lighthouse pending |
-| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | ⬜ Not started (needs Entra) |
-| 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass | ⬜ Not started |
+| 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage | 🟡 Built and tested; all 19 connectors registered; gate not yet passed (10-question evaluation pending) |
+| 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export | 🟡 Built and unit-tested (citations now in fact drawer and PDF); browser walkthrough against the real backend, PDF render (GTK) and generated API types pending |
+| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | 🟡 Built and unit-tested (114 tests) with local sign-in (AD-14); sideload in real Excel and Entra SSO pending |
+| 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass | 🟡 Documents drafted (runbook, demo script, checklist status, 13 benchmark cases); nothing run end to end |
 | S | MCP server (stretch) | Week 7+ | Tools callable from one MCP client with correct permissions | ⬜ Not started |
 
 Legend: ✅ done · 🟡 partly done · ⬜ not started.
@@ -57,7 +57,7 @@ Progress (10 Dec 2026):
 | 3. Environment decisions | Local environment done and verified (Docker services, Ollama models, `scripts/dev-setup.ps1`); hosting, Entra and retention still to confirm |
 | 4. Register API keys | Configured in `backend/.env` and tested: Census, BEA, BLS, UN Comtrade, Data Commons, OpenAlex, SEC EDGAR (user-agent contact). Not set yet (not needed for Phase 1): data.gov.in, Companies House, Adzuna, Tavily. Variable names in `backend/.env.example` |
 | 5. Licences and `data_source` seed | Seed file `backend/data/sources/data_sources.json` drafted for 21 sources; each licence still to verify (`licence_verified: false`) |
-| 6. Evaluation set | Template `backend/data/benchmarks/cases.csv` created; reference ranges still to research |
+| 6. Evaluation set | `backend/data/benchmarks/cases.csv` has 13 cases (US 3, UK 4, EU 3, India 3) with published reference figures and source URLs (11 Dec 2026). Each is a single published value, so low equals high; the tolerance band is still to be decided. Three rows rest on a press report of the source. No niche markets yet. Gaps and reasons: `docs/evaluation_set_notes.md`. Nothing reads `cases.csv` yet (`run_evaluation` reads `questions.csv`) |
 | 7. Repository skeleton | ✅ Done: backend and frontend skeletons, CI workflows, pre-commit config (apps and migrations followed in Phase 1) |
 
 **Gate:** written approval of the documents; open questions closed or explicitly deferred.
@@ -140,7 +140,7 @@ Open items after the 11 Dec 2026 gap-closing pass:
 - **Production database roles:** the local database now runs on the app role (`DATABASE_URL`) with the owner in `DATABASE_OWNER_URL` (11 Dec 2026). In production, give `DATABASE_OWNER_URL` only to the migration and prune jobs; schedule `prune_audit_events` daily (no Celery beat schedule exists).
 - **Refresh-reuse side effect:** two browser tabs refreshing at the same moment with the same cookie look like reuse and sign the user out everywhere. Add a short grace window if this shows up in Phase 3 testing. The cookie refresh path also has no row lock (the add-in path does).
 - data.gov.in, Companies House, Adzuna and Tavily keys not set (not needed for Phase 1).
-- Not in Phase 1 scope, still open: the PDF export and the frontend fact drawer do not show citations yet.
+- Citations now reach the frontend fact drawer (with a copy button) and the PDF export, which uses the same `cite_fact()` path as the Excel Sources sheet (11 Dec 2026). The PDF's old source, licence and attribution columns are replaced by one citation string.
 
 ---
 
@@ -180,7 +180,7 @@ Status (10 Dec 2026):
 | 5. Assumption proposals | ✅ Ranges and rationale; niche-share assumptions linked to code mappings |
 | 6. SAM/SOM layer | ✅ Segments, SOM settings, both routes, divergence flags; multi-geography sums and FX nodes |
 | 7. Citation validator and narrative | ✅ Placeholders → sanitised HTML; template fallback |
-| 8. Remaining connectors | 🟡 Code written for BLS, Eurostat, OECD, ILOSTAT, UNdata, UN Comtrade, data.gov.in, Companies House, GLEIF, OpenAlex, Adzuna; not registered yet; cassettes partly recorded |
+| 8. Remaining connectors | 🟡 All 11 (BLS, Eurostat, OECD, ILOSTAT, UNdata, UN Comtrade, data.gov.in, Companies House, GLEIF, OpenAlex, Adzuna) are written and registered in `registry.py` (19 connectors in all). Cassettes are recorded for all except Adzuna and data.gov.in, which are tested against hand-written response bodies until their API keys are set. The Eurostat, OECD and ILOSTAT SDMX connectors and NACE translation had uncommitted changes in progress on 11 Dec 2026 |
 | 9. Estimate API and SSE | ✅ All `api_contracts.md` §4 endpoints, persisted SSE events with `Last-Event-ID` resume |
 
 Tests: ✅ graph tests with a fake LLM (success, insufficient data, cancellation, resume, out-of-candidate codes); ✅ SSRF suite and prompt-injection fixtures; ✅ citation validator; ✅ confidentiality routing; ✅ API tests and permission matrix. Full backend suite: 491 passed (before Phase 3 additions).
@@ -226,15 +226,15 @@ Status (10 Dec 2026):
 
 | Task | Status |
 | --- | --- |
-| 1. Project, API client | ✅ Cookie auth, CSRF, refresh-on-401, error envelope. API types hand-written (not generated) |
+| 1. Project, API client | ✅ Cookie auth, CSRF, refresh-on-401, error envelope. API types hand-written, not generated: `npm run generate:api-types` exists and the schema step works (`spectacular --validate` exits 0), but the TypeScript step has not run (blocked by the corporate TLS proxy; try `NODE_OPTIONS=--use-system-ca`). Only 8 of 33 `/api/v1` operations declare a response body, so generated types would cover request bodies and about 5 response types until views get `@extend_schema(responses=...)` serializers |
 | 2. Auth and protected routes | ✅ Local sign-in page, loading state, role-aware nav |
 | 3. New estimate and progress | ✅ Zod form, duplicate-submit protection (Idempotency-Key), SSE timeline with reconnect and polling fallback |
 | 4. Code confirmation | ✅ Search, niche flag, confirm; 400/409 handling |
 | 5. Results | ✅ TAM/SAM/SOM cards, range chart, published comparison, divergence warnings |
-| 6. Method tree and fact drawer | ✅ |
+| 6. Method tree and fact drawer | ✅ Fact drawer shows the citation and attribution notice (11 Dec 2026) |
 | 7. Assumption editor, SAM/SOM settings | ✅ If-Match, 412 conflict dialog, instant recalculation |
 | 8. Exports menu, published-figure form, sources, audit | ✅ (no templates admin page: templates not built) |
-| 9. Exports backend | 🟡 Excel (with hyperlinked Sources sheet) and lineage JSON done; PDF needs the GTK runtime for WeasyPrint (returns 503 until installed) |
+| 9. Exports backend | 🟡 Excel (with hyperlinked Sources sheet) and lineage JSON done; PDF now lists citations and its HTML is unit-tested, but a real render needs the GTK runtime for WeasyPrint (returns 503 until installed) |
 | 10. Accessibility | ✅ axe: 0 violations on all pages and overlays; Lighthouse accessibility 1.00 on login, list, new estimate, detail and sources (run on the production build with a mocked API); keyboard pass automated (20 tests) |
 
 Tests: ✅ Vitest 23 passing (forms, protected routes, API client, narrative sanitising, assumption conflicts); ✅ exports backend 6 passing; ✅ Playwright end-to-end (71 tests, API mocked in the browser): the six flows, axe, screenshots, contrast and keyboard. Not yet run against the real backend.
@@ -261,6 +261,26 @@ Tests: function unit tests with a mocked API; manual test script for desktop and
 
 **Gate:** a finance or strategy colleague builds a small sizing sheet with the functions and can trace each number.
 
+Status (11 Dec 2026):
+
+| Task | Status |
+| --- | --- |
+| 1. Project and manifest | ✅ Office.js project with a shared runtime (`addin/`). SSO is not used: the `WebApplicationInfo` block in `manifest.xml` is commented out, and the add-in signs in with email and password and bearer tokens (ADR 0014, AD-14) until Entra is available |
+| 2. Custom functions | ✅ `TAM.ESTIMATE`, `TAM.RANGE`, `TAM.SOURCE` |
+| 3. Task pane | ✅ React pane with sign-in, code confirmation, sources for the selected cell and a link to the web app. It does not reuse the web app's UI components yet |
+| 4. Backend | ✅ Bearer validation (own audience and token types, cookie+bearer mix rejected, refresh rotation with reuse detection), CORS for the add-in origin only without credentials, `X-Request-ID` and `Retry-After` exposed. The page CSP is set by the add-in host (`addin/csp.js`, header set documented in `addin/README.md`); no production host exists yet |
+| 5. Sideload testing | ⬜ Not done. The manual script is `addin/docs/manual-test-script.md`; it has not been run in Excel desktop or web |
+
+Tests: ✅ 114 Vitest tests with a mocked API (functions, session, the four pane components, CSP) and 19 backend tests for add-in auth and headers. The manual test script covers token expiry, offline and rate-limit handling but is unrun.
+
+Open items:
+
+- The tightened CSP has not been tried in a real sideload; if `office.js` is blocked, widen only the named host in `csp.js`.
+- Known gaps from the add-in README: no cell note linking to the estimate (needs ExcelApi 1.18), geography and year are appended to the question text, and `=TAM.RANGE(A1)`-style references are not traced in the pane.
+- Minor auth gaps, accepted under AD-14: no `WWW-Authenticate` header on a bad bearer token, successful add-in refreshes are not audited, and there is no lockout beyond the 30 per minute per-IP throttle.
+- Entra SSO is still to do (needs the app registration).
+- On this machine the add-in tests pass from PowerShell but fail in Git Bash with `Vitest failed to find the runner`; the cause is unknown.
+
 ---
 
 ## Phase 5 — Test, secure, demo (weeks 6–7)
@@ -277,6 +297,25 @@ Tasks:
 6. Demo script: 3 contrasting markets (a US B2B niche, an India market, an EU market), showing traceability, assumption edits and SAM/SOM.
 
 **Gate:** evaluation report reviewed; security checklist complete; demo rehearsed twice end to end.
+
+Status (11 Dec 2026):
+
+| Task | Status |
+| --- | --- |
+| 1. Evaluation run | ⬜ Not run. 13 benchmark cases with published reference figures exist (`cases.csv`, `docs/evaluation_set_notes.md`); tolerance bands are undecided and nothing reads `cases.csv` yet |
+| 2. Security checklist | 🟡 `docs/security_checklist_status.md` marks every `security.md` §15 item with its evidence. High-severity gaps: no staging or production, so TLS, Key Vault and network controls are unverified; local password sign-in only, with no MFA and no per-account lockout |
+| 3. Load test | ⬜ Not started |
+| 4. Deployment | ⬜ Not started (Azure templates, staging and production do not exist) |
+| 5. Runbook | 🟡 `docs/runbook.md` drafted; commands checked with `--help`, and a local backup and restore were run. Owner and Redis password rotation, the Task Scheduler example and a restore into a new server were not run |
+| 6. Demo script | 🟡 `docs/demo_script.md` drafted for three markets with a cached fallback. UI steps come from reading the code, not from a walkthrough, and it is unknown which of the three questions finish with a good grade |
+
+Open items:
+
+- **Policy conflict:** with `OPENAI_API_KEY` set, confidential estimates go to a pinned OpenAI model first. That matches `security.md` §7.1 but contradicts §15 item 8 and `security_review.md` ("never reaches a non-local model"). Decide which is right and fix the other.
+- A failed estimate cannot be resumed and there is no retry endpoint, so a re-run means a new estimate.
+- After an assumption edit the narrative is marked stale but never regenerated.
+- `JWT_SIGNING_KEY` is required in production but missing from `backend/.env.example`, and `AUDIT_RETENTION_DAYS` is not defined in any settings file (the 730-day default applies).
+- Medium gaps: no CI or update bot for the add-in, Redis TLS not enforced in production, and no test for the "no tool calls" claim.
 
 ---
 
