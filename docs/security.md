@@ -87,6 +87,7 @@ Tests: a permission test matrix covers every endpoint × role × ownership case 
 - The backend returns an access token (10 minutes) and a refresh token (8 hours) in the response body (`Cache-Control: no-store`). `POST /auth/addin/refresh` rotates the refresh token and blacklists the used one; reuse returns `401` and revokes all of the user's sessions (see §4.1).
 - Add-in tokens have their own token types (`addin_access`, `addin_refresh`) and audience (`aud: tamsquare-addin`). Bearer authentication accepts only add-in access tokens, and cookie authentication rejects them, so a stolen cookie token cannot be replayed as a bearer token and vice versa.
 - The add-in keeps tokens in memory only (never `localStorage`, `sessionStorage` or Office settings) and signs in again when the task pane reloads.
+- **Workbook permission:** the manifest requests `ReadWriteDocument`, wider than needed (the add-in reads cells and never writes). With `ReadDocument` only, Excel desktop could not start the custom functions in the shared runtime, and the Refresh action also needs it (tested 11 Dec 2026). The add-in has no code that writes to the workbook; keep it that way, and revisit if the runtime is split.
 - Bearer requests skip CSRF; a request carrying both `Authorization: Bearer` and the `tam_access` cookie returns `401`.
 - Code: `apps/accounts/auth/bearer.py`, `apps/accounts/addin_views.py`.
 

@@ -24,7 +24,7 @@ and links), a link to the web app (`http://localhost:5173/estimates/{id}`), and 
 
 ```
 addin/
-├── manifest.xml              # Shared runtime, namespace TAM, task pane button, ReadDocument
+├── manifest.xml              # Shared runtime, namespace TAM, task pane button, ReadWriteDocument
 ├── webpack.config.js         # ts-loader + custom-functions-metadata-plugin + dev certs
 ├── csp.js                    # CSP and security headers for the add-in host (meta tag, dev server)
 ├── tsconfig.json             # Type-check for src and tests
@@ -193,8 +193,14 @@ https page to `http://127.0.0.1` (build with an HTTPS `TAMSQUARE_API_BASE` in th
 
 ## Known gaps
 
+- The manifest asks for `ReadWriteDocument`, which is wider than the add-in uses: it only reads cells
+  and never writes to the workbook. With `ReadDocument` alone, Excel desktop could not start the custom
+  functions in the shared runtime (the function stayed `#BUSY`, and Refresh TAM cells failed with
+  "insufficient permissions"), so the wider permission is kept (tested 11 Dec 2026). Revisit if the
+  runtime is split or Microsoft changes this. Excel's install prompt will say the add-in can change the
+  workbook.
 - Contract §12 mentions a cell note linking to the estimate. This is not done, because it needs
-  `ReadWriteDocument` and ExcelApi 1.18. Instead, the pane finds the estimate for the selected cell.
+  ExcelApi 1.18. Instead, the pane finds the estimate for the selected cell.
 - `POST /estimates` has no geography or year fields, so these are appended to the question text,
   for example `… (geography: US; year: 2026)`.
 - A `TAM.RANGE` or `TAM.SOURCE` cell that refers to another cell for its id (`=TAM.RANGE(A1)`) is not

@@ -33,8 +33,10 @@
   <DefaultSettings>
     <SourceLocation DefaultValue="https://localhost:3000/taskpane.html"/>
   </DefaultSettings>
-  <!-- ReadDocument is enough: the pane only reads the selected cell's address and formula. -->
-  <Permissions>ReadDocument</Permissions>
+  <!-- ReadWriteDocument is required, although the add-in never writes to the workbook: with ReadDocument only,
+       Excel desktop fails to start the custom functions in the shared runtime (RichApi "insufficient
+       permissions"; tested 11 Dec 2026). Refresh TAM cells also needs it (application.calculate). -->
+  <Permissions>ReadWriteDocument</Permissions>
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
     <Hosts>
       <Host xsi:type="Workbook">
