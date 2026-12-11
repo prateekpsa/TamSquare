@@ -16,7 +16,7 @@ Related documents: `architecture.md`, `database_schema.md`, `api_contracts.md`, 
 | 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests | ✅ Done; gate passed; remaining gaps closed 11 Dec 2026 (open items listed under Phase 1) |
 | 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage | ✅ Done with one accepted exception (India clinic software refuses for lack of official data, 11 Dec 2026); 9 of 10 questions complete, lineage 100%, no tier D central value. Accuracy of the numbers is not part of the gate and is still weak (see Phase 2 open items) |
 | 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export | 🟡 Built and unit-tested (citations now in fact drawer and PDF); browser walkthrough against the real backend, PDF render (GTK) and generated API types pending |
-| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | 🟡 Built and unit-tested (114 tests) with local sign-in (AD-14); sideload in real Excel and Entra SSO pending |
+| 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | 🟡 Built, unit-tested (114 tests) and sideloaded in Excel desktop (11 Dec 2026): `TAM.ESTIMATE`, `TAM.RANGE`, `TAM.SOURCE`, code confirmation and sources pane work with local sign-in (AD-14). Excel on the web, the rest of the manual script, a colleague's traceability check and Entra SSO pending |
 | 5 | Test, secure, demo | Weeks 6–7 | Security checklist, evaluation set, demo script all pass | 🟡 Documents drafted (runbook, demo script, checklist status, 13 benchmark cases); nothing run end to end |
 | S | MCP server (stretch) | Week 7+ | Tools callable from one MCP client with correct permissions | ⬜ Not started |
 
@@ -57,7 +57,7 @@ Progress (10 Dec 2026):
 | 3. Environment decisions | Local environment done and verified (Docker services, Ollama models, `scripts/dev-setup.ps1`); hosting, Entra and retention still to confirm |
 | 4. Register API keys | Configured in `backend/.env` and tested: Census, BEA, BLS, UN Comtrade, Data Commons, OpenAlex, SEC EDGAR (user-agent contact). Not set yet (not needed for Phase 1): data.gov.in, Companies House, Adzuna, Tavily. Variable names in `backend/.env.example` |
 | 5. Licences and `data_source` seed | Seed file `backend/data/sources/data_sources.json` drafted for 21 sources; each licence still to verify (`licence_verified: false`) |
-| 6. Evaluation set | `backend/data/benchmarks/cases.csv` has 13 cases (US 3, UK 4, EU 3, India 3) with published reference figures and source URLs (11 Dec 2026). Each is a single published value, so low equals high; the tolerance band is still to be decided. Three rows rest on a press report of the source. No niche markets yet. Gaps and reasons: `docs/evaluation_set_notes.md`. Nothing reads `cases.csv` yet (`run_evaluation` reads `questions.csv`) |
+| 6. Evaluation set | `backend/data/benchmarks/cases.csv` has 13 cases (US 3, UK 4, EU 3, India 3) with published reference figures and source URLs (11 Dec 2026). Each is a single published value, so low equals high; the tolerance is a factor of two around the value (decided 11 Dec 2026). Three rows rest on a press report of the source. No niche markets yet. Gaps and reasons: `docs/evaluation_set_notes.md`. Nothing reads `cases.csv` yet (`run_evaluation` reads `questions.csv`) |
 | 7. Repository skeleton | ✅ Done: backend and frontend skeletons, CI workflows, pre-commit config (apps and migrations followed in Phase 1) |
 
 **Gate:** written approval of the documents; open questions closed or explicitly deferred.
@@ -273,13 +273,15 @@ Status (11 Dec 2026):
 | 2. Custom functions | ✅ `TAM.ESTIMATE`, `TAM.RANGE`, `TAM.SOURCE` |
 | 3. Task pane | ✅ React pane with sign-in, code confirmation, sources for the selected cell and a link to the web app. It does not reuse the web app's UI components yet |
 | 4. Backend | ✅ Bearer validation (own audience and token types, cookie+bearer mix rejected, refresh rotation with reuse detection), CORS for the add-in origin only without credentials, `X-Request-ID` and `Retry-After` exposed. The page CSP is set by the add-in host (`addin/csp.js`, header set documented in `addin/README.md`); no production host exists yet |
-| 5. Sideload testing | ⬜ Not done. The manual script is `addin/docs/manual-test-script.md`; it has not been run in Excel desktop or web |
+| 5. Sideload testing | 🟡 Excel desktop (Windows) sideloaded on 11 Dec 2026 and the main path passed: sign-in, `TAM.ESTIMATE` (status, code confirmation, result), `TAM.RANGE` (low, base, high matching the pane), `TAM.SOURCE` (tier A rows with Census links), and the sources pane. Not yet run: Excel on the web, Refresh TAM cells and sign-out checks, token expiry, offline and rate-limit handling, SAM/SOM, and the full `addin/docs/manual-test-script.md` |
 
-Tests: ✅ 114 Vitest tests with a mocked API (functions, session, the four pane components, CSP) and 19 backend tests for add-in auth and headers. The manual test script covers token expiry, offline and rate-limit handling but is unrun.
+Tests: ✅ 114 Vitest tests with a mocked API (functions, session, the four pane components, CSP) and 19 backend tests for add-in auth and headers. The manual test script covers token expiry, offline and rate-limit handling but only its main path has been run.
 
 Open items:
 
-- The tightened CSP has not been tried in a real sideload; if `office.js` is blocked, widen only the named host in `csp.js`.
+- The tightened CSP worked in the Excel desktop sideload (the pane loaded; its console showed no CSP violations). Excel on the web is untested and may block an HTTPS page calling the HTTP API.
+- **Manifest permission:** `ReadWriteDocument` is required. With `ReadDocument` only, Excel desktop could not start the custom functions in the shared runtime (the function stayed `#BUSY`, Refresh failed with "insufficient permissions"). The add-in writes no cell contents. Documented in `security.md` §4.3, the manifest and the add-in README.
+- Local dev note: the add-in's dev server needs port 3000; another project's container (`re-feasibility-studio`) was using it and had to be stopped, and the Office "WebView Stop On Load" debug dialog must be cancelled.
 - Known gaps from the add-in README: no cell note linking to the estimate (needs ExcelApi 1.18), geography and year are appended to the question text, and `=TAM.RANGE(A1)`-style references are not traced in the pane.
 - Minor auth gaps, accepted under AD-14: no `WWW-Authenticate` header on a bad bearer token, successful add-in refreshes are not audited, and there is no lockout beyond the 30 per minute per-IP throttle.
 - Entra SSO is still to do (needs the app registration).
@@ -306,7 +308,7 @@ Status (11 Dec 2026):
 
 | Task | Status |
 | --- | --- |
-| 1. Evaluation run | ⬜ Not run. 13 benchmark cases with published reference figures exist (`cases.csv`, `docs/evaluation_set_notes.md`); tolerance bands are undecided and nothing reads `cases.csv` yet |
+| 1. Evaluation run | ⬜ Not run. 13 benchmark cases with published reference figures exist (`cases.csv`, `docs/evaluation_set_notes.md`); the tolerance is decided (the tool's base value must lie within a factor of two of the published value, `[value / 2, value x 2]`, with log10 error reported) but nothing reads `cases.csv` yet |
 | 2. Security checklist | 🟡 `docs/security_checklist_status.md` marks every `security.md` §15 item with its evidence. High-severity gaps: no staging or production, so TLS, Key Vault and network controls are unverified; local password sign-in only, with no MFA and no per-account lockout |
 | 3. Load test | ⬜ Not started |
 | 4. Deployment | ⬜ Not started (Azure templates, staging and production do not exist) |
@@ -315,8 +317,8 @@ Status (11 Dec 2026):
 
 Open items:
 
-- **Policy conflict:** with `OPENAI_API_KEY` set, confidential estimates go to a pinned OpenAI model first. That matches `security.md` §7.1 but contradicts §15 item 8 and `security_review.md` ("never reaches a non-local model"). Decide which is right and fix the other.
-- A failed estimate cannot be resumed and there is no retry endpoint, so a re-run means a new estimate.
+- **Policy conflict: resolved 11 Dec 2026.** Confidential estimates may use the local model or the pinned OpenAI model (`security.md` §7.1); §15 item 8, `security_review.md`, `security_checklist_status.md` and `architecture.md` were reworded to match. Residual risk: with `OPENAI_API_KEY` set, confidential questions leave the machine.
+- **Retry added 11 Dec 2026:** `POST /api/v1/estimates/{id}/retry` (creator or admin, at most 3 retries, audited) and a Retry button on failed estimates; tests pass against an in-memory checkpoint saver. Not yet exercised live against the Postgres checkpointer with real nodes.
 - After an assumption edit the narrative is marked stale but never regenerated.
 - `JWT_SIGNING_KEY` is required in production but missing from `backend/.env.example`, and `AUDIT_RETENTION_DAYS` is not defined in any settings file (the 730-day default applies).
 - Medium gaps: no CI or update bot for the add-in, Redis TLS not enforced in production, and no test for the "no tool calls" claim.
