@@ -13,35 +13,13 @@ const devCerts = require("office-addin-dev-certs");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const CustomFunctionsMetadataPlugin = require("custom-functions-metadata-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
+const { buildMetaCsp, buildHostHeaders } = require("./csp");
 
 const urlDev = "https://localhost:3000/";
 const urlProd = process.env.ADDIN_PUBLIC_URL || urlDev;
 const apiBase = (process.env.TAMSQUARE_API_BASE || "http://127.0.0.1:8000").replace(/\/+$/, "");
+const apiOrigin = new URL(apiBase).origin;
 const webAppBase = (process.env.TAMSQUARE_WEB_APP || "http://localhost:5173").replace(/\/+$/, "");
-
-const OFFICE_HOSTS = [
-  "https://appsforoffice.microsoft.com",
-  "https://*.office.com",
-  "https://*.office.net",
-  "https://*.officeapps.live.com",
-  "https://*.microsoft.com",
-];
-
-function buildCsp(dev) {
-  const connect = ["'self'", new URL(apiBase).origin, ...OFFICE_HOSTS];
-  if (dev) connect.push("wss://localhost:3000");
-  return [
-    "default-src 'self'",
-    `script-src 'self' ${OFFICE_HOSTS.join(" ")}`,
-    "style-src 'self'",
-    "img-src 'self' data: https:",
-    `connect-src ${connect.join(" ")}`,
-    `frame-src ${OFFICE_HOSTS.join(" ")}`,
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join("; ");
-}
 
 async function getHttpsOptions() {
   const httpsOptions = await devCerts.getHttpsServerOptions();
@@ -82,7 +60,7 @@ module.exports = async (env, options) => {
         filename: "taskpane.html",
         template: "./src/taskpane/taskpane.html",
         chunks: ["taskpane"],
-        templateParameters: { csp: buildCsp(dev) },
+        templateParameters: { csp: buildMetaCsp(apiOrigin, dev) },
       }),
       new CopyWebpackPlugin({
         patterns: [
@@ -104,8 +82,9 @@ module.exports = async (env, options) => {
       }),
     ],
     devServer: {
-      // functions.json is fetched cross-origin by Excel on the web.
-      headers: { "Access-Control-Allow-Origin": "*" },
+      // Same security headers as production (csp.js). functions.json is fetched cross-origin by
+      // Excel on the web, hence the open CORS header on this public, static content.
+      headers: { ...buildHostHeaders(apiOrigin, true), "Access-Control-Allow-Origin": "*" },
       server: {
         type: "https",
         options: env.WEBPACK_BUILD || options.https !== undefined ? options.https : await getHttpsOptions(),

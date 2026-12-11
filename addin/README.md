@@ -26,6 +26,7 @@ and links), a link to the web app (`http://localhost:5173/estimates/{id}`), and 
 addin/
 ├── manifest.xml              # Shared runtime, namespace TAM, task pane button, ReadDocument
 ├── webpack.config.js         # ts-loader + custom-functions-metadata-plugin + dev certs
+├── csp.js                    # CSP and security headers for the add-in host (meta tag, dev server)
 ├── tsconfig.json             # Type-check for src and tests
 ├── tsconfig.build.json       # Used by webpack (src only)
 ├── vitest.config.mts
@@ -96,6 +97,29 @@ as a UUID. Recalculating the same cell reuses the estimate; the in-memory regist
 **Backend requirements:** CORS must allow the origin `https://localhost:3000` (and the production
 add-in origin), with the `Authorization`, `Content-Type` and `Idempotency-Key` request headers and
 `CORS_ALLOW_CREDENTIALS=False`.
+
+## Security headers for the add-in host
+
+Django does not serve the task pane; the add-in host does (`security.md` §8). `csp.js` builds the
+policy: webpack puts it in a `<meta>` tag in `taskpane.html` and the dev server also sends it as
+headers. A `<meta>` tag cannot carry `frame-ancestors`, so the production static host must send these
+headers on every response (replace `API_ORIGIN`, which must equal the `TAMSQUARE_API_BASE` origin
+used for the build):
+
+```
+Content-Security-Policy: default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; style-src 'self'; img-src 'self' data:; connect-src 'self' API_ORIGIN https://appsforoffice.microsoft.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors https://*.officeapps.live.com https://*.office.com https://*.office365.com https://*.microsoft365.com https://*.sharepoint.com https://onedrive.live.com
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Cache-Control: no-cache            (taskpane.html, taskpane.js, functions.json: revalidate on each load)
+Access-Control-Allow-Origin: *     (functions.json and taskpane.js only: Excel on the web fetches them cross-origin; public static files)
+```
+
+Do not send `X-Frame-Options` (it would block Office from framing the pane) and do not use `*` in
+`frame-ancestors`. The API side needs `ADDIN_ALLOWED_ORIGINS` to hold this host's exact HTTPS origin.
+`node -e "console.log(require('./csp').buildHeaderCsp('https://api.example.com', false))"` prints the
+exact policy for a given API origin.
 
 ## Trust the dev certificate (once per machine)
 
@@ -175,5 +199,6 @@ https page to `http://127.0.0.1` (build with an HTTPS `TAMSQUARE_API_BASE` in th
   for example `… (geography: US; year: 2026)`.
 - A `TAM.RANGE` or `TAM.SOURCE` cell that refers to another cell for its id (`=TAM.RANGE(A1)`) is not
   traced in the pane. Select the cell that holds the id instead.
-- The pane's CSP in `taskpane.html` allows Office script and frame hosts by wildcard. Check it
-  during sideload testing. `frame-ancestors` must be sent as a response header by the production host.
+- The pane's CSP only allows `appsforoffice.microsoft.com` (office.js), the API origin and `'self'`.
+  It has not been checked in a real Excel desktop or web sideload yet. If the console shows a CSP
+  violation for an Office host, widen only that host in `csp.js`.

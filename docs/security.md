@@ -171,7 +171,8 @@ Tests cover each blocked address class, redirects to internal addresses, DNS reb
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
   - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
   - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` disabling unused features.
-  - The Excel add-in pages use a separate CSP that allows the Office.js host and `frame-ancestors` for Office origins only.
+  - The Excel add-in pages use a separate CSP that allows the Office.js host and `frame-ancestors` for Office origins only. Django does not serve those pages (the add-in host does: webpack dev server locally, a static host in production), so that CSP is set there, not in Django: `script-src 'self' https://appsforoffice.microsoft.com`, `connect-src 'self'` plus the API origin and `appsforoffice.microsoft.com`, `object-src 'none'`, and a `frame-ancestors` header limited to Office hosts (never `*`, no `X-Frame-Options`). `addin/csp.js` is the source for the `<meta>` policy and the dev-server headers; the production header set is in `addin/README.md`.
+  - API responses to add-in bearer calls get the Django policy above like every other response (`frame-ancestors 'none'`, `nosniff`); bearer mode sets no cookies. CORS exposes only `X-Request-ID` and `Retry-After` to the add-in.
 - **Forms:** client-side Zod validation for usability; server-side serializer validation is authoritative. Submit buttons disable while pending; `Idempotency-Key` prevents duplicate estimates.
 - **Destructive actions** (cancel estimate, disable a source) require a confirmation dialog.
 

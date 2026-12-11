@@ -283,4 +283,6 @@ CORS_ALLOWED_ORIGINS = [*CORS_ALLOWED_ORIGINS, *ADDIN_ALLOWED_ORIGINS]
 CORS_URLS_REGEX = r"^/api/v1/.*$"
 CORS_ALLOW_METHODS = ("GET", "POST", "PATCH", "PUT")
 CORS_ALLOW_HEADERS = ("authorization", "content-type", "idempotency-key")
+# Response headers the add-in may read: the request ID (shown in errors) and Retry-After (429).
+CORS_EXPOSE_HEADERS = ("X-Request-ID", "Retry-After")
 CORS_ALLOW_CREDENTIALS = False
