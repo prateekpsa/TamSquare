@@ -208,6 +208,8 @@ export interface Fact {
   dataset: { external_id: string; title: string } | null
   series_id: string | null
   source_url: string | null
+  /** Source-specific citation, built server-side (includes any required attribution notice). */
+  citation?: { text: string; url: string } | null
   extraction: { method: string; path: string | null; quote: string | null; page_ref: string | null }
   release_date: string | null
   retrieved_at: string

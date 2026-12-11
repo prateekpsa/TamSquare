@@ -139,6 +139,10 @@ const FACT = {
   industry_code: null, tier: 'A',
   source: { slug: 'eurostat', name: 'Eurostat SBS', publisher: 'Eurostat', licence_name: 'CC BY 4.0', attribution_text: '© European Union' },
   dataset: { external_id: 'sbs_sc_ovw', title: 'Enterprises by size class' }, series_id: 'DE.TOTAL.SME', source_url: 'https://ec.europa.eu/eurostat',
+  citation: {
+    text: 'Eurostat. Enterprises by size class. Available at https://ec.europa.eu/eurostat (accessed 2026-11-02). © European Union. Licence: CC BY 4.0.',
+    url: 'https://ec.europa.eu/eurostat',
+  },
   extraction: { method: 'api', path: '$.value[0]', quote: null, page_ref: null },
   release_date: '2025-06-30', retrieved_at: '2026-11-02T10:06:00Z',
   snapshot: { id: 's1', content_sha256: 'ab12', retrieved_at: '2026-11-02T10:06:00Z' }, report: null, status: 'active',

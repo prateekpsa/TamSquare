@@ -13,7 +13,8 @@
     "test:watch": "node scripts/vitest.mjs",
     "test:e2e": "playwright test --project=chromium --pass-with-no-tests",
     "test:e2e:baseline": "playwright test --project=baseline",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "generate:api-types": "powershell -NoProfile -File ../scripts/generate-api-types.ps1 -Client frontend"
   },
   "dependencies": {
     "@fontsource/josefin-sans": "^5.3.1",

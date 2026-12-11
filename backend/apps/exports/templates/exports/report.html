@@ -44,11 +44,12 @@
 </table>
 
 <h2>Sources and attribution</h2>
+<p class="muted">Each citation is the data source's own form of attribution, including any notice the provider requires.</p>
 <table>
-  <tr><th>#</th><th>Fact</th><th>Value</th><th>Period</th><th>Tier</th><th>Source</th></tr>
-  {% for f in d.facts %}
+  <tr><th>#</th><th>Fact</th><th>Value</th><th>Period</th><th>Tier</th><th>Citation</th></tr>
+  {% for f, citation in d.cited_facts %}
   <tr><td>{{ forloop.counter }}</td><td>{{ f.label }} <span class="muted">({{ f.geography }})</span></td><td class="n">{{ f.value|floatformat:"-2g" }} {{ f.currency|default_if_none:"" }}</td><td>{{ f.period_label }}</td><td>{{ f.tier }}</td>
-    <td>{% if f.report %}{{ f.report.publisher }}: {{ f.report.title }}{% else %}{{ f.source.name }}{% endif %}<br><a href="{{ f.source_url }}">{{ f.source_url }}</a><br><span class="muted">{{ f.source.licence_name }}{% if f.source.attribution_text %} · {{ f.source.attribution_text }}{% endif %}</span></td></tr>
+    <td><span class="citation">{{ citation.text }}</span>{% if f.source_url %}<br><a href="{{ f.source_url }}">{{ f.source_url }}</a>{% endif %}</td></tr>
   {% endfor %}
 </table>
 </body>

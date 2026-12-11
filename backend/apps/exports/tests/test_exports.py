@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from django.utils.html import escape
 from openpyxl import load_workbook
 
 from apps.audit.models import AuditEvent
@@ -19,6 +20,9 @@ from apps.exports.builders.prov_json import build_prov
 from apps.exports.builders.xlsx import build_xlsx
 from apps.exports.models import ExportFile
 from apps.ledger.models import Fact
+from apps.sources.connectors.census_common import CENSUS_API_NOTICE
+from apps.sources.connectors.citations import cite_fact
+from apps.sources.models import Dataset, DataSource
 from tests.factories import FactFactory
 from tests.fixtures import csrf_token
 
@@ -130,6 +134,39 @@ def test_pdf_unavailable_is_clean_503(
     assert r.json()["error"]["code"] == "dependency_unavailable"
     assert not ExportFile.objects.exists()
     assert "Sources and attribution" in pdf_builder.render_report_html(collect(built.estimate, 1))
+
+
+def test_pdf_html_carries_each_facts_citation_and_attribution(analyst: Any, sources: None) -> None:
+    """The PDF Sources table prints the same citation text as the Excel Sources sheet."""
+    built = completed_estimate(analyst)
+    census = DataSource.objects.get(slug="census_cbp")
+    dataset = Dataset.objects.create(
+        source=census, external_id="cbp/2023", title="County Business Patterns 2023", frequency="A"
+    )
+    Fact.objects.filter(pk=built.fact.pk).update(
+        source=census, dataset=dataset, series_id="ESTAB:NAICS2017=2"
+    )
+    data = collect(built.estimate, 1)
+    html = pdf_builder.render_report_html(data)
+
+    assert CENSUS_API_NOTICE in cite_fact(Fact.objects.get(pk=built.fact.pk)).text
+    assert data.cited_facts
+    for fact, citation in data.cited_facts:
+        assert escape(citation.text) in html, fact.label
+    assert escape(CENSUS_API_NOTICE) in html
+    # Same text as the Excel Sources sheet (single code path through ExportData.cited_facts).
+    sheet = load_workbook(io.BytesIO(build_xlsx(data)))["Sources"]
+    assert {r[-1].value for r in sheet.iter_rows(min_row=2)} == {
+        c.text for _, c in data.cited_facts
+    }
+
+
+def test_pdf_html_escapes_fact_text(analyst: Any) -> None:
+    built = completed_estimate(analyst)
+    Fact.objects.filter(pk=built.fact.pk).update(label="<script>alert(1)</script> & co")
+    html = pdf_builder.render_report_html(collect(built.estimate, 1))
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; co" in html
 
 
 def test_published_figure_add_and_list(

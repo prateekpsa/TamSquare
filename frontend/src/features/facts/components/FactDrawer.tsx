@@ -12,6 +12,13 @@ import { CopyButton } from './CopyButton'
 
 const isEmpty = (v: ReactNode) => v === null || v === undefined || v === false || v === ''
 
+const citationText = (f: Fact) => f.citation?.text?.trim() ?? ''
+
+function citationCoversAttribution(f: Fact): boolean {
+  const notice = f.source?.attribution_text?.trim()
+  return !!notice && citationText(f).includes(notice)
+}
+
 function factItems(f: Fact): KeyValueItem[] {
   const items: KeyValueItem[] = [
     {
@@ -36,7 +43,8 @@ function factItems(f: Fact): KeyValueItem[] {
     { label: 'Source', value: f.source?.name },
     { label: 'Publisher', value: f.source?.publisher },
     { label: 'Licence', value: f.source?.licence_name },
-    { label: 'Attribution', value: f.source?.attribution_text },
+    // The citation already carries the attribution notice; show the row only when it does not.
+    { label: 'Attribution', value: citationCoversAttribution(f) ? null : f.source?.attribution_text },
     { label: 'Dataset', value: f.dataset ? `${f.dataset.title}${f.series_id ? ` (series ${f.series_id})` : ''}` : null },
     { label: 'Industry', value: f.industry_code ? `${f.industry_code.code} ${f.industry_code.title}` : null },
     {
@@ -123,6 +131,20 @@ export default function FactDrawer({ factId, onClose }: { factId: string | null;
       ) : (
         <div className="space-y-5">
           <KeyValueList items={factItems(f)} />
+          {citationText(f) ? (
+            <section aria-labelledby="fact-citation-h" className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="fact-citation-h" className="text-sm">
+                  Citation
+                </h3>
+                <CopyButton text={citationText(f)} label="Copy citation" />
+              </div>
+              <p className="break-words rounded-md bg-surface-muted p-3 text-sm text-fg">{citationText(f)}</p>
+              <p className="text-xs text-fg-muted">Keep any attribution notice and licence terms in this citation when you reuse the figure.</p>
+            </section>
+          ) : (
+            <p className="text-xs text-fg-subtle">No citation is available for this figure.</p>
+          )}
           {f.extraction?.quote && (
             <section aria-labelledby="fact-quote-h" className="space-y-2">
               <h3 id="fact-quote-h" className="text-sm">
