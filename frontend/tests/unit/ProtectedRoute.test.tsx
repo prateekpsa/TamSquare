@@ -52,3 +52,15 @@ describe('ProtectedRoute', () => {
     expect(screen.getByText(/do not have access/)).toBeInTheDocument()
   })
 })
+
+describe('ProtectedRoute when the session check could not run', () => {
+  it('offers a retry instead of redirecting to login', () => {
+    const retry = vi.fn()
+    auth.current = { user: null, loading: false, unreachable: true, retry }
+    setup()
+    expect(screen.queryByText('Login page')).not.toBeInTheDocument()
+    expect(screen.getByText('Could not reach TamSquare')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+})

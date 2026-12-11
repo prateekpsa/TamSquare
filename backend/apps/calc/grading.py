@@ -21,9 +21,14 @@ DEFAULTS = {
     # whatever the evidence tiers say.
     "severe_divergence_ratio": "10",
     "severe_divergence_penalty": "1",
+    # Methods 100× or more apart (all methods that ran, outlier-excluded ones included): the
+    # central value cannot be trusted whatever survived the filter, so the grade is D.
+    "critical_divergence_ratio": "100",
     "agreement_ratio": "1.5",
     "agreement_bonus": "0.5",
     "single_method_penalty": "0.5",
+    # One method has nothing to cross-check it, so the grade cannot be better than this.
+    "single_method_best_grade": "B",
     "thresholds": [("A", "3.5"), ("B", "2.5"), ("C", "1.5")],
 }
 
@@ -65,7 +70,18 @@ def grade(result: Triangulation) -> GradeResult:
     if len(contributing) < 2:
         score -= Decimal(cfg["single_method_penalty"])  # type: ignore[arg-type]
         reasons.append("only one method contributes")
+    critical = Decimal(cfg["critical_divergence_ratio"])  # type: ignore[arg-type]
+    if result.spread_ratio > critical:
+        reasons.append(
+            f"methods span more than {critical.normalize():f}×, so the central value is "
+            "unreliable (grade capped at D)"
+        )
+        return GradeResult("D", score, tuple(reasons))
+    best = str(cfg["single_method_best_grade"]) if len(contributing) < 2 else "A"
     for letter, threshold in cfg["thresholds"]:  # type: ignore[attr-defined]
         if score >= Decimal(threshold):
+            if letter < best:  # "A" < "B": better than allowed
+                reasons.append(f"a single method cannot be graded above {best}")
+                letter = best
             return GradeResult(letter, score, tuple(reasons))
     return GradeResult("D", score, tuple(reasons))

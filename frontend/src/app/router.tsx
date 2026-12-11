@@ -1,9 +1,11 @@
 // oxlint-disable react/only-export-components -- lazy route modules
-import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router'
+import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react'
+import { createBrowserRouter, Navigate, useLocation } from 'react-router'
 import { ProtectedRoute } from '../auth/ProtectedRoute'
-import { Spinner } from '../components/ui/Spinner'
-import { Layout } from './Layout'
+import { AppShell } from '../components/layout/AppShell'
+import { PageSkeleton } from '../components/layout/PageSkeleton'
+import ErrorPage from './ErrorPage'
+import NotFoundPage from './NotFoundPage'
 
 const LoginPage = lazy(() => import('../features/auth/pages/LoginPage'))
 const EstimateListPage = lazy(() => import('../features/estimates/pages/EstimateListPage'))
@@ -11,38 +13,40 @@ const NewEstimatePage = lazy(() => import('../features/estimates/pages/NewEstima
 const EstimateDetailPage = lazy(() => import('../features/estimates/pages/EstimateDetailPage'))
 const SourcesPage = lazy(() => import('../features/sources/pages/SourcesPage'))
 const AuditPage = lazy(() => import('../features/admin/pages/AuditPage'))
+// Dev builds only: the import is dropped from production bundles.
+const StyleguidePage = import.meta.env.DEV ? lazy(() => import('../dev/StyleguidePage')) : null
 
-const page = (node: ReactNode) => (
-  <Suspense
-    fallback={
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Spinner />
-      </div>
-    }
-  >
-    {node}
-  </Suspense>
+/** `/estimates` is the list at `/`; keep the query so shared filter links still work. */
+function EstimatesRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/', search }} replace />
+}
+
+const page = (node: ReactNode, variant?: ComponentProps<typeof PageSkeleton>['variant']) => (
+  <Suspense fallback={<PageSkeleton variant={variant} />}>{node}</Suspense>
 )
 
 export const routes = [
-  { path: '/login', element: page(<LoginPage />) },
+  { path: '/login', element: <Suspense fallback={null}><LoginPage /></Suspense>, errorElement: <ErrorPage /> },
+  ...(StyleguidePage ? [{ path: '/_styleguide', element: page(<StyleguidePage />), errorElement: <ErrorPage /> }] : []),
   {
     element: (
       <ProtectedRoute>
-        <Layout />
+        <AppShell />
       </ProtectedRoute>
     ),
+    errorElement: <ErrorPage />,
     children: [
-      { path: '/', element: page(<EstimateListPage />) },
-      { path: '/estimates', element: <Navigate to="/" replace /> },
+      { path: '/', element: page(<EstimateListPage />, 'list') },
+      { path: '/estimates', element: <EstimatesRedirect /> },
       { path: '/estimates/new', element: page(<NewEstimatePage />) },
-      { path: '/estimates/:id', element: page(<EstimateDetailPage />) },
-      { path: '/sources', element: page(<SourcesPage />) },
+      { path: '/estimates/:id', element: page(<EstimateDetailPage />, 'detail') },
+      { path: '/sources', element: page(<SourcesPage />, 'list') },
       {
         path: '/admin/audit',
-        element: <ProtectedRoute role="admin">{page(<AuditPage />)}</ProtectedRoute>,
+        element: <ProtectedRoute role="admin">{page(<AuditPage />, 'list')}</ProtectedRoute>,
       },
-      { path: '*', element: <p className="text-slate-600">Page not found.</p> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]

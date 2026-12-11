@@ -221,7 +221,7 @@ def test_out_of_bounds_shares_are_rejected_retried_then_dropped(
     world: dict[str, Any], fake_llm: Any, analyst: User
 ) -> None:
     fake_llm.add(
-        "propose_assumptions.v1",
+        "propose_assumptions.v2",
         {"assumptions": [_share("buyer_spend_share_us", "10", "20", "30"),
                          _share("vertical_share_us", "0.05", "0.1", "0.3")]},
         {"assumptions": [_share("buyer_spend_share_us", "5", "8", "15")]},
@@ -241,14 +241,43 @@ def test_out_of_bounds_shares_are_rejected_retried_then_dropped(
     assert all("out of bounds" in r["reason"] for r in reasons)
     assert out.detail["missing"] == ["buyer_spend_share_us"]
     # The model saw the magnitude it multiplies, and the retry saw why it was rejected.
-    first, retry = [c for c in fake_llm.calls if c.prompt_id == "propose_assumptions.v1"]
+    first, retry = [c for c in fake_llm.calls if c.prompt_id == "propose_assumptions.v2"]
     slot = next(s for s in first.variables["slots"] if s["key"] == "buyer_spend_share_us")
     assert slot["applies_to"].startswith("USD 62.8B (") and slot["max_percent"] == 10
     assert [s["key"] for s in retry.variables["slots"]] == ["buyer_spend_share_us"]
     assert "out of bounds" in retry.variables["feedback"][0]["reason"]
-    assert "USD 62.8B" in render_prompt("propose_assumptions.v1", first.variables).user
+    assert "USD 62.8B" in render_prompt("propose_assumptions.v2", first.variables).user
     # Without its share, top_down is dropped; supply_side stays.
     keys = set(estimate.assumptions.values_list("key", flat=True))
     plan, notes = build_method_plan(out.update["selection"], keys, ["US"])
     assert [m["method"] for m in plan["methods"]] == ["supply_side"]
     assert any("assumption buyer_spend_share_us missing" in n for n in notes)
+
+
+def _proposal(unit: str, low: str, base: str, high: str) -> Any:
+    from apps.agent.llm.schemas import AssumptionProposal
+
+    return AssumptionProposal(
+        key="annual_spend_us", label="Spend per head", unit=unit,  # type: ignore[arg-type]
+        currency="USD" if unit == "money" else None,
+        low=Decimal(low), base=Decimal(base), high=Decimal(high),
+        rationale="A guess with no supporting evidence.",
+    )  # fmt: skip
+
+
+def test_unanchored_assumption_gets_an_honest_wide_range() -> None:
+    narrow = _proposal("money", "450", "520", "600")
+    widened = propose_assumptions.widen_unanchored(narrow, None, anchored=False)
+    assert widened.high / widened.low >= 2 and widened.low < narrow.low < widened.high
+    assert widened.base == narrow.base and "no gathered fact supports it" in widened.rationale
+    # Evidence-backed or already-wide ranges are left alone.
+    assert propose_assumptions.widen_unanchored(narrow, None, anchored=True) == narrow
+    wide = _proposal("money", "200", "520", "900")
+    assert propose_assumptions.widen_unanchored(wide, None, anchored=False) == wide
+    # Shares stay within 0-100 and the slot's own bound.
+    share = _proposal("percent", "70", "75", "85")
+    assert propose_assumptions.widen_unanchored(share, None, anchored=False).high == 100
+    capped = propose_assumptions.widen_unanchored(
+        _proposal("percent", "2", "3", "3.5"), {"max_percent": 4}, anchored=False
+    )
+    assert capped.high == 4

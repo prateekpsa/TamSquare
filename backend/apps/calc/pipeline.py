@@ -6,6 +6,8 @@ Contract 4 (Phase 2). The agent stores the plan on ``Estimate.spec["method_plan"
                   "inputs": {"buyers": [{"fact": "<uuid>"}],
                              "annual_spend": [{"assumption": "annual_spend_us"}]}}],
      "fx": [{"from": "INR", "to": "USD", "rate": {"fact": "<uuid>"}, "invert": true}],
+     "adjust": [{"fact": "<uuid>", "growth": {"fact": "<uuid>"},
+                 "years": {"assumption": "year_offset_us"}}],
      "sam": [ ...entries like "methods", formula sam.bottom_up.v1 (optional) ],
      "som": [ ...entries like "methods", formula som.bottom_up.v1 (optional) ]}
 
@@ -19,6 +21,10 @@ Rules:
 - Each method is computed per geography and the geographies are added with ``sum.v1``; one
   MethodRun per (measure, method, route). A method that cannot be computed for every
   geography is recorded as ``insufficient_data`` with the reason, and listed in ``problems``.
+- A published figure for another year than the target is brought to the target year with a
+  traced ``growth_adjust.v1`` node (figure × (1 + growth)^years): the plan's "adjust" entry names
+  the figure, the report's stated growth rate (a fact) and the years (an assumption). It is
+  applied after any currency conversion, wherever that fact is used.
 - TAM methods are triangulated (tier D never sets the central value; InsufficientEvidence
   propagates when no method can). The triangulated value is a ``blend.v1`` node, so SAM
   top-down (TAM × Π segment shares, from SamSegment rows) and SOM top-down (SAM × achievable
@@ -55,6 +61,7 @@ from apps.ledger.models import Assumption, Fact, FactStatus
 from core.models import Method
 
 DEFAULT_SOM_HORIZON = 3
+GROWTH_ADJUST = "growth_adjust.v1"
 
 
 class PlanError(CalcError):
@@ -129,6 +136,12 @@ class _Context:
                 self.fx[pair] = (entry.get("rate"), entry.get("invert") is True)
         self._converted: dict[tuple[str, str], CalcValue] = {}
         self._rates: dict[tuple[str, str], CalcValue] = {}
+        # fact id → (growth rate reference, years reference) for year-adjusted figures
+        self.adjust: dict[str, tuple[Any, Any]] = {}
+        for entry in plan.get("adjust") or []:
+            if isinstance(entry, Mapping) and entry.get("fact"):
+                self.adjust[str(entry["fact"])] = (entry.get("growth"), entry.get("years"))
+        self._adjusted: dict[str, CalcValue] = {}
 
     # References -------------------------------------------------------------------------
     def value(self, ref: Any) -> CalcValue:
@@ -209,8 +222,32 @@ class _Context:
         self._converted[cache_key] = converted
         return converted
 
+    def adjusted(self, value: CalcValue, original: CalcValue) -> CalcValue:
+        """A year-adjusted fact → traced growth_adjust.v1 node in the target year. `value` is
+        the fact after any currency conversion, `original` the fact itself; any other value is
+        returned as is."""
+        key = original.ref
+        if original.kind != "fact" or key not in self.adjust:
+            return value
+        if key in self._adjusted:
+            return self._adjusted[key]
+        growth_ref, years_ref = self.adjust[key]
+        growth = self.value(growth_ref)
+        years = self.value(years_ref)
+        node = run_formula(
+            GROWTH_ADJUST,
+            {"value": [value], "growth_rate": [growth], "years": [years]},
+            key=f"growth.fact.{key}"[:100],
+            label=f"{value.label} brought to the target year"[:300],
+            currency=self.currency,
+        )
+        adjusted = self.add(node).as_value()
+        self._adjusted[key] = adjusted
+        return adjusted
+
     def resolve(self, refs: Sequence[Any]) -> list[CalcValue]:
-        return [self.in_currency(self.value(ref)) for ref in refs]
+        values = [self.value(ref) for ref in refs]
+        return [self.adjusted(self.in_currency(v), v) for v in values]
 
     def add(self, node: NodeResult) -> NodeResult:
         if node.key in self.nodes and self.nodes[node.key] != node:
@@ -239,6 +276,11 @@ def _all_refs(plan: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     for entry in plan.get("fx") or []:
         if isinstance(entry, Mapping) and isinstance(entry.get("rate"), Mapping):
             refs.append(entry["rate"])
+    for entry in plan.get("adjust") or []:
+        if isinstance(entry, Mapping):
+            refs.extend(
+                r for r in (entry.get("growth"), entry.get("years")) if isinstance(r, Mapping)
+            )
     return refs
 
 

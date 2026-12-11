@@ -3,6 +3,7 @@ Estimate.spec["method_plan"] and run apps.calc.pipeline.run_calculation (no AI).
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from apps.agent.nodes import deps
@@ -10,6 +11,8 @@ from apps.agent.nodes.common import NodeFailure, StepOutput
 from apps.agent.state import AgentState
 from apps.calc.triangulate import InsufficientEvidence
 from apps.estimates.models import Estimate
+from apps.ledger.models import AssumptionOrigin
+from apps.ledger.services import create_assumption
 
 # Methods whose main input is an industry or company aggregate (output, receipts, trade value,
 # supplier revenue, a published figure of another scope): without this share the result would
@@ -63,6 +66,7 @@ def build_method_plan(
             )
     methods: list[dict[str, Any]] = []
     fx: dict[tuple[str, str], dict[str, Any]] = {}
+    adjust: dict[str, dict[str, Any]] = {}
     for method, entries in by_method.items():
         if {e["geography"] for e in entries} != set(geographies):
             notes.append(f"{method} skipped: not every geography has its inputs")
@@ -74,7 +78,44 @@ def build_method_plan(
                 # One rate per currency pair (the pipeline keys fx entries by pair).
                 for entry in d.get("fx") or []:
                     fx.setdefault((entry["from"], entry["to"]), entry)
-    return {"methods": methods, "fx": list(fx.values())}, notes
+                # A published figure for another year than the target: the pipeline brings it
+                # to the target year with the report's growth rate (a traced node).
+                if d.get("adjust"):
+                    a = d["adjust"]
+                    adjust.setdefault(
+                        a["fact"],
+                        {
+                            "fact": a["fact"],
+                            "growth": {"fact": a["growth"]},
+                            "years": {"assumption": a["years_key"]},
+                        },
+                    )
+    return {"methods": methods, "fx": list(fx.values()), "adjust": list(adjust.values())}, notes
+
+
+def ensure_year_offsets(estimate: Estimate, drafts: list[dict[str, Any]]) -> None:
+    """The years between a published figure's year and the target year, as an assumption
+    (origin default): calendar arithmetic that stays visible in the lineage and can be reviewed."""
+    for d in drafts:
+        a = d.get("adjust")
+        if not a or estimate.assumptions.filter(key=a["years_key"]).exists():
+            continue
+        years = Decimal(int(a["years"]))
+        create_assumption(
+            estimate=estimate,
+            key=a["years_key"],
+            label=f"Years from the published figure's year ({a['figure_year']}) to the "
+            f"target year ({a['target_year']})",
+            unit="count",
+            low=years,
+            base=years,
+            high=years,
+            rationale=f"Calendar arithmetic, not a judgement: target year {a['target_year']} "
+            f"minus the year of the published figure ({a['figure_year']}). A negative number "
+            "means the figure is for a later year and is discounted back to the target year "
+            "with the report's stated growth rate.",
+            origin=AssumptionOrigin.DEFAULT,
+        )
 
 
 def _result_json(result: Any) -> dict[str, Any]:
@@ -91,6 +132,7 @@ def _result_json(result: Any) -> dict[str, Any]:
 
 def run(estimate: Estimate, state: AgentState) -> StepOutput:
     spec = state.get("spec") or {}
+    ensure_year_offsets(estimate, state.get("selection", []))
     plan, notes = build_method_plan(
         state.get("selection", []),
         set(estimate.assumptions.values_list("key", flat=True)),

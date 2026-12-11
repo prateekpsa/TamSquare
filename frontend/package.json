@@ -9,8 +9,8 @@
     "typecheck": "tsc -b",
     "lint": "oxlint && node scripts/check-theme.mjs",
     "lint:theme": "node scripts/check-theme.mjs",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
     "test:e2e": "playwright test --project=chromium --pass-with-no-tests",
     "test:e2e:baseline": "playwright test --project=baseline",
     "preview": "vite preview"

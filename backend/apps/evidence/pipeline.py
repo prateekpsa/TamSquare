@@ -9,6 +9,7 @@ and skipped; the function does not raise for one page.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -74,6 +75,16 @@ def _product(estimate: Any) -> str | None:
         if isinstance(product, str):
             return product
     return None
+
+
+_GROWTH_WORDS = re.compile(r"\b(cagr|growth|compound)\b", re.IGNORECASE)
+
+
+def _label(fig: schemas.ExtractedFigure) -> str:
+    """The fact label. A growth rate always says so, so it is never read as another figure."""
+    if fig.figure_type == "growth_rate" and not _GROWTH_WORDS.search(fig.scope):
+        return f"Growth rate (CAGR): {fig.scope}"[:300]
+    return fig.scope
 
 
 def _geography(figure: schemas.ExtractedFigure, request: EvidenceRequest) -> str:
@@ -167,7 +178,7 @@ def _record_page(
         )
         fact, _created = create_fact(
             NewFact(
-                label=fig.scope,
+                label=_label(fig),
                 value=item.value,
                 unit=fig.unit,
                 currency=item.currency,

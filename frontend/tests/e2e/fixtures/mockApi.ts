@@ -181,37 +181,135 @@ const AUDIT = {
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-/** Install the mock API. `signedIn: false` makes /auth/me return 401 (the login page). */
-export async function mockApi(page: Page, { signedIn = true } = {}) {
+export interface MockApiOptions {
+  /** `false` makes /auth/me return 401 (the login page) until POST /auth/login succeeds. */
+  signedIn?: boolean
+  /** Stateful write handlers (sign-in, create, confirm codes, edit assumption, export). Default: read-only. */
+  writable?: boolean
+}
+
+export interface RecordedRequest {
+  method: string
+  path: string
+  headers: Record<string, string>
+  body: unknown
+}
+
+export interface MockApiHandle {
+  /** Every non-GET request the page made, in order (only populated when `writable`). */
+  requests: RecordedRequest[]
+}
+
+const unauth = { error: { code: 'not_authenticated', message: 'Sign in required.' } }
+
+/**
+ * Install the mock API. With `writable: true` the write calls the user flows need are stateful for
+ * the lifetime of this page: sign-in, POST /estimates, code confirmation, PATCH assumption, exports.
+ */
+export async function mockApi(page: Page, { signedIn = true, writable = false }: MockApiOptions = {}): Promise<MockApiHandle> {
+  const handle: MockApiHandle = { requests: [] }
+  let authed = signedIn
+  let confirmed = false
+  let revision = ESTIMATE_COMPLETED.current_revision
+  let assumptions = ASSUMPTIONS.map((a) => ({ ...a }))
+  let created: { id: string; question: string; confidentiality: string } | null = null
+  const exportJobs = new Map<string, { id: string; format: string; polls: number }>()
+
+  const currentEstimate = () => ({ ...ESTIMATE_COMPLETED, current_revision: revision, narrative: { ...ESTIMATE_COMPLETED.narrative, stale: revision !== ESTIMATE_COMPLETED.current_revision } })
+
   await page.context().addCookies([{ name: 'csrftoken', value: 'e2e', url: 'http://127.0.0.1:5173' }])
-  await page.route('**/api/v1/**', (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
     const path = url.pathname.replace(/^\/api\/v1/, '')
     const method = route.request().method()
 
-    if (path === '/auth/me')
-      return signedIn
-        ? json(route, ME_ADMIN)
-        : json(route, { error: { code: 'not_authenticated', message: 'Sign in required.' } }, 401)
-    if (path.startsWith('/auth/')) return json(route, { error: { code: 'not_authenticated', message: 'Sign in required.' } }, 401)
+    if (path === '/auth/me') return authed ? json(route, ME_ADMIN) : json(route, unauth, 401)
+    if (writable && path === '/auth/login' && method === 'POST') {
+      const body = route.request().postDataJSON() as { email?: string; password?: string }
+      handle.requests.push({ method, path, headers: route.request().headers(), body })
+      if (body.password === 'wrong') return json(route, { error: { code: 'invalid_credentials', message: 'Invalid credentials.' } }, 401)
+      authed = true
+      return json(route, ME_ADMIN)
+    }
+    if (writable && path === '/auth/logout' && method === 'POST') {
+      authed = false
+      return route.fulfill({ status: 204 })
+    }
+    if (path.startsWith('/auth/')) return json(route, unauth, 401)
 
     if (path.endsWith('/events'))
       // One heartbeat, then the stream ends; the page falls back to its reconnect logic.
       return route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'event: heartbeat\ndata: {}\n\n' })
 
-    if (method !== 'GET') return json(route, { error: { code: 'read_only', message: 'Mock API is read-only.' } }, 405)
+    if (method !== 'GET') {
+      if (!writable) return json(route, { error: { code: 'read_only', message: 'Mock API is read-only.' } }, 405)
+      const req = route.request()
+      const record = (): RecordedRequest => ({ method, path, headers: req.headers(), body: req.postData() ? req.postDataJSON() : null })
+
+      if (method === 'POST' && path === '/estimates') {
+        const r = record()
+        handle.requests.push(r)
+        const body = r.body as { question: string; confidentiality: string }
+        created = { id: 'est-new', question: body.question, confidentiality: body.confidentiality }
+        return json(route, { id: 'est-new', status: 'queued', events_url: '/api/v1/estimates/est-new/events', created_at: '2026-12-11T09:00:00Z' }, 201)
+      }
+      if (method === 'POST' && path === '/estimates/est-awaiting/code-mappings/confirm') {
+        handle.requests.push(record())
+        if (confirmed) return json(route, { error: { code: 'conflict', message: 'Not awaiting confirmation.' } }, 409)
+        confirmed = true
+        return json(route, { status: 'running' }, 202)
+      }
+      const patch = path.match(/^\/estimates\/est-completed\/assumptions\/([^/]+)$/)
+      if (method === 'PATCH' && patch) {
+        const r = record()
+        handle.requests.push(r)
+        const a = assumptions.find((x) => x.id === patch[1])
+        if (!a) return json(route, { error: { code: 'not_found', message: 'No such assumption.' } }, 404)
+        if (r.headers['if-match'] !== String(a.version))
+          return json(route, { error: { code: 'precondition_failed', message: 'Assumption changed.' } }, 412)
+        const body = r.body as { range: typeof a.range; rationale: string }
+        const updated = { ...a, range: body.range, rationale: body.rationale, origin: 'user', version: a.version + 1 }
+        assumptions = assumptions.map((x) => (x.id === a.id ? updated : x))
+        revision += 1
+        return json(route, { revision, results, assumption: updated })
+      }
+      if (method === 'POST' && path === '/estimates/est-completed/exports') {
+        const r = record()
+        handle.requests.push(r)
+        const id = `exp-${exportJobs.size + 1}`
+        const format = (r.body as { format: string }).format
+        exportJobs.set(id, { id, format, polls: 0 })
+        return json(route, { id, status: 'queued', estimate_id: 'est-completed', revision, format, byte_size: null, download_url: null, expires_at: null, created_at: '2026-12-11T09:00:00Z' }, 202)
+      }
+      return json(route, { error: { code: 'not_mocked', message: `No write mock for ${method} ${path}` } }, 405)
+    }
 
     if (path === '/estimates') return json(route, ESTIMATE_LIST)
-    if (path === '/estimates/est-completed') return json(route, ESTIMATE_COMPLETED)
-    if (path === '/estimates/est-awaiting') return json(route, ESTIMATE_AWAITING)
+    if (path === '/estimates/est-new' && created)
+      return json(route, {
+        ...ESTIMATE_COMPLETED, id: created.id, question: created.question, confidentiality: created.confidentiality,
+        status: 'queued', current_revision: null, steps: [], results: [], narrative: null, published_comparisons: [],
+      })
+    if (path === '/estimates/est-completed') return json(route, currentEstimate())
+    if (path === '/estimates/est-awaiting')
+      return json(route, confirmed ? { ...ESTIMATE_AWAITING, status: 'running' } : ESTIMATE_AWAITING)
     if (path === '/estimates/est-awaiting/code-mappings') return json(route, { results: CODE_MAPPINGS })
-    if (path === '/estimates/est-completed/method-tree') return json(route, METHOD_TREE)
-    if (path === '/estimates/est-completed/assumptions') return json(route, ASSUMPTIONS)
+    if (path === '/estimates/est-completed/method-tree') return json(route, { ...METHOD_TREE, revision })
+    if (path === '/estimates/est-completed/assumptions') return json(route, assumptions)
     if (path.startsWith('/facts/')) return json(route, FACT)
+    const job = path.match(/^\/exports\/([^/]+)$/)
+    if (job && exportJobs.has(job[1])) {
+      const j = exportJobs.get(job[1])!
+      return json(route, {
+        id: j.id, status: 'ready', estimate_id: 'est-completed', revision, format: j.format, byte_size: 48213,
+        download_url: `/api/v1/exports/download/token-${j.id}`, expires_at: '2026-12-11T09:05:00Z', created_at: '2026-12-11T09:00:00Z',
+      })
+    }
     if (path === '/sources') return json(route, SOURCES)
     if (path === '/audit-events') return json(route, AUDIT)
     if (path.startsWith('/taxonomy/')) return json(route, { results: [] })
 
     return json(route, { error: { code: 'not_found', message: `No mock for ${path}` } }, 404)
   })
+  return handle
 }

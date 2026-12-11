@@ -125,9 +125,9 @@ def world(
 
 
 def _llm_replies(fake_llm: Any) -> None:
-    fake_llm.add("parse_question.v1", {"is_market_question": True, "spec": SPEC})
+    fake_llm.add("parse_question.v2", {"is_market_question": True, "spec": SPEC})
     fake_llm.add(
-        "map_codes.v1",
+        "map_codes.v2",
         {
             "geography": "US",
             "choices": [
@@ -146,7 +146,7 @@ def _llm_replies(fake_llm: Any) -> None:
             ]
         },
     )
-    fake_llm.add("propose_assumptions.v1", {"assumptions": ASSUMPTIONS})
+    fake_llm.add("propose_assumptions.v2", {"assumptions": ASSUMPTIONS})
     fake_llm.add(
         "write_report.v1",
         {"paragraphs": ["About 5 vendors serve {{result:TAM.base}} of demand."]},
@@ -183,7 +183,9 @@ def test_success_path(world: dict[str, Any], fake_llm: Any, analyst: User) -> No
     codes = list(CodeMapping.objects.values_list("industry_code__code", flat=True))
     assert codes == ["541940"]
     detail = EstimateStep.objects.get(estimate=estimate, step="map_codes").detail
-    assert detail["geographies"]["US"]["rejected"] == [{"system": "naics_2022", "code": "999999"}]
+    assert detail["geographies"]["US"]["rejected"] == [
+        {"system": "naics_2022", "code": "999999", "role": "buyer"}
+    ]
 
     tasks.run_graph(str(estimate.pk), auto_confirm=True)
     estimate.refresh_from_db()
@@ -210,7 +212,7 @@ def test_success_path(world: dict[str, Any], fake_llm: Any, analyst: User) -> No
 
 
 def test_not_a_market_question(world: dict[str, Any], fake_llm: Any, analyst: User) -> None:
-    fake_llm.add("parse_question.v1", {"is_market_question": False, "reason": "A poem request."})
+    fake_llm.add("parse_question.v2", {"is_market_question": False, "reason": "A poem request."})
     estimate = _estimate(analyst)
     tasks.run_graph(str(estimate.pk), auto_confirm=True)
     estimate.refresh_from_db()
@@ -269,7 +271,7 @@ def test_resume_after_interrupt_from_checkpoint(
     tasks.resume_graph(str(estimate.pk))
     estimate.refresh_from_db()
     assert estimate.status == "completed"
-    parse_calls = [c for c in fake_llm.calls if c.prompt_id == "parse_question.v1"]
+    parse_calls = [c for c in fake_llm.calls if c.prompt_id == "parse_question.v2"]
     assert len(parse_calls) == 1  # earlier steps were not redone
     assert EstimateStep.objects.filter(estimate=estimate, step="parse_question").count() == 1
 
@@ -303,7 +305,7 @@ def test_parent_and_child_code_keeps_only_child(
         system=vet_code.system, code="54194", title="Veterinary Services", level=5
     )
     fake_llm.add(
-        "map_codes.v1",
+        "map_codes.v2",
         {
             "geography": "US",
             "choices": [
@@ -312,7 +314,11 @@ def test_parent_and_child_code_keeps_only_child(
             ],
         },
     )
-    found = [CodeMatch(parent, Decimal("0.9"), "text"), CodeMatch(vet_code, Decimal("0.8"), "text")]
+    matches = [
+        CodeMatch(parent, Decimal("0.9"), "text"),
+        CodeMatch(vet_code, Decimal("0.8"), "text"),
+    ]
+    found = map_codes.Candidates(buyer=matches, seller=[])
     accepted, rejected, _ = map_codes._rank(
         _estimate(analyst), MarketSpec.model_validate(SPEC), "US", "naics_2022", found
     )

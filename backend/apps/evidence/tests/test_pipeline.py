@@ -30,7 +30,7 @@ def test_gather_evidence_records_a_tier_c_quoted_fact(
     mock_web.add_page(url, PRICING_PAGE)
     mock_web.add_page("https://www.example.com/report.pdf", b"%PDF-1.7", "application/pdf")
     fake_llm.add("evidence_queries.v1", {"queries": ["veterinary practice software pricing US"]})
-    fake_llm.add("extract_figures.v1", extraction(figure()))
+    fake_llm.add("extract_figures.v2", extraction(figure()))
     estimate: Estimate = EstimateFactory.create(target_year=2026, confidentiality="internal")
 
     facts = gather_evidence(
@@ -62,7 +62,7 @@ def test_gather_evidence_records_a_tier_c_quoted_fact(
     assert get_storage().get(fact.snapshot.storage_key).startswith(b"<!DOCTYPE html>")
     # The malformed PDF was skipped without failing the run; only the HTML reached
     # the model, and every call carried the estimate's confidentiality.
-    extract_calls = [c for c in fake_llm.calls if c.prompt_id == "extract_figures.v1"]
+    extract_calls = [c for c in fake_llm.calls if c.prompt_id == "extract_figures.v2"]
     assert len(extract_calls) == 1
     assert {c.confidentiality for c in fake_llm.calls} == {"internal"}
     assert mock_web.queries == ["veterinary practice software pricing US"]

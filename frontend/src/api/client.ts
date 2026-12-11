@@ -76,7 +76,7 @@ function refreshSession(): Promise<boolean> {
 function redirectToLogin() {
   if (window.location.pathname === '/login') return
   const next = encodeURIComponent(window.location.pathname + window.location.search)
-  window.location.assign(`/login?next=${next}`)
+  window.location.assign(`/login?next=${next}&reason=expired`)
 }
 
 async function toApiError(res: Response): Promise<ApiError> {

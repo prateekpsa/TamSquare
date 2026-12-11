@@ -10,6 +10,7 @@ describe('App', () => {
     document.cookie = 'csrftoken=tok; path=/'
     mockFetch(() => json(401, { error: { code: 'not_authenticated', message: 'No session' } }))
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Sign in to TamSquare' })).toBeInTheDocument()
-  })
+    // The sign-in page is a lazy chunk; the first import is transformed on demand, which is slow on a cold run.
+    expect(await screen.findByRole('heading', { name: 'Sign in to TamSquare' }, { timeout: 10_000 })).toBeInTheDocument()
+  }, 15_000)
 })

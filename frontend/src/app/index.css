@@ -1,2 +1,11 @@
 @import 'tailwindcss';
+/* Sonner's own CSS, bundled: its runtime <style> injection is blocked by the CSP. */
+@import 'sonner/dist/styles.css';
 @import '../theme/theme.css';
+
+@layer base {
+  /* Anchor jumps (skip link, #hash) land below the sticky top bar. */
+  html {
+    scroll-padding-top: var(--spacing-topbar);
+  }
+}

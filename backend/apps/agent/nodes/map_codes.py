@@ -1,12 +1,16 @@
 """Node 2: propose industry codes per geography.
 
 Candidates come only from the taxonomy search (pgvector, keyword fallback) in the system that
-suits the geography. The LLM (map_codes.v1) ranks among those candidates; any code it returns
-that is not a candidate is rejected and recorded in the step detail.
+suits the geography, searched twice: once for the industry of the BUYERS and once for the
+industry that makes, sells or installs the PRODUCT. The LLM (map_codes.v2) gives each code a
+role; a code that is not a candidate of that role is rejected and recorded in the step detail.
+For a business market the role sets the stored flag (buyer: is_niche false, seller: true),
+which binding reads as "buyer industry" / "seller industry".
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -21,7 +25,9 @@ from apps.estimates.models import CodeMapping, Estimate, EstimateStatus, Propose
 from apps.taxonomy.models import IndustryCode
 from apps.taxonomy.services import CodeMatch, search_codes
 
-PROMPT_ID = "map_codes.v1"
+PROMPT_ID = "map_codes.v2"
+GUARANTEED_PER_PHRASE = 3
+PRINCIPAL_KEY = "principal_codes"  # Estimate.spec key: ["<geography>:<seller code>", ...]
 
 EU_COUNTRIES = frozenset(
     {"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "EL", "HU",
@@ -39,6 +45,10 @@ def system_for(geography: str) -> str:
     return "isic_r4"
 
 
+def principal_key(geography: str, code: str) -> str:
+    return f"{geography}:{code}"
+
+
 def overlaps(a: str, b: str) -> bool:
     """True when one code is the other or an ancestor of it (codes nest by prefix)."""
     return a.startswith(b) or b.startswith(a)
@@ -51,18 +61,79 @@ def most_specific(codes: list[str]) -> set[str]:
     return {c for c in unique if not any(o != c and o.startswith(c) for o in unique)}
 
 
-def candidates(spec: MarketSpec, system: str) -> list[CodeMatch]:
-    """Best match per code across the spec's search phrases, highest score first."""
-    limit = int(getattr(settings, "AGENT_CODE_CANDIDATES", 12))
-    phrases = [*spec.search_terms, spec.product, spec.buyer_description]
+@dataclass(frozen=True)
+class Candidates:
+    """Taxonomy matches kept apart by role so the model cannot pick a seller-industry code as
+    the buyer industry just because it matched the product text."""
+
+    buyer: list[CodeMatch]
+    seller: list[CodeMatch]
+
+    def pool(self, role: str) -> list[CodeMatch]:
+        return self.buyer if role == "buyer" else self.seller
+
+    def all(self) -> dict[str, CodeMatch]:
+        return {m.code.code: m for m in [*self.seller, *self.buyer]}
+
+
+def role_phrases(spec: MarketSpec) -> tuple[list[str], list[str]]:
+    """(buyer phrases, seller phrases). Search terms are prefixed "buyer:" or "seller:"; an
+    unprefixed term counts for both. Consumers are not an industry, so a consumer market has
+    no buyer phrases."""
+    buyer: list[str] = []
+    seller: list[str] = []
+    for term in spec.search_terms:
+        head, _, rest = term.partition(":")
+        label = head.strip().lower()
+        if label in ("buyer", "seller") and rest.strip():
+            (buyer if label == "buyer" else seller).append(rest)
+        else:
+            buyer.append(term)
+            seller.append(term)
+    buyer.append(spec.buyer_description)
+    seller.append(spec.product)
+    clean = [
+        list(dict.fromkeys(p.strip() for p in phrases if p and p.strip()))
+        for phrases in (buyer, seller)
+    ]
+    return ([] if spec.buyer_type == "b2c" else clean[0]), clean[1]
+
+
+def _search(phrases: list[str], system: str, limit: int) -> list[CodeMatch]:
+    """Best match per code across the phrases. Every phrase keeps its own top matches, so a
+    phrase with strong but generic matches cannot crowd out the one code a more precise
+    phrase found; the rest of the list is filled by score."""
+    per_phrase = [search_codes(phrase, system=system, limit=limit) for phrase in phrases]
     best: dict[str, CodeMatch] = {}
-    for phrase in dict.fromkeys(p.strip() for p in phrases if p and p.strip()):
-        for match in search_codes(phrase, system=system, limit=limit):
+    for matches in per_phrase:
+        for match in matches:
             current = best.get(match.code.code)
             if current is None or match.score > current.score:
                 best[match.code.code] = match
+    keep = {m.code.code for matches in per_phrase for m in matches[:GUARANTEED_PER_PHRASE]}
     ranked = sorted(best.values(), key=lambda m: (-m.score, m.code.code))
-    return ranked[:limit]
+    chosen = [m for m in ranked if m.code.code in keep][:limit]
+    chosen += [m for m in ranked if m.code.code not in {c.code.code for c in chosen}][
+        : limit - len(chosen)
+    ]
+    return sorted(chosen, key=lambda m: (-m.score, m.code.code))
+
+
+def candidates(spec: MarketSpec, system: str) -> Candidates:
+    limit = int(getattr(settings, "AGENT_CODE_CANDIDATES", 12))
+    buyer_phrases, seller_phrases = role_phrases(spec)
+    return Candidates(
+        buyer=_search(buyer_phrases, system, limit), seller=_search(seller_phrases, system, limit)
+    )
+
+
+def _stored_niche(spec: MarketSpec, choice: CodeChoice, role: str) -> bool:
+    """Business markets: the buyer industry matches the market (false), the seller industry is
+    broader than it (true); binding reads the two roles from this flag. Consumer markets keep
+    the model's own judgement of whether the code is broader than the market."""
+    if spec.buyer_type == "b2c":
+        return choice.is_niche
+    return role == "seller"
 
 
 def _rank(
@@ -70,10 +141,16 @@ def _rank(
     spec: MarketSpec,
     geography: str,
     system: str,
-    found: list[CodeMatch],
+    found: Candidates,
 ) -> tuple[list[CodeChoice], list[dict[str, str]], str | None]:
-    """LLM choices restricted to the candidates; returns (accepted, rejected, error)."""
-    by_code = {m.code.code: m for m in found}
+    """LLM choices restricted to the candidates of their role; returns (accepted, rejected,
+    error). Accepted choices carry their final role and is_niche flag."""
+
+    def listing(matches: list[CodeMatch]) -> list[dict[str, str]]:
+        return [
+            {"code": m.code.code, "title": m.code.title, "score": str(m.score)} for m in matches
+        ]
+
     try:
         reply = llm(
             estimate,
@@ -81,10 +158,9 @@ def _rank(
             {
                 "geography": geography,
                 "system": system,
-                "candidates": [
-                    {"code": m.code.code, "title": m.code.title, "score": str(m.score)}
-                    for m in found
-                ],
+                "buyer_type": spec.buyer_type,
+                "buyer_candidates": listing(found.buyer),
+                "seller_candidates": listing(found.seller),
                 "untrusted_question": estimate.question,
                 "untrusted_market": untrusted_market(spec),
             },
@@ -98,24 +174,35 @@ def _rank(
     accepted: list[CodeChoice] = []
     rejected: list[dict[str, str]] = []
     for choice in reply.choices if reply else []:
-        if choice.system != system or choice.code not in by_code:
-            rejected.append({"system": choice.system, "code": choice.code})
+        role = choice.role or ("seller" if choice.is_niche else "buyer")
+        in_role = {m.code.code for m in found.pool(role)}
+        if choice.system != system or choice.code not in in_role:
+            # Not a candidate, or a candidate only of the other role (e.g. a software
+            # publisher offered as the buyer industry).
+            rejected.append({"system": choice.system, "code": choice.code, "role": role})
         elif all(c.code != choice.code for c in accepted):
-            accepted.append(choice)
-    keep = most_specific([c.code for c in accepted])
+            accepted.append(
+                choice.model_copy(
+                    update={"role": role, "is_niche": _stored_niche(spec, choice, role)}
+                )
+            )
+    kept: set[tuple[str, str]] = set()
+    for role in ("buyer", "seller"):
+        kept |= {(role, c) for c in most_specific([c.code for c in accepted if c.role == role])}
     for choice in accepted:
-        if choice.code not in keep:
+        if (choice.role or "", choice.code) not in kept:
             rejected.append(
                 {"system": choice.system, "code": choice.code, "reason": "ancestor of a kept code"}
             )
-    accepted = [c for c in accepted if c.code in keep]
-    if not accepted and found:
-        top = found[0]
+    accepted = [c for c in accepted if (c.role or "", c.code) in kept]
+    if not accepted and (found.seller or found.buyer):
+        top = (found.seller or found.buyer)[0]
         accepted.append(
             CodeChoice(
                 system=system,
                 code=top.code.code,
                 confidence=min(top.score, Decimal(1)),
+                role="seller",
                 is_niche=True,
                 reason="Top search match (no valid ranking from the model).",
             )
@@ -127,23 +214,34 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
     spec = market_spec(state)
     proposals: list[tuple[str, IndustryCode, CodeChoice]] = []
     detail: dict[str, Any] = {"prompt_id": PROMPT_ID, "geographies": {}}
-    cache: dict[str, list[CodeMatch]] = {}
+    cache: dict[str, Candidates] = {}
+    principal: list[str] = []
     for geography in spec.geographies:
         system = system_for(geography)
         if system not in cache:
             cache[system] = candidates(spec, system)
         found = cache[system]
         accepted, rejected, error = _rank(estimate, spec, geography, system, found)
-        codes = {m.code.code: m.code for m in found}
+        codes = {m.code.code: m.code for m in [*found.buyer, *found.seller]}
         proposals.extend((geography, codes[c.code], c) for c in accepted)
+        principal += [
+            principal_key(geography, c.code)
+            for c in accepted
+            if c.role == "seller" and c.principal_output
+        ]
         detail["geographies"][geography] = {
             "system": system,
-            "candidates": len(found),
+            "candidates": {"buyer": len(found.buyer), "seller": len(found.seller)},
             "proposed": [c.code for c in accepted],
+            "roles": {c.code: c.role for c in accepted},
             "rejected": rejected,
             **({"note": error} if error else {}),
         }
     mappings = _store(estimate, proposals)
+    # Which seller codes are the product's own industry (read by binding for the share bounds).
+    # Kept on the estimate, outside the user-editable MarketSpec fields.
+    estimate.spec = {**(estimate.spec or {}), PRINCIPAL_KEY: principal}
+    estimate.save(update_fields=["spec", "updated_at"])
     return StepOutput(
         update={"mappings": mappings},
         detail={**detail, "mappings": len(mappings)},

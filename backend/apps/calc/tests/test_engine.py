@@ -244,6 +244,25 @@ def test_grades() -> None:
     result = grade(far)
     assert result.grade == "C"
     assert "methods disagree by more than 10×" in result.reasons
+    # One method alone cannot be graded A, however good its evidence.
+    single = triangulate([MethodOutcome("bottom_up", bottom_up())], target_year=2024)
+    assert grade(single).grade == "B"
+    # Methods more than 100× apart: D even though the outlier filter leaves one clean method
+    # (the excluded ones still count in the spread).
+    outlier = MethodOutcome("supply_side", top_down(6 * 10**13))
+    wild = triangulate(
+        [
+            MethodOutcome("bottom_up", bottom_up()),
+            MethodOutcome("top_down", top_down(6 * 10**10)),
+            MethodOutcome("trade_flow", top_down(6 * 10**10)),
+            outlier,
+        ],
+        target_year=2024,
+    )
+    assert wild.spread_ratio > 100
+    wild_grade = grade(wild)
+    assert wild_grade.grade == "D"
+    assert any("more than 100×" in r and "capped at D" in r for r in wild_grade.reasons)
 
 
 @pytest.mark.parametrize(

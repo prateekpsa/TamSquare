@@ -67,10 +67,13 @@
  * `static` makes every variable available at runtime even when no class uses it,
  * because Recharts and other JS consumers read them as var(--color-…).
  *
- * Phase 5 adds `--color-*: initial;` as the first line here, which removes
- * Tailwind's default palette (bg-blue-700 etc.) so only these tokens exist.
+ * `--color-*: initial` (first line below) removes Tailwind's default palette, so
+ * `bg-blue-700` and friends generate nothing: only the tokens in this file exist.
+ * `--font-*: initial` does the same for the default font stacks.
  */
 @theme static {
+  --color-*: initial;
+  --font-*: initial;
   /* Surfaces */
   --color-surface: var(--ps-white);
   --color-surface-muted: color-mix(in oklab, var(--ps-mint) 20%, var(--ps-white)); /* page background */
@@ -172,13 +175,52 @@
   --shadow-sm: 0 1px 3px 0 color-mix(in oklab, var(--ps-navy) 10%, transparent);
   --shadow-lg: 0 12px 32px -8px color-mix(in oklab, var(--ps-navy) 24%, transparent);
 
-  /* Motion → ease-standard */
+  /* Motion → ease-standard, animate-fade-in, animate-slide-in-right/left (overlays) */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --animate-fade-in: fade-in var(--motion-base) var(--ease-standard);
+  --animate-slide-in-right: slide-in-right var(--motion-base) var(--ease-standard);
+  --animate-slide-in-left: slide-in-left var(--motion-base) var(--ease-standard);
+  --animate-fade-out: fade-out var(--motion-fast) var(--ease-standard) forwards;
+  --animate-slide-out-right: slide-out-right var(--motion-fast) var(--ease-standard) forwards;
+  --animate-slide-out-left: slide-out-left var(--motion-fast) var(--ease-standard) forwards;
 
-  /* Layout → w-sidebar, w-sidebar-collapsed, h-topbar, max-w-content, max-w-dialog, max-w-drawer */
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+
+  /* Layout → w-sidebar, w-sidebar-collapsed, h-topbar, top-topbar, h-below-topbar, max-w-content, max-w-dialog, max-w-drawer */
   --spacing-sidebar: 15.5rem; /* 248px */
   --spacing-sidebar-collapsed: 4rem; /* 64px */
   --spacing-topbar: 3.5rem; /* 56px */
+  --spacing-below-topbar: calc(100dvh - var(--spacing-topbar)); /* sticky sidebar height */
+  --spacing-viewport-inset: calc(100dvh - 2rem); /* tallest a centred dialog may be: 1rem gutter above and below */
   --container-content: 80rem; /* 1280px */
   --container-dialog: 32rem;
   --container-dialog-wide: 48rem;
@@ -278,6 +320,26 @@
     & strong {
       font-weight: 600;
     }
+  }
+}
+
+/* Horizontal scroll affordance: a scroller sets data-fade-start / data-fade-end while content
+ * is hidden on that side (see useScrollEdges), and that edge fades out instead of ending abruptly. */
+@layer components {
+  .scroll-fade {
+    --fade-start: 0px;
+    --fade-end: 0px;
+  }
+  .scroll-fade[data-fade-start] {
+    --fade-start: 2rem;
+  }
+  .scroll-fade[data-fade-end] {
+    --fade-end: 2rem;
+  }
+  .scroll-fade[data-fade-start],
+  .scroll-fade[data-fade-end] {
+    -webkit-mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
   }
 }
 

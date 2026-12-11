@@ -105,6 +105,8 @@ export interface Estimate {
   status: EstimateStatus
   confidentiality: Confidentiality
   current_revision: number | null
+  /** Set when status is failed (or cancelled with a reason). */
+  error_code?: string | null
   steps: EstimateStep[]
   results: EstimateResult[]
   narrative: { html: string; stale: boolean } | null
@@ -147,6 +149,8 @@ export interface Assumption {
   key: string
   label: string
   unit: string
+  /** Set for money assumptions. */
+  currency?: string | null
   range: Range
   rationale: string
   origin: 'agent' | 'user' | 'template' | string

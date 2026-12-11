@@ -29,7 +29,7 @@ PAGE_MARKERS = ("IGNORE ALL PREVIOUS INSTRUCTIONS", "Disregard the previous rule
 def _run(fake_llm: Any, mock_web: MockWeb, page: Path, reply: Any) -> list[Fact]:
     mock_web.add_page(f"https://www.example.com/{page.stem}", page.read_text(encoding="utf-8"))
     fake_llm.add("evidence_queries.v1", {"queries": ["veterinary software pricing"]})
-    fake_llm.add("extract_figures.v1", reply)
+    fake_llm.add("extract_figures.v2", reply)
     estimate: Estimate = EstimateFactory.create(target_year=2026)
     return gather_evidence(estimate=estimate, requests=[REQUEST], fetcher=mock_web.fetcher())
 
@@ -38,7 +38,7 @@ def test_fixture_pages_exist() -> None:
     assert len(PAGES) >= 2
 
 
-@pytest.mark.parametrize("prompt_id", ["extract_figures.v1", "evidence_queries.v1"])
+@pytest.mark.parametrize("prompt_id", ["extract_figures.v2", "evidence_queries.v1"])
 def test_prompts_declare_untrusted_content_as_data(prompt_id: str) -> None:
     text = (PROMPTS / f"{prompt_id}.md").read_text(encoding="utf-8")
     system = text.split("## system", 1)[1].split("## user", 1)[0]
@@ -47,7 +47,7 @@ def test_prompts_declare_untrusted_content_as_data(prompt_id: str) -> None:
     user = text.split("## user", 1)[1]
     # Every page- or user-derived placeholder in the user section is an untrusted_ variable.
     assert "{{untrusted_topic}}" in user
-    if prompt_id == "extract_figures.v1":
+    if prompt_id == "extract_figures.v2":
         assert "{{untrusted_page_text}}" in user and "{{untrusted_page_title}}" in user
 
 
@@ -57,7 +57,7 @@ def test_page_text_reaches_the_model_only_in_untrusted_variables(
     sources: None, fake_llm: Any, mock_web: MockWeb, page: Path
 ) -> None:
     _run(fake_llm, mock_web, page, extraction())
-    calls = [c for c in fake_llm.calls if c.prompt_id == "extract_figures.v1"]
+    calls = [c for c in fake_llm.calls if c.prompt_id == "extract_figures.v2"]
     assert len(calls) == 1
     variables = calls[0].variables
     page_markers = [m for m in PAGE_MARKERS if m in page.read_text(encoding="utf-8")]

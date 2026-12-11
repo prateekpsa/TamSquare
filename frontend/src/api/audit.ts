@@ -27,3 +27,39 @@ export const listAuditEvents = (filters: AuditFilters, signal?: AbortSignal) => 
   for (const [k, v] of Object.entries(filters)) if (v) q.set(k, v)
   return apiFetch<Page<AuditEvent>>(`/audit-events?${q}`, { signal })
 }
+
+/** Action names the backend writes (backend/apps/*, via record_event); used as filter suggestions only. */
+export const KNOWN_AUDIT_ACTIONS = [
+  'assumption.updated',
+  'audit.pruned',
+  'auth.login',
+  'auth.login_failed',
+  'auth.logout',
+  'auth.refresh_reuse_detected',
+  'estimate.cancelled',
+  'estimate.codes_confirmed',
+  'estimate.created',
+  'estimate.sam_segments_updated',
+  'estimate.som_settings_updated',
+  'export.created',
+  'export.downloaded',
+  'published_figure.added',
+  'snapshot.downloaded',
+  'source.disabled',
+  'source.enabled',
+  'user.created',
+  'user.role_changed',
+  'user.updated',
+] as const
+
+/** Object types the backend writes; used as filter suggestions only. */
+export const KNOWN_AUDIT_OBJECT_TYPES = [
+  'assumption',
+  'audit_event',
+  'data_source',
+  'estimate',
+  'export_file',
+  'fact',
+  'raw_snapshot',
+  'user',
+] as const

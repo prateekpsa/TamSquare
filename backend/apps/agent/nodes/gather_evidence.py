@@ -39,7 +39,12 @@ def requests_for(spec: MarketSpec) -> dict[str, list[dict[str, Any]]]:
             f"share of {buyer} that use or buy {spec.product}",
             ("adoption_rate", "share"),
         ),
-        MARKET_SIZE: (f"market size of {spec.product}", ("market_size",)),
+        # Also the report's stated growth rate: a size for another year than the target is
+        # brought to the target year with it (calc/formulas/growth.py).
+        MARKET_SIZE: (
+            f"market size of {spec.product}, base year and forecast, with CAGR",
+            ("market_size", "growth_rate"),
+        ),
     }
     return {
         category: [

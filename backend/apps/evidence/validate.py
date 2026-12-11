@@ -252,6 +252,40 @@ def parse_period(text: str) -> tuple[str, date, date]:
     raise FigureRejected("period names more than one year")
 
 
+_SPAN_RE = re.compile(
+    r"\b" + _YEAR + r"\s?(?:-|to|through|until|/)\s?(" + _YEAR + r"|\d{2})\b"
+)
+MAX_GROWTH_SPAN_YEARS = 20
+
+
+def parse_growth_period(text: str) -> tuple[str, date, date]:
+    """The span a growth rate (CAGR) covers: '2025-2030', '2025 to 2030' and '2025-30' are
+    accepted (first January to last December); anything else is read like any other period."""
+    t = normalise_text(text)
+    if m := _SPAN_RE.search(t):
+        start = int(m.group(1))
+        tail = int(m.group(2))
+        end = tail if tail > 99 else (start // 100) * 100 + tail
+        if not 0 < end - start <= MAX_GROWTH_SPAN_YEARS:
+            raise FigureRejected("growth period is not a span of 1-20 years")
+        return f"{start}-{end}", date(start, 1, 1), date(end, 12, 31)
+    return parse_period(text)
+
+
+_DECLINE_RE = re.compile(
+    r"\b(declin\w*|decreas\w*|contract\w*|shrink\w*|shrank|fall\w*|fell|drop\w*|negative"
+    r")\b"
+)
+
+
+def _check_growth_sign(fig: ExtractedFigure) -> None:
+    """Values are read without a sign, so a falling market would be stored as growth: refuse."""
+    if fig.value_text.strip()[:1] in "-−–—(":
+        raise FigureRejected("growth rate is negative")
+    if _DECLINE_RE.search(normalise_text(fig.quote)):
+        raise FigureRejected("growth rate may be a decline (the quote speaks of a decrease)")
+
+
 # --- Injection markers -----------------------------------------------------------------------
 
 _INSTRUCTION_RE = re.compile(
@@ -296,7 +330,11 @@ def validate_figure(fig: ExtractedFigure, page_text: str) -> ValidatedFigure:
     if value <= 0:
         raise FigureRejected("value must be positive")
     currency = _check_unit(fig, value)
-    label, start, end = parse_period(fig.period)
+    if fig.figure_type == "growth_rate":
+        _check_growth_sign(fig)
+        label, start, end = parse_growth_period(fig.period)
+    else:
+        label, start, end = parse_period(fig.period)
     return ValidatedFigure(
         figure=fig,
         value=value,

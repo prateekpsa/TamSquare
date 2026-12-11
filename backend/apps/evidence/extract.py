@@ -32,7 +32,7 @@ from core.logging import get_logger
 
 log = get_logger(__name__)
 
-PROMPT_ID = "extract_figures.v1"
+PROMPT_ID = "extract_figures.v2"
 DEFAULT_MAX_LLM_CHARS = 12_000
 MAX_PDF_PAGES = 40
 MAX_PDF_CHARS = 400_000

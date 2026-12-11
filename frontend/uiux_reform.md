@@ -303,6 +303,30 @@ Domain badges (grade, tier, status) and data display components live in `compone
 - Add `manifest.webmanifest` with the name "TamSquare · Preferred Square".
 - **Done when:** the app renders as before apart from fonts and page colours, and `typecheck`, `lint` and `test` pass.
 
+**Status: done (2026-12-11).**
+
+- **Theme files:** `src/theme/theme.css` has the three layers. `tokens.ts` holds token names and `cssColor()`. `brand.ts` and `brand.json` hold the names, tagline and logos. `index.css` is down to its two imports. Josefin Sans (weights 300, 400 and 600) is bundled; Inter is gone.
+- **Contrast checked:** every derived text colour passes WCAG AA.
+  - `fg` 17.7:1, `fg-muted` 7.3:1, `fg-subtle` 5.1:1.
+  - Each status text colour on its own background is 5.2:1 or more.
+  - `border-strong` is 3.2:1, which meets the 3:1 rule for input borders.
+- **Changes from §4:**
+  - **Info is petrol-tinted, not mint-2.** Mint-2 is almost the same as success's mint, so grade A and grade B looked identical.
+  - **Grade E added** in neutral grey.
+  - **Heading weight is `--heading-weight` in `:root`.** A `--font-weight-heading` token would clash with the `font-heading` class.
+  - **Layout sizes use Tailwind's own naming:** `w-sidebar`, `h-topbar`, `max-w-content`, `max-w-dialog` and `max-w-drawer`.
+  - **Motion and z-index stay as plain variables,** used as `duration-(--motion-fast)` and `z-(--z-dialog)`.
+  - **All tokens are always in the CSS (`@theme static`),** so Recharts can read them with `var()`.
+- **Bare `border` classes** now draw the hairline colour, set in the base layer, instead of near-black.
+- **`cn()`** is now clsx plus tailwind-merge, set up so that `font-heading` and a weight class can be used together.
+- **`RangeChart`** takes its colours from the theme. Its brand chart rules wait for Phase 2.
+- **`vite/brand-meta.ts`** fills in the page title, description, `theme-color`, icons and `manifest.webmanifest` from `brand.json` and `theme.css`. Icon file names include a content hash. The stock Vite favicon is gone. `apple-touch-icon.png` (180px, white background) is made from the logomark; remake it whenever the logomark changes.
+- **`npm run lint`** now also runs `check-theme.mjs`:
+  - **Blocking:** raw colours and inline styles, with 0 found.
+  - **Report-only:** 215 default palette classes and 7 arbitrary values. These are the baseline that Phases 2 to 5 bring down to zero.
+- **Checks:** `typecheck`, `lint` and `build` pass, and all 23 unit tests in the 7 suites pass. Rendering was checked in the browser.
+- **Known issue: Vitest from a lowercase `c:\` working directory.** VS Code terminals start in `c:\` (lowercase), and from there every suite fails with "Vitest failed to find the current suite". Node loads `vitest` twice, once as `file:///c:/` and once as `file:///C:/`. This happens with or without the Phase 1 changes. **Fixed:** `npm test` and `npm run test:watch` now go through `scripts/vitest.mjs`, which upper-cases the drive letter of both the working directory and the Vitest entry path. Calling `npx vitest` directly from a `c:\` shell still fails.
+
 ### Phase 2: Component kit on tokens (about 2–3 days)
 
 - Rebuild every `components/ui` primitive on semantic tokens with `cva` variants:
@@ -325,6 +349,19 @@ Domain badges (grade, tier, status) and data display components live in `compone
 - Build `components/brand`: `Logo` and `AccentRule`.
 - Add the **`/_styleguide`** page. It shows every token swatch with its contrast ratio, the type scale, and every component in each state: default, hover, focus, disabled, loading and error. This page is the visual contract and stands in for Storybook.
 - Add unit tests for the kit: roles, keyboard behaviour and variant rendering.
+
+**Status: done.** What was built, and where it differs from the plan above:
+
+- **`components/ui`** (on `cva` + tokens): Button, IconButton, Badge (adds `brand`), Card (`titleAs` for heading level), Field + Input/Textarea/Select, Checkbox, Switch, Tabs, Table (`Table/THead/TBody/Tr/Th/Td`, `numeric` cells, `interactive` rows), Tooltip, Popover, DropdownMenu, Dialog (`size="wide"`), Drawer (`footer`), ConfirmDialog (Radix AlertDialog), Skeleton, Callout, restyled Spinner/EmptyState/ErrorState.
+  - **`Field`** wires label, hint and error to its control through context (`fieldContext.ts`): `id`, `aria-describedby`, `aria-invalid` and `required` are applied automatically.
+  - **Deviation: `Select` is a styled native `<select>`, not Radix Select.** Native keyboard and mobile pickers, works with `register()` and with `userEvent.selectOptions` (the existing QuestionForm test uses it).
+- **`theme.css`** gained `animate-fade-in` and `animate-slide-in-right/left` for overlays.
+- **`components/data`**: Money, RangeValue, MetricCard, GradeBadge (filled), TierBadge (outlined), StatusBadge, KeyValueList, Stepper, `charts/RangeChart` (only the value axis, no gridlines, legend on the right, Recharts `accessibilityLayer` off, which fixes the stray SVG tab stop from F5).
+  - The old `features/estimates/components/{badges.tsx,StatusBadge.tsx,tiers.ts,RangeChart.tsx}` are now one-line re-exports, so there is a single GradeBadge today. Imports move in Phase 4; the shims go in Phase 5.
+- **`components/brand`**: Logo (`variant` × `size`; height only, padding gives clear space; `sm` is the minimum size) and AccentRule.
+- **`/_styleguide`** (`src/dev/StyleguidePage.tsx`): **dev builds only and no sign-in needed** (deviation: not admin-gated; it is excluded from production bundles instead). Contrast ratios are measured in the browser from the live tokens: all 27 text and non-text pairs pass.
+- **Tests:** `tests/unit/kit.test.tsx` (28) and `tests/unit/data.test.tsx` (4); full suite 55/55.
+- **`lint:theme` report:** default-palette classes 215 → 157, arbitrary values 7 → 5 (the rest are in feature code, Phase 4).
 
 ### Phase 3: App shell, brand surfaces and global states (about 1.5 days)
 
@@ -354,6 +391,20 @@ Domain badges (grade, tier, status) and data display components live in `compone
 - The `ProtectedRoute` loading state keeps `role=status`.
 
 **Toasts:** restyle Sonner with tokens.
+
+**Status: done.** What was built, and where it differs from the plan above:
+
+- **`components/layout`**: `AppShell` (replaces `app/Layout.tsx`, now deleted), `TopBar`, `Sidebar`, `MobileNav`, `NavList` + `navItems.ts` (one list for sidebar and sheet; add Templates there), `UserMenu`, `useSidebarCollapsed` (`localStorage` key `tamsquare.sidebar.collapsed`), `PageHeader`, `Breadcrumbs`, `PageSkeleton`.
+  - The shell owns the **only `<main>`** (`id="main"`, target of the skip link). The inner `<main>` tags in AuditPage, EstimateDetailPage and SourcesPage became `<div>`: this fixes **F4**.
+  - "Estimates" is active on `/` and on `/estimates/:id`, but not on `/estimates/new`.
+  - Collapsed sidebar items keep their names (`aria-label`) and show a Tooltip.
+  - The top-bar logo uses size `md`: at `sm` the "Preferred Square" wordmark was too small to read.
+- **New token:** `--spacing-below-topbar` (sticky sidebar height), in `theme.css`.
+- **Login:** two panels as planned. The logomark sits on a white tile inside the navy panel, so the full-colour logo stays on a light ground; below `lg` only the form panel shows, with the horizontal logo. Form fields use `Field`/`Input`; the error uses `Callout role="alert"`. The SSO slot is a marked comment under the Sign in button.
+- **Global states:** `ErrorPage` is the `errorElement` of every top-level route (a 404 response shows the not-found page; a failed lazy chunk shows "A new version is available"). `NotFoundPage` renders inside the shell. Every Suspense fallback is `PageSkeleton` (`role="status"`). ProtectedRoute's no-access message is a warning Callout.
+- **Toasts:** Sonner runs `unstyled` with token classes in `providers.tsx`. **CSP fix:** Sonner normally injects its layout CSS with a runtime `<style>` tag, which `style-src 'self'` blocks in production; `index.css` now imports `sonner/dist/styles.css` so the bundle carries it. The styleguide has toast demo buttons.
+- **Still for Phase 4:** pages keep their own titles and padding until they adopt `PageHeader` (e.g. the old `max-w-6xl` wrappers and the slate "New estimate" button).
+- **`lint:theme` report:** default-palette classes 157 → 133, arbitrary values 5 → 4.
 
 ### Phase 4: Feature migration and page restructure (about 4–5 days)
 
@@ -399,12 +450,39 @@ Each workstream below is independent and can run in parallel. In every one, remo
 
 7. **Audit** (`AuditPage`): a filter bar, the kit Table, an expandable JSON diff in a monospace code block, and cursor pagination.
 
+**Status: done.** Every feature page now uses only kit components; `lint:theme` reports 0 default-palette classes and 0 arbitrary values. What was built, and where it differs from the plan above:
+
+- **Estimates list and new estimate:** `PageHeader` with the "New estimate" action; filter bar (Input, Select, "Mine only" Switch); kit Table with `Money` (`label` prop carries TAM/SAM/SOM) and `GradeBadge`; Skeleton rows, EmptyState, ErrorState, "Load more". The composer is a centred Card with a character counter, four example chips and a Confidentiality hint. Enter / Shift+Enter behaviour and accessible names are unchanged.
+- **Estimate detail:** sticky header (breadcrumbs, question as h1, status and confidentiality badges, owner / created / revision, ExportMenu, Cancel through ConfirmDialog). Body follows status:
+  - *Running:* Stepper timeline with per-step detail, elapsed timer, and a Live / Connecting / Reconnecting / Polling badge. `steps.ts` holds the step list.
+  - *Awaiting confirmation:* `CodeConfirmation` on the kit Table (confidence bar plus label, niche Switch, Popover code search, sticky confirm bar).
+  - *Failed / cancelled:* **F2 fixed.** `FailedCallout` maps `error_code` (`errorMessages.ts`) to plain language, shows the code and the failed step's message, links "Start a new estimate", and keeps the step timeline. `error_code` is now on the `Estimate` type.
+  - *Completed:* Tabs held in `?tab=` (overview, calculation, assumptions, sources, activity; an unknown value falls back to overview). Narrative links jump across tabs and focus their target. **Sources tab (new):** `SourceLedger`, built from `collectFactInputs()` over the method tree, one row per fact input, each opening the FactDrawer.
+  - **Deviations:** Overview also has a read-only `KeyAssumptions` table (the assumption editor now lives on its own tab); the narrative shows a tier badge beside fact links (Overview loads the method tree for this); copy changed in a few places ("Report" for "Summary", "Polling" for "Refreshing", "Try again" for "Retry", "No report yet."). The sources ledger fetches each fact separately (N requests, cached and shared with the drawer) and lists only facts in expanded tree nodes.
+- **F5 (heading order):** one h1 per page, sections are h2, result cards h3; MethodTree uses h2/h3/h4. The chart has `accessibilityLayer={false}`, so it is no longer a stray tab stop.
+- **F6 (FactDrawer focus):** focus returns to the figure that opened the drawer after Escape or close.
+- **Exports:** `ExportMenu` is a DropdownMenu with job status rows and an info Callout for a PDF 503.
+- **Published figures:** `PublishedFigureForm` takes optional `open` / `onOpenChange` and renders as a wide Dialog when given them (still inline without). Server 400s still map onto fields.
+- **Sources / Audit:** kit Tables; source health is a dot plus a label; admins get an "Enable {name}" Switch with a ConfirmDialog before disabling; Audit has a filter grid, "Show changes" disclosure with a mono code block, and Pagination.
+- **Tests:** 107 unit tests pass (new: listAndNew, adminPages, codeConfirmation, calcAndFacts, detailPage). `App.test` gets a 10 s lookup timeout, because the first lazy import of the sign-in page is slow on a cold run.
+- **Kit gaps found (for Phase 5):** a Combobox, a Meter / Progress, a chip button variant, `role="alert"` on Field errors, return-focus support in Drawer and Dialog (`onCloseAutoFocus`), a code-chip style, a status-dot primitive, `Switch` accepting `aria-labelledby`, `Stepper` and `EmptyState` accepting `aria-live` / `role`, `KeyValueList` hiding empty rows. The jsdom stubs (ResizeObserver, pointer capture, scrollIntoView) repeated in several test files should move to `tests/setup.ts`.
+- **Not in scope (peer bug list):** F1 (no share field per SAM segment), F3 (`cancelQueries` before `setQueryData`) and F7 (regenerating summary polls forever) are not part of this reform.
+
 ### Phase 5: Enforcement and cleanup (about 0.5 day)
 
 - Enable `--color-*: initial` and the equivalent font reset in `theme.css`.
 - Make `lint:theme` blocking: zero palette classes, hex values, inline styles or arbitrary size values outside `src/theme/`. Add it to CI.
 - Delete dead code: the duplicate `GradeBadge` and `badges.tsx`, the hand-rolled dialogs, and the old `cn.ts`.
 - Document the theme architecture in `docs/architecture.md` §6 and `docs/file_structure.md`, and add a "UI reform" line under Phase 3 in `docs/build_plan.md`.
+
+**Status: done.** What changed:
+
+- **Default palette removed.** `@theme static` now starts with `--color-*: initial;` and `--font-*: initial;`. The built CSS contains no Tailwind palette variables, only the 60 theme tokens, and `transparent` / `current` utilities still work. A page-by-page screenshot comparison before and after showed no visual change.
+- **`lint:theme` is blocking.** All four rules (raw colour, inline style, default palette, arbitrary value) fail the run, with zero hits today. It is part of `npm run lint`, which CI (`.github/workflows/frontend.yml`) already runs, so no workflow change was needed. Checked by adding `bg-blue-700 w-[90vw]` to a file: both rules failed. The escape hatch for a real false positive is `// theme-ignore-line`.
+- **Dead code deleted:** the four re-export shims in `features/estimates/components/` (`badges.tsx`, `StatusBadge.tsx`, `tiers.ts`, `RangeChart.tsx`; nothing imported them). The old hand-rolled dialogs and the duplicate `GradeBadge` were already gone after Phase 4. `components/ui/cn.ts` stays: it was rewritten in place on `clsx` + `tailwind-merge`, so there is no old version to delete.
+- **Tests:** the jsdom stubs (ResizeObserver, pointer capture, `scrollIntoView`) repeated in six test files now live once in `tests/setup.ts`.
+- **Docs:** `docs/architecture.md` §6 (theme row), `docs/file_structure.md` (frontend tree with `theme/`, `components/{ui,data,layout,brand}`, `dev/`), and a "UI reform" note under Phase 3 in `docs/build_plan.md`.
+- **Left for later (kit gaps, none blocking):** a Combobox, a Meter / Progress, a chip button variant, `role="alert"` on Field errors, return-focus support in Drawer and Dialog (`onCloseAutoFocus`), a code-chip style, a status-dot primitive, `Switch` accepting `aria-labelledby`, `Stepper` and `EmptyState` accepting `aria-live` / `role`, and `KeyValueList` hiding empty rows. Add each when a screen needs it.
 
 ### Phase 6: Accessibility and visual QA (about 1.5 days)
 
@@ -416,6 +494,18 @@ This phase meets the Phase 3 gate.
 - Lighthouse accessibility of **90 or more** on login, the estimate list, new estimate, estimate detail and sources.
 - A manual keyboard pass through dialogs, the drawer, tabs, the method tree, the sidebar and menus.
 - Check the contrast table on the styleguide page.
+
+**Status: done.** All e2e specs run against the Vite dev server with the API mocked in the browser (`tests/e2e/fixtures/mockApi.ts`; pass `writable: true` for stateful write calls). `npx playwright test --project=chromium --workers=2` runs 71 tests, all passing. Use 1 or 2 workers: the dev server compiles each lazy route on first hit, and more workers time out.
+
+- **Flows** (`flows.spec.ts`, 10 tests): sign in (including wrong password), create an estimate (checks the `Idempotency-Key` and CSRF headers), confirm codes, edit an assumption (checks `If-Match` and validation), export to Excel, open a fact's source (Escape returns focus to the trigger).
+- **axe** (`axe.spec.ts`, 23 tests): zero violations (WCAG 2.0/2.1 A and AA) on every page, all five estimate tabs, the failed and running states, and the user menu, Export menu, fact drawer, cancel dialogs, mobile nav and collapsed sidebar. The two menu scans disable only `aria-hidden-focus`, because Radix hides the page behind an open modal menu and axe only accepts that when a `role=dialog` is open; those tests assert focus stays inside the menu instead.
+- **Screenshots** (`visual.spec.ts`, 17 tests): baselines for every page at 1440 px, mobile login and list at 390 px, and the styleguide, in `tests/e2e/visual.spec.ts-snapshots/`. **They are `-win32` baselines**; on another OS run once with `--update-snapshots`. CI does not run e2e yet.
+- **Contrast** (`contrast.spec.ts`): all 27 pairs on `/_styleguide` pass.
+- **Keyboard pass** (`keyboard.spec.ts`, 20 tests, automated instead of manual): skip link, sidebar, user and Export menus, tabs (arrows, Home, End), method tree, fact drawer (focus trap, Escape returns focus), cancel dialog, code-search combobox, mobile nav, new-estimate Enter / Shift+Enter. Screen-reader announcements and touch input are not covered.
+- **Bug found and fixed by the keyboard pass:** dialogs and drawers opened from state (not from a Radix Trigger) never returned focus on close, so focus fell to `<body>` (cancel dialog, mobile nav). New `components/ui/useRestoreFocus.ts`, used by Dialog, Drawer and ConfirmDialog through `onCloseAutoFocus`. This closes the "return-focus support" kit gap. FactDrawer's own F6 hook still runs alongside it and can be deleted.
+- **Lighthouse accessibility: 1.00** on login, estimate list, new estimate, estimate detail (overview and sources tab) and sources. Run with the Lighthouse CLI against the production build (`dist`), with the API answered from the recorded mock responses, because the authenticated pages need a session. The gate was 90 or more.
+- **Config:** `tsconfig.node.json` gained the `DOM` lib so the e2e files type-check.
+- **Not covered:** the live SSE stream (the mock sends one heartbeat), a real file download, real server validation, and the PDF 503 path.
 
 ### Phase 7: Readiness for upcoming features (built alongside later build-plan phases)
 

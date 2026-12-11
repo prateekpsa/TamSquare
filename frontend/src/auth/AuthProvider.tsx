@@ -6,6 +6,10 @@ import type { Me } from '../api/types'
 export interface AuthState {
   user: Me | null
   loading: boolean
+  /** The session check failed for a reason other than being signed out (network down, server error). */
+  unreachable: boolean
+  /** Run the session check again after an unreachable result. */
+  retry(): void
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
 }
@@ -16,17 +20,34 @@ const AuthContext = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
+  const [unreachable, setUnreachable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const qc = useQueryClient()
 
   useEffect(() => {
     let alive = true
     apiFetch<Me>('/auth/me')
-      .then((me) => alive && setUser(me))
-      .catch(() => alive && setUser(null))
+      .then((me) => {
+        if (!alive) return
+        setUser(me)
+        setUnreachable(false)
+      })
+      .catch((e: unknown) => {
+        if (!alive) return
+        setUser(null)
+        // 401/403 simply mean "not signed in"; anything else (offline, 5xx) is not the user's fault,
+        // so say so instead of sending them to a login form that cannot work either.
+        setUnreachable(!(e instanceof ApiError && e.status < 500))
+      })
       .finally(() => alive && setLoading(false))
     return () => {
       alive = false
     }
+  }, [attempt])
+
+  const retry = useCallback(() => {
+    setLoading(true)
+    setAttempt((n) => n + 1)
   }, [])
 
   const signIn = useCallback(async (email: string, password: string) => {
@@ -45,7 +66,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [qc])
 
-  const value = useMemo(() => ({ user, loading, signIn, signOut }), [user, loading, signIn, signOut])
+  const value = useMemo(
+    () => ({ user, loading, unreachable, retry, signIn, signOut }),
+    [user, loading, unreachable, retry, signIn, signOut],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

@@ -1,22 +1,34 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Decimal from 'decimal.js'
-import { Dialog } from 'radix-ui'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Pencil } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { getAssumptions } from '../../../api/results'
 import type { Assumption } from '../../../api/types'
+import { Badge, Button, Callout, Card, ConfirmDialog, Dialog, EmptyState, Field, Input, Skeleton, Textarea, cn } from '../../../components/ui'
 import { assumptionsKey, useUpdateAssumption } from '../hooks/useUpdateAssumption'
 import { estimateKey } from '../hooks/useEstimate'
+import { RangeStrip } from './RangeStrip'
+import { formatUnitValue, humanize, trimZeros, unitHint, unitSuffix, type UnitSpec } from './valueFormat'
+
+/** The API also sends the currency of a money assumption. */
+type AssumptionRow = Assumption & { currency?: string | null }
 
 const NUM = /^-?\d+(\.\d+)?$/
 const num = z.string().trim().regex(NUM, 'Enter a number')
+const RATIONALE_MAX = 2000
 
 function makeSchema(unit: string) {
   return z
-    .object({ low: num, base: num, high: num, rationale: z.string().trim().min(10, 'At least 10 characters').max(2000, 'At most 2000 characters') })
+    .object({
+      low: num,
+      base: num,
+      high: num,
+      rationale: z.string().trim().min(10, 'At least 10 characters').max(RATIONALE_MAX, `At most ${RATIONALE_MAX} characters`),
+    })
     .superRefine((v, ctx) => {
       if (![v.low, v.base, v.high].every((s) => NUM.test(s.trim()))) return
       const [lo, ba, hi] = [v.low, v.base, v.high].map((s) => new Decimal(s.trim()))
@@ -31,43 +43,137 @@ function makeSchema(unit: string) {
 }
 type FormValues = z.infer<ReturnType<typeof makeSchema>>
 
-const trim = (s: string) => (s.includes('.') ? s.replace(/\.?0+$/, '') : s)
-
 const errStatus = (e: unknown) => (e as { status?: number } | null)?.status
+const isConflict = (e: unknown) => errStatus(e) === 412 || errStatus(e) === 409
 
-function EditForm({ estimateId, a, onDone, onConflict }: { estimateId: string; a: Assumption; onDone: () => void; onConflict: () => void }) {
+const specOf = (a: AssumptionRow): UnitSpec => ({ unit: a.unit, currency: a.currency })
+
+const ORIGIN: Record<string, string> = { agent: 'Suggested by agent', user: 'Edited by a user', template: 'From template' }
+const originLabel = (o: string) => ORIGIN[o] ?? humanize(o)
+
+/** A number input with its unit shown inside the field: "35 %", "660 USD". */
+function UnitInput({ suffix, className, ...props }: ComponentProps<typeof Input> & { suffix: string }) {
+  return (
+    <div className="relative">
+      <Input inputMode="decimal" autoComplete="off" className={cn(suffix && 'pr-12', className)} {...props} />
+      {suffix && (
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-muted">
+          {suffix}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function EditForm({
+  estimateId,
+  a,
+  onDone,
+  onConflict,
+  onDirtyChange,
+}: {
+  estimateId: string
+  a: AssumptionRow
+  onDone: (saved: boolean) => void
+  onConflict: () => void
+  onDirtyChange: (dirty: boolean) => void
+}) {
   const update = useUpdateAssumption(estimateId)
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const spec = specOf(a)
+  const suffix = unitSuffix(spec)
+  const {
+    register,
+    handleSubmit,
+    setFocus,
+    control,
+    formState: { errors, isDirty },
+  } = useForm<FormValues>({
     resolver: zodResolver(makeSchema(a.unit)),
-    defaultValues: { low: trim(a.range.low), base: trim(a.range.base), high: trim(a.range.high), rationale: a.rationale ?? '' },
+    // Validate once a field is left, then on every change; low/base/high re-check each other.
+    mode: 'onTouched',
+    defaultValues: {
+      low: trimZeros(a.range.low),
+      base: trimZeros(a.range.base),
+      high: trimZeros(a.range.high),
+      rationale: a.rationale ?? '',
+    },
   })
-  const submit = handleSubmit((v) =>
+
+  useEffect(() => setFocus('low'), [setFocus])
+  useEffect(() => {
+    onDirtyChange(isDirty)
+    if (!isDirty) return
+    // The browser's own "leave site?" prompt covers closing the tab or reloading with unsaved edits.
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isDirty, onDirtyChange])
+
+  const submit = handleSubmit((v) => {
     update.mutate(
       { assumption: a, patch: { range: { low: v.low.trim(), base: v.base.trim(), high: v.high.trim() }, rationale: v.rationale.trim() } },
       {
-        onSuccess: () => { toast.success('Assumption updated; results recalculated.'); onDone() },
-        onError: (e) => (errStatus(e) === 412 ? onConflict() : toast.error((e as Error).message || 'Could not save the assumption.')),
+        onSuccess: () => {
+          toast.success(`${a.label} updated. Results recalculated.`)
+          onDone(true)
+        },
+        onError: (e) => {
+          if (isConflict(e)) onConflict()
+        },
       },
-    ),
-  )
+    )
+  })
+
+  const rationale = useWatch({ control, name: 'rationale' }) ?? ''
   const field = (k: 'low' | 'base' | 'high', label: string) => (
-    <div>
-      <label htmlFor={`${a.id}-${k}`} className="block text-xs font-medium">{label}{a.unit === 'percent' ? ' (%)' : ''}</label>
-      <input id={`${a.id}-${k}`} inputMode="decimal" aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `${a.id}-${k}-err` : undefined} className="w-28 rounded border px-2 py-1" {...register(k)} />
-      {errors[k] && <p id={`${a.id}-${k}-err`} className="text-xs text-red-800">{errors[k]?.message}</p>}
-    </div>
+    <Field id={`${a.id}-${k}`} label={label} error={errors[k]?.message} hint={`Now ${formatUnitValue(a.range[k], spec)}`}>
+      <UnitInput suffix={suffix} {...register(k, { deps: ['low', 'base', 'high'] })} />
+    </Field>
   )
+  const saveError = update.isError && !isConflict(update.error) ? update.error : null
   return (
-    <form onSubmit={submit} noValidate className="mt-2 space-y-2 rounded bg-gray-50 p-3">
-      <div className="flex flex-wrap gap-3">{field('low', 'Low')}{field('base', 'Base')}{field('high', 'High')}</div>
+    <form
+      onSubmit={submit}
+      noValidate
+      aria-label={`Editing ${a.label}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !update.isPending) {
+          e.stopPropagation()
+          onDone(false)
+        }
+      }}
+      className="space-y-4 rounded-md bg-surface-muted p-3 sm:p-4"
+    >
       <div>
-        <label htmlFor={`${a.id}-rationale`} className="block text-xs font-medium">Rationale</label>
-        <textarea id={`${a.id}-rationale`} rows={3} aria-invalid={!!errors.rationale} aria-describedby={errors.rationale ? `${a.id}-rationale-err` : undefined} className="w-full rounded border px-2 py-1" {...register('rationale')} />
-        {errors.rationale && <p id={`${a.id}-rationale-err`} className="text-xs text-red-800">{errors.rationale.message}</p>}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {field('low', 'Low')}
+          {field('base', 'Base')}
+          {field('high', 'High')}
+        </div>
+        {unitHint(spec) && <p className="mt-1.5 text-xs text-fg-subtle">{unitHint(spec)} Low must not exceed base, and base must not exceed high.</p>}
       </div>
-      <div className="flex gap-2">
-        <button type="submit" disabled={update.isPending} className="rounded bg-blue-700 px-3 py-1 text-white disabled:opacity-60">{update.isPending ? 'Saving…' : 'Save'}</button>
-        <button type="button" onClick={onDone} className="rounded border px-3 py-1">Cancel</button>
+      <Field
+        id={`${a.id}-rationale`}
+        label="Rationale"
+        hint="Why is this range right? It is kept in the audit trail."
+        error={errors.rationale?.message}
+        aside={`${rationale.length}/${RATIONALE_MAX}`}
+      >
+        <Textarea rows={3} {...register('rationale')} />
+      </Field>
+      {saveError && (
+        <Callout tone="danger" role="alert" title="Could not save this assumption.">
+          {saveError.message || 'Please try again.'}
+        </Callout>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" loading={update.isPending} disabled={!isDirty}>
+          {update.isPending ? 'Saving…' : 'Save'}
+        </Button>
+        <Button variant="secondary" disabled={update.isPending} onClick={() => onDone(false)}>
+          Cancel
+        </Button>
+        <p className="text-xs text-fg-subtle">Saving recalculates the results.</p>
       </div>
     </form>
   )
@@ -75,52 +181,150 @@ function EditForm({ estimateId, a, onDone, onConflict }: { estimateId: string; a
 
 export default function AssumptionEditor({ estimateId, canEdit }: { estimateId: string; canEdit: boolean }) {
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: assumptionsKey(estimateId), queryFn: ({ signal }) => getAssumptions(estimateId, signal) })
+  const q = useQuery({
+    queryKey: assumptionsKey(estimateId),
+    queryFn: async ({ signal }) => (await getAssumptions(estimateId, signal)) ?? [],
+  })
   const [editing, setEditing] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
+  // Unsaved edits: the form reports its dirty state; leaving while dirty asks first.
+  const dirty = useRef(false)
+  const [leaveTo, setLeaveTo] = useState<{ next: string | null } | null>(null)
+  const returnFocusTo = useRef<string | null>(null)
+  const setDirty = useCallback((d: boolean) => {
+    dirty.current = d
+  }, [])
+
+  const go = (next: string | null) => {
+    if (editing && next === null) returnFocusTo.current = editing
+    dirty.current = false
+    setEditing(next)
+  }
+  const request = (next: string | null) => (dirty.current ? setLeaveTo({ next }) : go(next))
+
+  // After the form closes the Edit button is back: put keyboard focus on it.
+  useEffect(() => {
+    if (editing !== null || !returnFocusTo.current) return
+    document.getElementById(`edit-${returnFocusTo.current}`)?.focus()
+    returnFocusTo.current = null
+  }, [editing])
+
   const reload = async () => {
     setConflict(false)
-    setEditing(null)
+    go(null)
     await Promise.all([qc.invalidateQueries({ queryKey: assumptionsKey(estimateId) }), qc.invalidateQueries({ queryKey: estimateKey(estimateId) })])
+    toast.info('Showing the latest values.')
   }
   return (
-    <section aria-labelledby="as-h" className="space-y-2">
-      <h2 id="as-h" className="text-lg font-semibold">Assumptions</h2>
-      {q.isPending ? <p role="status">Loading assumptions…</p> : q.isError ? <p role="alert" className="text-red-800">Could not load assumptions.</p> : !q.data.length ? <p className="text-sm text-gray-700">No assumptions.</p> : (
-        <ul className="space-y-2">
-          {q.data.map((a) => (
-            <li key={a.id} id={`assumption-${a.id}`} tabIndex={-1} className="rounded border bg-white p-3 focus:outline-2 focus:outline-blue-700">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-medium">{a.label}</p>
-                  <p className="text-sm">Low {trim(a.range.low)} · Base {trim(a.range.base)} · High {trim(a.range.high)}{a.unit === 'percent' ? ' %' : ` ${a.unit}`}</p>
-                  {a.rationale && <p className="text-sm text-gray-700">{a.rationale}</p>}
-                  <p className="text-xs text-gray-600">Origin: {a.origin} · version {a.version}</p>
-                </div>
-                {canEdit && editing !== a.id && (
-                  <button type="button" className="rounded border px-2 py-1 text-sm" onClick={() => setEditing(a.id)} aria-label={`Edit ${a.label}`}>Edit</button>
-                )}
-              </div>
-              {editing === a.id && <EditForm estimateId={estimateId} a={a} onDone={() => setEditing(null)} onConflict={() => setConflict(true)} />}
-            </li>
+    <section aria-labelledby="as-h" className="space-y-3">
+      <div className="space-y-1">
+        <h2 id="as-h" className="text-lg">
+          Assumptions
+        </h2>
+        <p className="max-w-prose text-sm text-fg-muted">
+          The judgement calls behind the numbers. {canEdit ? 'Edit a range to recalculate the results.' : 'Only the estimate owner or an admin can change them.'}
+        </p>
+      </div>
+      {q.isPending ? (
+        <div role="status" className="space-y-3">
+          <span className="sr-only">Loading assumptions…</span>
+          {[0, 1].map((i) => (
+            <div key={i} aria-hidden className="space-y-3 rounded-lg border border-border bg-surface p-4">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-12 w-full max-w-md" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
           ))}
+        </div>
+      ) : q.isError ? (
+        <Callout
+          tone="danger"
+          role="alert"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => q.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          Could not load assumptions.
+        </Callout>
+      ) : !q.data.length ? (
+        <EmptyState title="No assumptions" description="This estimate was calculated without any adjustable assumptions." />
+      ) : (
+        <ul className="space-y-3">
+          {q.data.map((raw) => {
+            const a = raw as AssumptionRow
+            const spec = specOf(a)
+            const isEditing = editing === a.id
+            const sources = a.supporting_fact_ids?.length ?? 0
+            return (
+              <li key={a.id} id={`assumption-${a.id}`} tabIndex={-1} className="rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-focus">
+                <Card
+                  titleAs="h3"
+                  title={a.label}
+                  actions={
+                    canEdit && !isEditing ? (
+                      <Button id={`edit-${a.id}`} variant="secondary" size="sm" onClick={() => request(a.id)} aria-label={`Edit ${a.label}`}>
+                        <Pencil aria-hidden />
+                        Edit
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  {isEditing ? (
+                    <EditForm
+                      key={a.id}
+                      estimateId={estimateId}
+                      a={a}
+                      onDone={(saved) => (saved ? go(null) : request(null))}
+                      onConflict={() => setConflict(true)}
+                      onDirtyChange={setDirty}
+                    />
+                  ) : (
+                    <>
+                      <RangeStrip range={a.range} format={(v) => formatUnitValue(v, spec)} variant="tiles" className="max-w-lg" />
+                      {a.rationale && <p className="mt-3 text-sm text-fg-muted">{a.rationale}</p>}
+                      <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+                        <Badge tone={a.origin === 'user' ? 'info' : 'neutral'}>{originLabel(a.origin)}</Badge>
+                        <Badge title="Every edit creates a new version">Version {a.version}</Badge>
+                        {sources > 0 && <span>Backed by {sources} {sources === 1 ? 'source' : 'sources'}</span>}
+                      </p>
+                    </>
+                  )}
+                </Card>
+              </li>
+            )
+          })}
         </ul>
       )}
-      <Dialog.Root open={conflict} onOpenChange={setConflict}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-black/40" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 w-[90vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-5 shadow-lg">
-            <Dialog.Title className="text-lg font-semibold">This assumption changed</Dialog.Title>
-            <Dialog.Description className="mt-2 text-sm text-gray-700">
-              Someone else saved a newer version while you were editing. Reload to see the latest values, then apply your change again.
-            </Dialog.Description>
-            <div className="mt-4 flex justify-end gap-2">
-              <Dialog.Close className="rounded border px-3 py-1">Close</Dialog.Close>
-              <button type="button" className="rounded bg-blue-700 px-3 py-1 text-white" onClick={reload}>Reload</button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Dialog
+        open={conflict}
+        onOpenChange={setConflict}
+        title="This assumption changed"
+        description="Someone else saved a newer version while you were editing. Reload to see the latest values, then apply your change again."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConflict(false)}>
+              Keep editing
+            </Button>
+            <Button onClick={reload}>Reload</Button>
+          </>
+        }
+      />
+      <ConfirmDialog
+        open={leaveTo !== null}
+        onOpenChange={(o) => !o && setLeaveTo(null)}
+        title="Discard your changes?"
+        description="You have edits to this assumption that are not saved. If you leave now they will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onConfirm={() => {
+          const next = leaveTo?.next ?? null
+          setLeaveTo(null)
+          go(next)
+        }}
+      />
     </section>
   )
 }

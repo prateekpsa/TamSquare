@@ -54,7 +54,9 @@ class MarketSpec(_Strict):
     value_basis: ValueBasis = "annual_revenue"
     sam_segments: list[SamSegmentSpec] = Field(default_factory=list, max_length=10)
     som: SomSpec = Field(default_factory=SomSpec)
-    # Plain-language search terms for code mapping (not shown to users).
+    # Plain-language search terms for code mapping (not shown to users). Each is prefixed
+    # "buyer:" (industry of the buyers) or "seller:" (industry that makes, sells or installs the
+    # product); an unprefixed term is searched for both.
     search_terms: list[str] = Field(default_factory=list, max_length=10)
 
     @field_validator("geographies")
@@ -88,7 +90,17 @@ class CodeChoice(_Strict):
     system: str = Field(max_length=40)
     code: str = Field(max_length=20)
     confidence: Decimal = Field(ge=0, le=1)
-    is_niche: bool  # True: the code is broader than the market, so a niche share is needed
+    # Business markets: "buyer" = the industry of the customers (their establishment counts and
+    # revenues size the market from the demand side); "seller" = the industry that makes, sells
+    # or installs the product (its revenue sizes it from the supply side). Consumer markets only
+    # have sellers. None (older replies) falls back to is_niche.
+    role: Literal["buyer", "seller"] | None = None
+    # True: the code is broader than the market, so a niche share is needed. For a business
+    # market the stored flag follows the role (buyer: false, seller: true).
+    is_niche: bool = False
+    # Seller codes only: the product is this industry's main output (tractors in "manufacture
+    # of tractors"), so the product is most of the industry's revenue rather than a slice.
+    principal_output: bool = False
     reason: str = Field(default="", max_length=500)
 
 

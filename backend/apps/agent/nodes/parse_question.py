@@ -1,4 +1,4 @@
-"""Node 1: question → MarketSpec (parse_question.v1)."""
+"""Node 1: question → MarketSpec (parse_question.v2)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from apps.agent.nodes.common import NodeFailure, StepOutput, llm
 from apps.agent.state import AgentState
 from apps.estimates.models import Estimate, EstimateStatus
 
-PROMPT_ID = "parse_question.v1"
+PROMPT_ID = "parse_question.v2"
 
 
 def _norm(text: str) -> str:

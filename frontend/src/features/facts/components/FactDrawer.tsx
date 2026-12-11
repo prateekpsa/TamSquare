@@ -1,20 +1,89 @@
 import { useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+import { Download } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { factSnapshotUrl, getFact } from '../../../api/facts'
+import type { Fact } from '../../../api/types'
 import { usePermissions } from '../../../auth/usePermissions'
+import { KeyValueList, TierBadge, tierExplanation, type KeyValueItem } from '../../../components/data'
+import { buttonClass, Button, Callout, Drawer, Skeleton } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
-import { TierBadge } from '../../estimates/components/badges'
-import { tierExplanation } from '../../estimates/components/tiers'
+import { formatDay, formatPlain, formatUnitValue } from '../../estimates/components/valueFormat'
+import { CopyButton } from './CopyButton'
 
-const Row = ({ label, children }: { label: string; children: ReactNode }) =>
-  children ? (
-    <div className="py-1">
-      <dt className="text-xs font-medium uppercase text-gray-600">{label}</dt>
-      <dd className="text-sm text-gray-900">{children}</dd>
-    </div>
-  ) : null
+const isEmpty = (v: ReactNode) => v === null || v === undefined || v === false || v === ''
+
+function factItems(f: Fact): KeyValueItem[] {
+  const items: KeyValueItem[] = [
+    {
+      label: 'Value',
+      value: (
+        <span data-numeric title={`${formatPlain(f.value, 6)}${f.currency ? ` ${f.currency}` : ''}`} className="text-base font-semibold">
+          {formatUnitValue(f.value, { unit: f.unit, currency: f.currency })}
+        </span>
+      ),
+    },
+    { label: 'Period', value: f.period?.label },
+    { label: 'Geography', value: f.geography },
+    {
+      label: 'Reliability',
+      value: (
+        <span className="flex flex-wrap items-center gap-2">
+          <TierBadge tier={f.tier} />
+          <span aria-hidden>{tierExplanation(f.tier)}</span>
+        </span>
+      ),
+    },
+    { label: 'Source', value: f.source?.name },
+    { label: 'Publisher', value: f.source?.publisher },
+    { label: 'Licence', value: f.source?.licence_name },
+    { label: 'Attribution', value: f.source?.attribution_text },
+    { label: 'Dataset', value: f.dataset ? `${f.dataset.title}${f.series_id ? ` (series ${f.series_id})` : ''}` : null },
+    { label: 'Industry', value: f.industry_code ? `${f.industry_code.code} ${f.industry_code.title}` : null },
+    {
+      label: 'Extraction',
+      value: f.extraction ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <span>{f.extraction.method.replace(/_/g, ' ')}</span>
+          {f.extraction.path && <code className="rounded-sm bg-surface-muted px-1.5 font-mono text-xs">{f.extraction.path}</code>}
+          {f.extraction.page_ref && <span>{f.extraction.page_ref}</span>}
+        </span>
+      ) : null,
+    },
+    { label: 'Released', value: formatDay(f.release_date, '') },
+    { label: 'Retrieved', value: f.retrieved_at ? formatDate(f.retrieved_at) : null },
+    {
+      label: 'Link',
+      value:
+        f.source_url && /^https?:\/\//i.test(f.source_url) ? (
+          <span className="flex items-start gap-1">
+            <a
+              href={f.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={f.source_url}
+              className="min-w-0 break-all text-link underline underline-offset-2 hover:text-link-hover"
+            >
+              {f.source_url}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            <CopyButton text={f.source_url} label="Copy link" />
+          </span>
+        ) : null,
+    },
+    {
+      label: 'Fact ID',
+      value: (
+        <span className="flex items-center gap-1">
+          <code className="min-w-0 truncate font-mono text-xs" title={f.id}>
+            {f.id}
+          </code>
+          <CopyButton text={f.id} label="Copy fact ID" />
+        </span>
+      ),
+    },
+  ]
+  return items.filter((it) => !isEmpty(it.value))
+}
 
 export default function FactDrawer({ factId, onClose }: { factId: string | null; onClose: () => void }) {
   const { isAdmin, roles } = usePermissions()
@@ -26,60 +95,68 @@ export default function FactDrawer({ factId, onClose }: { factId: string | null;
   })
   const f = q.data
   return (
-    <Dialog.Root open={!!factId} onOpenChange={(o) => !o && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/30" />
-        <Dialog.Content className="fixed inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl">
-          <div className="flex items-start justify-between gap-2">
-            <Dialog.Title className="text-lg font-semibold">{f?.label ?? 'Source details'}</Dialog.Title>
-            <Dialog.Close aria-label="Close" className="rounded p-1 hover:bg-gray-100"><X aria-hidden className="h-5 w-5" /></Dialog.Close>
-          </div>
-          <Dialog.Description className="sr-only">Provenance of this figure</Dialog.Description>
-          {q.isPending ? (
-            <p role="status" className="mt-4">Loading…</p>
-          ) : q.isError || !f ? (
-            <p role="alert" className="mt-4 text-red-800">Could not load this source.</p>
-          ) : (
-            <dl className="mt-3 divide-y">
-              <Row label="Value">{f.value}{f.unit ? ` ${f.currency ?? f.unit}` : ''}</Row>
-              <Row label="Reliability">
-                <span className="flex items-center gap-2"><TierBadge tier={f.tier} /><span>{tierExplanation(f.tier)}</span></span>
-              </Row>
-              <Row label="Source">{f.source?.name}</Row>
-              <Row label="Publisher">{f.source?.publisher}</Row>
-              <Row label="Licence">{f.source?.licence_name}</Row>
-              <Row label="Attribution">{f.source?.attribution_text}</Row>
-              <Row label="Dataset">{f.dataset?.title}{f.series_id ? ` (series ${f.series_id})` : ''}</Row>
-              <Row label="Period">{f.period?.label}</Row>
-              <Row label="Geography">{f.geography}</Row>
-              <Row label="Industry">{f.industry_code ? `${f.industry_code.code} ${f.industry_code.title}` : null}</Row>
-              <Row label="Extraction">
-                {f.extraction ? (
-                  <>
-                    <span>{f.extraction.method.replace(/_/g, ' ')}</span>
-                    {f.extraction.path && <code className="ml-2 text-xs">{f.extraction.path}</code>}
-                    {f.extraction.page_ref && <span className="ml-2">{f.extraction.page_ref}</span>}
-                    {f.extraction.quote && <blockquote className="mt-1 border-l-2 pl-2 italic">“{f.extraction.quote}”</blockquote>}
-                  </>
-                ) : null}
-              </Row>
-              <Row label="Released">{f.release_date ? formatDate(f.release_date) : null}</Row>
-              <Row label="Retrieved">{f.retrieved_at ? formatDate(f.retrieved_at) : null}</Row>
-              <Row label="Link">
-                {f.source_url && /^https?:\/\//i.test(f.source_url) ? (
-                  <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="break-all text-blue-800 underline">{f.source_url}</a>
-                ) : null}
-              </Row>
-              {canSnapshot && f.snapshot && (
-                <Row label="Raw snapshot">
-                  <a href={factSnapshotUrl(f.id)} className="text-blue-800 underline">Download snapshot</a>
-                  <span className="ml-2 break-all text-xs text-gray-600">SHA-256 {f.snapshot.content_sha256}</span>
-                </Row>
-              )}
-            </dl>
+    <Drawer
+      open={!!factId}
+      onOpenChange={(o) => !o && onClose()}
+      title={f?.label ?? 'Source details'}
+      description="Provenance of this figure"
+    >
+      {q.isPending ? (
+        <div role="status" className="space-y-3">
+          <span className="sr-only">Loading…</span>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className={i % 2 ? 'h-4 w-2/3' : 'h-4 w-full'} />
+          ))}
+        </div>
+      ) : q.isError || !f ? (
+        <Callout
+          tone="danger"
+          role="alert"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void q.refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          Could not load this source.
+        </Callout>
+      ) : (
+        <div className="space-y-5">
+          <KeyValueList items={factItems(f)} />
+          {f.extraction?.quote && (
+            <section aria-labelledby="fact-quote-h" className="space-y-2">
+              <h3 id="fact-quote-h" className="text-sm">
+                Extracted evidence
+              </h3>
+              <blockquote className="border-l-4 border-border-strong pl-3 text-sm text-fg">“{f.extraction.quote}”</blockquote>
+            </section>
           )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          {canSnapshot && f.snapshot && (
+            <section aria-labelledby="fact-snap-h" className="space-y-2">
+              <h3 id="fact-snap-h" className="text-sm">
+                Raw snapshot
+              </h3>
+              <p className="text-xs text-fg-muted">
+                The file as retrieved{f.snapshot.retrieved_at ? ` on ${formatDate(f.snapshot.retrieved_at)}` : ''}. The fingerprint proves it has not changed since.
+              </p>
+              <a href={factSnapshotUrl(f.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+                <Download aria-hidden />
+                Download snapshot
+              </a>
+              <p className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
+                <span className="shrink-0">SHA-256</span>
+                <code title={f.snapshot.content_sha256} className="min-w-0 truncate font-mono text-fg">
+                  {f.snapshot.content_sha256}
+                </code>
+                <CopyButton text={f.snapshot.content_sha256} label="Copy SHA-256" />
+              </p>
+            </section>
+          )}
+          {!canSnapshot && f.snapshot && (
+            <p className="text-xs text-fg-subtle">The raw snapshot is available to analysts and administrators.</p>
+          )}
+        </div>
+      )}
+    </Drawer>
   )
 }

@@ -1,4 +1,4 @@
-"""Node 7: assumptions for every gap (propose_assumptions.v1).
+"""Node 7: assumptions for every gap (propose_assumptions.v2).
 
 The slots come from nodes/binding.py (deterministic); the LLM only fills values, ranges and
 rationale. Each slot shows the official value it multiplies and the implied result formula
@@ -12,6 +12,7 @@ their code mappings; SAM segment and SOM shares are attached to SamSegment / Som
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
@@ -25,7 +26,7 @@ from apps.estimates.models import CodeMapping, Estimate, SamSegment, SomSetting
 from apps.ledger.models import AssumptionOrigin, Fact
 from apps.ledger.services import create_assumption
 
-PROMPT_ID = "propose_assumptions.v1"
+PROMPT_ID = "propose_assumptions.v2"
 
 
 def _sam_som_slots(spec: MarketSpec) -> dict[str, dict[str, Any]]:
@@ -90,7 +91,8 @@ def _fact_context(
 
 
 MINIMAL_SLOT_FIELDS = (
-    "key", "label", "unit", "currency", "geography", "applies_to", "implied_value", "max_percent"
+    "key", "label", "unit", "currency", "geography", "applies_to", "implied_value", "max_percent",
+    "min_percent",
 )  # fmt: skip
 
 
@@ -116,7 +118,42 @@ def _check(proposal: AssumptionProposal, slot: dict[str, Any] | None) -> str | N
             f"share out of bounds: high {proposal.high.normalize():f}% exceeds the "
             f"{bound}% maximum for this kind of share ({slot['label'][:120]})"
         )
+    floor = slot.get("min_percent")
+    if slot["unit"] == "percent" and floor is not None and proposal.base < floor:
+        return (
+            f"share too low: base {proposal.base.normalize():f}% is under the {floor}% minimum "
+            f"for a product that is the main output of the industry ({slot['label'][:120]})"
+        )
     return None
+
+
+UNANCHORED_MIN_SPREAD = Decimal(2)  # high / low of an assumption no gathered fact supports
+
+
+def widen_unanchored(
+    p: AssumptionProposal, slot: dict[str, Any] | None, anchored: bool
+) -> AssumptionProposal:
+    """An assumption with no supporting fact is a guess: its range must say so. When high / low
+    is under 2×, low and high are moved out symmetrically (in ratio) around the base, within the
+    slot's bounds, and the rationale records it. Shares are not widened past 0–100 or the
+    slot's own bounds."""
+    if anchored or p.low <= 0 or p.high / p.low >= UNANCHORED_MIN_SPREAD:
+        return p
+    factor = UNANCHORED_MIN_SPREAD.sqrt()
+    low, high = min(p.low, p.base / factor), max(p.high, p.base * factor)
+    if p.unit == "percent":
+        ceiling = Decimal((slot or {}).get("max_percent") or 100)
+        floor = Decimal((slot or {}).get("min_percent") or 0)
+        high = max(p.high, min(high, ceiling))
+        low = min(p.low, max(low, floor))
+    note = " Range widened (to at least 2× from low to high) because no gathered fact supports it."
+    return p.model_copy(
+        update={
+            "low": low.quantize(Decimal("0.0001")),
+            "high": high.quantize(Decimal("0.0001")),
+            "rationale": (p.rationale + note)[:2000],
+        }
+    )
 
 
 def _screen(
@@ -142,7 +179,11 @@ def _screen(
 def run(estimate: Estimate, state: AgentState) -> StepOutput:
     spec = market_spec(state)
     selection = binding.select(
-        spec, state.get("method_plan", []), state.get("facts", []), state.get("mappings", [])
+        spec,
+        state.get("method_plan", []),
+        state.get("facts", []),
+        state.get("mappings", []),
+        principal=(estimate.spec or {}).get("principal_codes") or [],
     )
     slots = {**selection.slots, **_sam_som_slots(spec)}
     existing = {a.key: a for a in estimate.assumptions.all()}
@@ -234,6 +275,7 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
         for p in accepted.values():
             ids = [i for i in p.supporting_fact_ids if i in run_fact_ids]
             dropped_ids += [i for i in p.supporting_fact_ids if i not in run_fact_ids]
+            p = widen_unanchored(p, slots.get(p.key), bool(ids))
             existing[p.key] = create_assumption(
                 estimate=estimate,
                 key=p.key,

@@ -5,6 +5,8 @@ export type RevisionResults = { revision: number; results: EstimateResult[] }
 export type AssumptionUpdate = RevisionResults & { assumption: Assumption }
 export type AssumptionPatch = { range: Range; rationale: string }
 export type { SamSegment }
+/** Body of one SAM segment. Without `share` the server keeps any share the segment already has. */
+export type SamSegmentInput = SamSegment & { share?: Range; rationale?: string }
 export type SomSettings = {
   horizon_years: number
   share: Range
@@ -49,7 +51,7 @@ export const patchAssumption = (
     ifMatch: String(version),
   })
 
-export const putSamSegments = (id: string, segments: SamSegment[]) =>
+export const putSamSegments = (id: string, segments: SamSegmentInput[]) =>
   apiFetch<RevisionResults>(`${base(id)}/sam-segments`, { method: 'PUT', body: { segments } })
 
 export const putSomSettings = (id: string, settings: SomSettings) =>

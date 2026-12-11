@@ -50,3 +50,12 @@ export function formatPercent(value: string, dp = 1, isFraction = true): string 
   if (!d) return '—'
   return `${trimZeros((isFraction ? d.mul(100) : d).toFixed(dp, Decimal.ROUND_HALF_UP))}%`
 }
+
+/** Where `value` sits between `low` and `high`, 0 to 1 (clamped); 0.5 when the range has no width. For drawing only. */
+export function positionInRange(value: string, low: string, high: string): number {
+  const v = toDecimal(value)
+  const lo = toDecimal(low)
+  const hi = toDecimal(high)
+  if (!v || !lo || !hi || hi.lte(lo)) return 0.5
+  return Math.min(1, Math.max(0, v.sub(lo).div(hi.sub(lo)).toNumber()))
+}

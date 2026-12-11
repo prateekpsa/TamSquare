@@ -16,14 +16,17 @@ A method is kept only when every geography has the facts it needs (the calculati
 requires methods to cover the same geographies).
 
 Industry roles (business markets): a confirmed code that matches the market (is_niche false)
-is read as the BUYER industry, a broader one (is_niche true) as the SELLER industry.
+is read as the BUYER industry, a broader one (is_niche true) as the SELLER industry (map_codes
+sets the flag from the role the model gave each code).
 - bottom_up counts buyers: the buyer industry's establishments, or, when no buyer-industry
   code is confirmed (buyers span every industry, e.g. "IT support for SMBs"), the official
   count of all businesses (NAICS 00). Seller-industry establishments are never buyers;
 - top_down multiplies the buyer industry's revenue (households' consumption for consumer
   markets) by the share of it spent on the product (buyer_spend_share_<geo>);
 - supply_side multiplies the seller industry's revenue by the share of that whole industry
-  made up by this product (vertical_share_<geo>), or company revenues from filings;
+  made up by this product (vertical_share_<geo>), or company revenues from filings. When the
+  product is the main output of the seller industry (spec["principal_codes"]), that share is
+  bounded below as well as above;
 - trade_flow is for physical goods only: a goods-producing industry code (agriculture,
   mining, manufacturing) for production and HS-coded Comtrade imports or exports.
 Each slot carries the value it multiplies (applies_to), the implied result (implied_value)
@@ -39,6 +42,7 @@ from decimal import Decimal
 from typing import Any
 
 from apps.agent.llm.schemas import MarketSpec
+from apps.agent.nodes import published_year
 from apps.agent.nodes.common import geo_key
 from apps.agent.state import FactRef, MappingState, PlannedMethodState
 from apps.ledger.models import Fact, FactStatus
@@ -95,6 +99,9 @@ Rank = Callable[[Fact], int | None]
 # buyers' revenue, of a whole seller industry, or of all household spending.
 MAX_BUYER_SPEND_SHARE = 10
 MAX_VERTICAL_SHARE = 10
+# When the product is the main output of the seller industry (tractors in "manufacture of
+# tractors"), it is most of that industry's revenue, not a slice of it.
+MIN_PRINCIPAL_SHARE = 25
 MAX_HOUSEHOLD_SPEND_SHARE = 10
 
 HS_SYSTEM = "hs_2022"
@@ -274,8 +281,15 @@ def _labels(facts: Iterable[Fact]) -> str:
 
 
 class _Builder:
-    def __init__(self, spec: MarketSpec, pool: _Pool, mappings: list[MappingState]) -> None:
+    def __init__(
+        self,
+        spec: MarketSpec,
+        pool: _Pool,
+        mappings: list[MappingState],
+        principal: frozenset[str] = frozenset(),
+    ) -> None:
         self.spec = spec
+        self.principal = principal
         self.pool = pool
         self.mappings = mappings
         self.selection = Selection()
@@ -331,7 +345,16 @@ class _Builder:
         """Codes of the buyers' industry (business markets): those matching the market."""
         if self.spec.buyer_type == "b2c":
             return []
-        return [m for m in self._mappings(geography) if not m["is_niche"]]
+        rows = self._mappings(geography)
+        sellers = [m["code"] for m in rows if m["is_niche"]]
+        # A code that is, or nests with, a seller-industry code is the sellers' own industry:
+        # counting those establishments as customers would make the market absurdly small.
+        return [
+            m
+            for m in rows
+            if not m["is_niche"]
+            and not any(m["code"].startswith(c) or c.startswith(m["code"]) for c in sellers)
+        ]
 
     def _seller_mappings(self, geography: str) -> list[MappingState]:
         """Codes of the sellers' industry: the broader (niche) codes of a business market;
@@ -352,6 +375,7 @@ class _Builder:
         applies_to: str | None = None,
         implied_value: str | None = None,
         max_percent: int | None = None,
+        min_percent: int | None = None,
     ) -> dict[str, Any]:
         description: dict[str, Any] = {
             "key": key,
@@ -367,6 +391,8 @@ class _Builder:
             description["implied_value"] = implied_value[:300]
         if max_percent is not None:
             description["max_percent"] = max_percent
+        if min_percent is not None:
+            description["min_percent"] = min_percent
         self.selection.slots.setdefault(key, description)
         return {"key": key, "role": role, "required": required}
 
@@ -537,9 +563,16 @@ class _Builder:
         if chosen:
             suppliers = [f for f, _ in chosen]
             titles = ", ".join(m["title"] for _, m in chosen)
+            min_percent = None
+            principal = self.spec.buyer_type != "b2c" and all(
+                f"{geography}:{m['code']}" in self.principal for _, m in chosen
+            )
             if self.spec.buyer_type == "b2c":
                 key, max_percent = f"seller_product_share_{g}", None
                 label = f"Share of {geography} {titles[:120]} revenue from {product}"
+            elif principal:
+                key, max_percent, min_percent = f"vertical_share_{g}", 100, MIN_PRINCIPAL_SHARE
+                label = f"Share of all {geography} {titles[:120]} revenue made up by {product}"
             else:
                 key, max_percent = f"vertical_share_{g}", MAX_VERTICAL_SHARE
                 label = f"Share of all {geography} {titles[:120]} revenue made up by {product}"
@@ -547,6 +580,11 @@ class _Builder:
                 f"Share of the whole seller industry's revenue that comes from "
                 f"{self.spec.product}: {_labels(suppliers)}."
             )
+            if principal:
+                purpose += (
+                    f" {self.spec.product} is the main output of this industry, so it is most "
+                    f"of the industry's revenue (not a small slice)."
+                )
         else:
             suppliers = [
                 f
@@ -572,6 +610,7 @@ class _Builder:
             applies_to=" + ".join(_magnitude(f) for f in suppliers),
             implied_value=f"TAM = {_total(suppliers)} × {key} / 100",
             max_percent=max_percent,
+            min_percent=min_percent,
         )
         return {"facts": {"supplier_revenue": [str(f.pk) for f in suppliers]}, "slots": [slot]}
 
@@ -625,29 +664,48 @@ class _Builder:
         return {"facts": facts, "slots": [slot]}
 
     def published(self, geography: str) -> dict[str, Any] | str:
-        items = [
-            (r, f)
-            for r, f in self.pool.items(geography, "market_size")
-            if f.unit == "money" and f.currency in self.currencies
-        ]
-        ranked = sorted(
-            (f for _, f in items),
-            key=lambda f: (TIER_RANK.get(f.tier, 9), -f.period_end.toordinal(), str(f.pk)),
-        )
-        if not ranked:
+        """A published market size for the TARGET year: a figure for another year is brought to
+        it with the report's stated growth rate (a traced step), see published_year."""
+        items = [f for _, f in self.pool.items(geography, "market_size")]
+        figures = [f for f in items if f.unit == "money" and f.currency in self.currencies]
+        growth = [f for f in items if published_year.is_growth_fact(f)]
+        if not figures:
             return f"no published market size in {self.spec.currency} for {geography}"
-        fact = ranked[0]
+        target = self.spec.target_year
+        choices, reasons = published_year.choose(figures, growth, target)
+        if not choices:
+            return f"no published market size usable for {target} in {geography}: " + "; ".join(
+                reasons[:3]
+            )
+        choice = choices[0]
+        fact = choice.fact
+        g = geo_key(geography)
+        year = fact.period_end.year
         slot = self.slot(
-            f"scope_adjustment_{geo_key(geography)}",
+            f"scope_adjustment_{g}",
             "scope_adjustment",
             label=f"Share of the published market figure that matches this market, {geography}",
             unit="percent",
             purpose=f"Scope match between {self.spec.product} and the published figure: "
-            f"{fact.label[:200]} (tier {fact.tier}).",
+            f"{fact.label[:200]} (tier {choice.tier}, figure for {year}"
+            + (f", brought to {target} with the report's growth rate" if choice.adjusted else "")
+            + (f"; {choice.note}" if choice.gap and not choice.adjusted else "")
+            + "). Judge only the scope (product, buyers, geography), not the year.",
             required=True,  # a published figure rarely has exactly this scope
             geography=geography,
+            applies_to=_magnitude(fact),
         )
-        return {"facts": {"published_value": [str(fact.pk)]}, "slots": [slot]}
+        draft: dict[str, Any] = {"facts": {"published_value": [str(fact.pk)]}, "slots": [slot]}
+        if choice.adjusted and choice.growth is not None:
+            draft["adjust"] = {
+                "fact": str(fact.pk),
+                "growth": str(choice.growth.pk),
+                "years": choice.years,
+                "years_key": f"year_offset_{g}",
+                "figure_year": year,
+                "target_year": target,
+            }
+        return draft
 
 
 def select(
@@ -655,8 +713,10 @@ def select(
     plan: list[PlannedMethodState],
     facts: list[FactRef],
     mappings: list[MappingState],
+    principal: Iterable[str] = (),
 ) -> Selection:
-    builder = _Builder(spec, _Pool(facts), mappings)
+    """principal: "<geography>:<code>" of seller codes that are the product's own industry."""
+    builder = _Builder(spec, _Pool(facts), mappings, frozenset(principal))
     selection = builder.selection
     for planned in plan:
         build = getattr(builder, planned["method"], None)

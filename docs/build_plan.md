@@ -235,9 +235,9 @@ Status (10 Dec 2026):
 | 7. Assumption editor, SAM/SOM settings | ✅ If-Match, 412 conflict dialog, instant recalculation |
 | 8. Exports menu, published-figure form, sources, audit | ✅ (no templates admin page: templates not built) |
 | 9. Exports backend | 🟡 Excel (with hyperlinked Sources sheet) and lineage JSON done; PDF needs the GTK runtime for WeasyPrint (returns 503 until installed) |
-| 10. Accessibility | 🟡 Built in (labels, focus in dialogs/drawers); not yet audited with Lighthouse |
+| 10. Accessibility | ✅ axe: 0 violations on all pages and overlays; Lighthouse accessibility 1.00 on login, list, new estimate, detail and sources (run on the production build with a mocked API); keyboard pass automated (20 tests) |
 
-Tests: ✅ Vitest 23 passing (forms, protected routes, API client, narrative sanitising, assumption conflicts); ✅ exports backend 6 passing; ⬜ Playwright end-to-end not written.
+Tests: ✅ Vitest 23 passing (forms, protected routes, API client, narrative sanitising, assumption conflicts); ✅ exports backend 6 passing; ✅ Playwright end-to-end (71 tests, API mocked in the browser): the six flows, axe, screenshots, contrast and keyboard. Not yet run against the real backend.
 
 Gate: ⬜ not yet attempted (needs API, worker and web app run together in a browser).
 

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Theme guard: visual values may only live in src/theme/ (frontend/uiux_reform.md §4.5).
 //
-//   npm run lint:theme              blocking rules fail; report-only rules print counts
-//   npm run lint:theme -- --strict  every rule blocks (the Phase 5 default)
-//   npm run lint:theme -- --verbose list every report-only hit as file:line
+//   npm run lint:theme              every rule blocks (runs in `npm run lint`, so in CI)
+//   npm run lint:theme -- --verbose also print each report-only hit as file:line (none today)
 //
 // Escape hatch for a real false positive: end the line with `// theme-ignore-line`.
 
@@ -21,7 +20,7 @@ const PALETTE =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 const COLOR_UTILS = 'bg|text|border|border-[trblxy]|ring|ring-offset|fill|stroke|divide|outline|decoration|accent|caret|placeholder|shadow|from|via|to'
 
-/** level: 'error' blocks now; 'report' prints a count until Phase 5 makes it blocking. */
+/** level: 'error' blocks. 'report' only prints a count; use it to introduce a new rule gradually. */
 const RULES = [
   {
     id: 'raw-colour',
@@ -37,13 +36,13 @@ const RULES = [
   },
   {
     id: 'default-palette',
-    level: 'report',
+    level: 'error',
     help: 'Tailwind default palette class. Use a semantic token (text-fg-muted, bg-surface, border-border, …).',
     re: new RegExp(`(?<![\\w-])(?:${COLOR_UTILS})-(?:(?:${PALETTE})-\\d{2,3}|white|black)(?:\\/\\d{1,3})?(?![\\w-])`, 'g'),
   },
   {
     id: 'arbitrary-value',
-    level: 'report',
+    level: 'error',
     help: 'Arbitrary value class. Add a token to theme.css (e.g. max-w-dialog) and use that.',
     // `w-[90vw]` but not variants such as `data-[state=open]:` (followed by a colon).
     re: /(?<![\w-])(?:[a-z]+-)+\[[^\]\s]+\](?!:)/g,
@@ -63,7 +62,7 @@ function* walk(dir) {
 }
 
 const args = new Set(process.argv.slice(2))
-const strict = args.has('--strict')
+const strict = args.has('--strict') // kept for old scripts; every rule already blocks
 const verbose = args.has('--verbose')
 
 const hits = new Map(RULES.map((r) => [r.id, []]))
@@ -98,4 +97,4 @@ if (failed) {
   console.error('\ncheck-theme: visual values belong in src/theme/theme.css.')
   process.exit(1)
 }
-console.log('\ncheck-theme: passed' + (strict ? ' (strict).' : '. Report-only rules become blocking in Phase 5.'))
+console.log('\ncheck-theme: passed.')

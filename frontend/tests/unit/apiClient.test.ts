@@ -64,7 +64,7 @@ describe('apiFetch', () => {
     vi.stubGlobal('location', { ...window.location, pathname: '/estimates/1', search: '', assign })
     mockFetch(() => json(401, { error: { code: 'not_authenticated', message: 'Expired' } }))
     await expect(apiFetch('/estimates/1')).rejects.toBeInstanceOf(ApiError)
-    expect(assign).toHaveBeenCalledWith('/login?next=%2Festimates%2F1')
+    expect(assign).toHaveBeenCalledWith('/login?next=%2Festimates%2F1&reason=expired')
   })
 
   it('parses the error envelope into ApiError', async () => {

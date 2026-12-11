@@ -360,8 +360,11 @@ MONEY_FORMULAS = sorted(
 )
 
 
-def _ranges(draw: Callable[..., Any], unit: frozenset[str]) -> Range:
+def _ranges(draw: Callable[..., Any], unit: frozenset[str], role: str = "") -> Range:
     top = 100 if unit == PERCENT else 10**6
+    if role == "years":  # a whole number of years (growth_adjust.v1)
+        years = sorted(draw(st.lists(st.integers(-10, 10), min_size=3, max_size=3)))
+        return Range(D(years[0]), D(years[1]), D(years[2]))
     low, base, high = sorted(draw(st.lists(st.integers(0, top), min_size=3, max_size=3)))
     return Range(D(low), D(base), D(high))
 
@@ -378,7 +381,7 @@ def _inputs(draw: Callable[..., Any], formula: Formula) -> tuple[dict[str, list[
         if not spec.required and not draw(st.booleans()):
             continue
         count = draw(st.integers(1, 2)) if spec.multiple else 1
-        inputs[spec.role] = [_ranges(draw, spec.units) for _ in range(count)]
+        inputs[spec.role] = [_ranges(draw, spec.units, spec.role) for _ in range(count)]
     return inputs, {s.role for s in formula.inputs if s.units == MONEY and s.role in inputs}
 
 
@@ -405,6 +408,7 @@ def test_property_tests_cover_the_expected_formulas() -> None:
         "blend.v1",
         "fx.convert.v1",
         "fx.invert.v1",
+        "growth_adjust.v1",
     }
     assert expected <= set(FORMULAS)
     assert "fx.convert.v1" in MONEY_FORMULAS  # scaling the amount scales the converted value

@@ -3,10 +3,17 @@
 The API pages results (at most 100 rows a page) and ignores state/indicator filters, so the
 connector pages until it has the all-India rows for the requested code. Money is published
 in ₹ lakhs (1 lakh = 100,000) and converted to rupees in the fact.
+
+Two behaviours of the API that the connector works around (checked against the live API):
+- ASI is published at 2-, 3- and 4-digit NIC levels only. A national 5-digit sub-class such as
+  28211 returns no rows, so it is queried at its 4-digit class (2821).
+- Results lag: the latest year is 2024-25. A year filter beyond that returns no rows, so the
+  connector retries without the year filter and keeps every published year.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from decimal import Decimal
 from typing import Any
@@ -26,6 +33,7 @@ API_URL = "https://api.mospi.gov.in/api/asi/getASIData"
 HUMAN_URL = "https://esankhyiki.mospi.gov.in/"
 PAGE_SIZE = 100
 MAX_PAGES = 5
+MAX_NIC_DIGITS = 4  # deepest level ASI publishes
 _SCALE_WORDS = (
     ("crore", Decimal(10_000_000)),
     ("lakh", Decimal(100_000)),
@@ -59,10 +67,11 @@ class MoSPIConnector(BaseConnector):
             return []
         if not query.industry_code:
             return []
+        code = query.industry_code[:MAX_NIC_DIGITS]
         params: list[tuple[str, str]] = [
             ("Format", "JSON"),
             ("classification_year", "2008"),
-            ("nic_code", query.industry_code),
+            ("nic_code", code),
             ("limit", str(PAGE_SIZE)),
         ]
         if query.year:
@@ -77,7 +86,7 @@ class MoSPIConnector(BaseConnector):
                 geography="IN",
                 period_label=params[-1][1] if query.year else "latest",
                 industry_system="nic_2008",
-                industry_code=query.industry_code,
+                industry_code=code,
                 human_url=HUMAN_URL,
             )
         ]
@@ -87,9 +96,20 @@ class MoSPIConnector(BaseConnector):
         for page in range(1, MAX_PAGES + 1):
             raw = self._get(ref, extra_params={"page": str(page)}, page=page)
             self._expect(raw, 200)
-            pages.append(raw)
             body = json.loads(raw.content)
             rows: list[dict[str, Any]] = body.get("data") or []
+            if page == 1 and not rows and any(k == "year" for k, _ in ref.params):
+                # Beyond the latest published year: ask for every year instead.
+                ref = dataclasses.replace(
+                    ref,
+                    params=tuple(p for p in ref.params if p[0] != "year"),
+                    period_label="latest",
+                )
+                raw = self._get(ref, extra_params={"page": str(page)}, page=page)
+                self._expect(raw, 200)
+                body = json.loads(raw.content)
+                rows = body.get("data") or []
+            pages.append(raw)
             total_pages = int((body.get("meta_data") or {}).get("totalPages") or 1)
             if page >= total_pages or any(r.get("state") != "All India" for r in rows):
                 break  # all-India rows come first; once states appear we have them all
