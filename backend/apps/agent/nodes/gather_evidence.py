@@ -16,6 +16,7 @@ from apps.agent.nodes import deps
 from apps.agent.nodes.common import StepOutput, check_cancelled, market_spec
 from apps.agent.state import AgentState, FactRef
 from apps.estimates.models import Estimate
+from apps.evidence import geography
 from core.logging import get_logger
 
 log = get_logger(__name__)
@@ -69,6 +70,7 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
     seen = {f["id"] for f in facts}
     counts: dict[str, int] = {}
     failures: list[dict[str, str]] = []
+    excluded: list[dict[str, str]] = []
     for category, requests in requests_for(spec).items():
         check_cancelled(estimate)
         try:
@@ -83,10 +85,30 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
                 continue
             seen.add(str(fact.pk))
             counts[category] += 1
+            where = fact.geography or ""
+            if category == MARKET_SIZE:
+                # A published market size (and its growth rate) is the target market's only if
+                # the page says it covers that geography, never because that is the one searched
+                # for. The pool matches on the spec's own spelling of it (UK = GB).
+                where = geography.effective_geography(fact)
+                match = next(
+                    (g for g in spec.geographies if geography.matches_target(where, g)), None
+                )
+                if match is not None:
+                    where = match
+                elif fact.unit == "money":
+                    excluded.append(
+                        {
+                            "fact": str(fact.pk),
+                            "label": fact.label[:120],
+                            "geography": where,
+                            "reason": geography.mismatch_reason(where, spec.geographies[0]),
+                        }
+                    )
             facts.append(
                 FactRef(
                     id=str(fact.pk),
-                    geography=fact.geography or "",
+                    geography=where,
                     category=category,
                     source=fact.source.slug,
                     code=None,
@@ -94,5 +116,12 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
             )
     return StepOutput(
         update={"facts": facts},
-        detail={"facts": counts, "pages_per_category": pages, "failures": failures},
+        detail={
+            "facts": counts,
+            "pages_per_category": pages,
+            "failures": failures,
+            # Published market sizes of another geography: kept as evidence, not used as the
+            # target market's size (see apps/evidence/geography.py).
+            "published_geography_excluded": excluded[:20],
+        },
     )

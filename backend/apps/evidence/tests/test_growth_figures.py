@@ -72,7 +72,7 @@ def test_other_figures_still_reject_a_year_range() -> None:
     ],
 )
 def test_a_falling_market_is_not_stored_as_growth(quote: str) -> None:
-    with pytest.raises(validate.FigureRejected, match="decline|negative"):
+    with pytest.raises(validate.FigureRejected, match=r"decline|negative"):
         _validated({**CAGR, "quote": quote}, quote)
 
 
@@ -90,7 +90,7 @@ def test_gather_evidence_keeps_base_forecast_and_cagr(
     mock_web.add_page(url, PAGE)
     fake_llm.add("evidence_queries.v1", {"queries": ["veterinary software market size US"]})
     fake_llm.add(
-        "extract_figures.v2",
+        "extract_figures.v3",
         extraction(
             BASE, FORECAST, {**CAGR, "scope": "the segment"},
             is_published_report=True, publisher="Example Consulting",

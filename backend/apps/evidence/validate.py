@@ -252,9 +252,7 @@ def parse_period(text: str) -> tuple[str, date, date]:
     raise FigureRejected("period names more than one year")
 
 
-_SPAN_RE = re.compile(
-    r"\b" + _YEAR + r"\s?(?:-|to|through|until|/)\s?(" + _YEAR + r"|\d{2})\b"
-)
+_SPAN_RE = re.compile(r"\b" + _YEAR + r"\s?(?:-|to|through|until|/)\s?(" + _YEAR + r"|\d{2})\b")
 MAX_GROWTH_SPAN_YEARS = 20
 
 

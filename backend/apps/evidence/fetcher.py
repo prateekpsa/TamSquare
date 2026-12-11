@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import socket
+import ssl
 import threading
 import time
 import urllib.robotparser
@@ -252,6 +254,17 @@ class PinnedNetworkBackend(httpcore.NetworkBackend):
         self._inner.sleep(seconds)
 
 
+def _tls_context() -> ssl.SSLContext:
+    """Certificate verification stays on. httpx's default (certifi only) is replaced by the
+    bundle named in SSL_CERT_FILE when set, which is how a network that re-signs HTTPS with an
+    organisation root (TLS inspection) is trusted; the process environment is otherwise ignored
+    (trust_env=False: no proxies, no other environment settings)."""
+    bundle = os.environ.get("SSL_CERT_FILE")
+    if bundle and os.path.isfile(bundle):
+        return ssl.create_default_context(cafile=bundle)
+    return httpx.create_ssl_context(trust_env=False)
+
+
 class PinnedTransport(httpx.HTTPTransport):
     """HTTP/1.1 transport whose connections go only to the pinned IP for each host."""
 
@@ -260,7 +273,7 @@ class PinnedTransport(httpx.HTTPTransport):
     ) -> None:
         super().__init__(trust_env=False, retries=0)
         self._pool = httpcore.ConnectionPool(
-            ssl_context=httpx.create_ssl_context(trust_env=False),
+            ssl_context=_tls_context(),
             max_connections=2,
             http1=True,
             http2=False,

@@ -190,6 +190,10 @@ def test_zero_weight_comparison_is_never_named_as_the_divergence_driver() -> Non
     assert "published" not in (result.divergence_driver or "")
 
 
+def _exclusions(result: Any) -> list[str]:
+    return [n for n in result.notes if "excluded" in n]
+
+
 def test_hundredfold_outlier_is_excluded_from_the_central_value(settings: Any) -> None:
     near = [MethodOutcome("bottom_up", bottom_up()), MethodOutcome("top_down", top_down())]
     outlier = MethodOutcome("supply_side", top_down(6 * 10**12))  # 9B vs 96M / 90M
@@ -211,11 +215,11 @@ def test_hundredfold_outlier_is_excluded_from_the_central_value(settings: Any) -
     assert BLEND_V1.fn(blend).quantized() == result.range
     # Two methods 100× apart: no way to tell which is the outlier, both stay.
     pair = triangulate([near[0], outlier], target_year=2026)
-    assert all(m.weight > 0 for m in pair.methods) and not pair.notes
+    assert all(m.weight > 0 for m in pair.methods) and not _exclusions(pair)
     # ...even when one weighs more: the heavier method may be the wrong one.
     lighter = MethodOutcome("supply_side", top_down(6 * 10**12, tier="B"))
     uneven = triangulate([near[0], lighter], target_year=2026)
-    assert all(m.weight > 0 for m in uneven.methods) and not uneven.notes
+    assert all(m.weight > 0 for m in uneven.methods) and not _exclusions(uneven)
     # Behind a setting.
     settings.CALC_TRIANGULATION = {"outlier_exclusion": False}
     plain = triangulate([*near, outlier], target_year=2026)

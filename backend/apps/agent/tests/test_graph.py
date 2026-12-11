@@ -98,13 +98,16 @@ def world(
     }  # fmt: skip
     market_size = _fact(
         "published_research",
-        label="Veterinary software market, US, 2024",
+        label="Veterinary software market, US, 2026",
         unit="money",
         currency="USD",
         value=Decimal(900_000_000),
+        period_label="2026",  # the target year: other years need the report's growth rate
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 12, 31),
         tier="D",
         extraction_method="quoted_text",
-        quote="The US veterinary software market reached USD 900 million in 2024.",
+        quote="The US veterinary software market reached USD 900 million in 2026.",
     )
 
     def ingest(slug: str, query: SeriesQuery) -> list[Fact]:
@@ -127,7 +130,7 @@ def world(
 def _llm_replies(fake_llm: Any) -> None:
     fake_llm.add("parse_question.v2", {"is_market_question": True, "spec": SPEC})
     fake_llm.add(
-        "map_codes.v2",
+        "map_codes.v3",
         {
             "geography": "US",
             "choices": [
@@ -146,7 +149,7 @@ def _llm_replies(fake_llm: Any) -> None:
             ]
         },
     )
-    fake_llm.add("propose_assumptions.v2", {"assumptions": ASSUMPTIONS})
+    fake_llm.add("propose_assumptions.v3", {"assumptions": ASSUMPTIONS})
     fake_llm.add(
         "write_report.v1",
         {"paragraphs": ["About 5 vendors serve {{result:TAM.base}} of demand."]},
@@ -305,7 +308,7 @@ def test_parent_and_child_code_keeps_only_child(
         system=vet_code.system, code="54194", title="Veterinary Services", level=5
     )
     fake_llm.add(
-        "map_codes.v2",
+        "map_codes.v3",
         {
             "geography": "US",
             "choices": [

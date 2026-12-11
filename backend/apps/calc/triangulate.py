@@ -14,6 +14,13 @@ cannot say which is wrong (the heavier one may rest on a bad input), so the plai
 mean is kept and the estimate stays flagged. Likewise when no method is near the middle.
 The weights are what the blend.v1 node records, so lineage recomputes it from its stored
 inputs either way.
+
+Every method without weight carries the reason in `WeightedMethod.exclusion` (tier D evidence,
+or the outlier note), which the pipeline stores on the method run. When the methods that still
+carry weight are more than 2× apart, a weighted mean would hide the disagreement (two or three
+methods can be left after the filter): the range is then widened to span them all (blend.v2) and
+`Triangulation.widened` is set. `spread_ratio` always covers every method that ran, so the grade
+(calc/grading.py) sees disagreement with excluded methods too.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from decimal import Decimal
 from django.conf import settings
 
 from apps.calc.engine import NodeResult
+from apps.calc.formulas.aggregate import BLEND_SPAN_RATIO, blend_range
 from apps.calc.ranges import Range
 from core.decimal_utils import CONTEXT, quantize
 
@@ -63,6 +71,8 @@ class WeightedMethod:
     tier: str | None
     age_years: int | None
     note: str | None = None  # why the weight was set to 0 (outlier), if it was
+    # Why the method carries no weight (tier D evidence, outlier); None when it has weight.
+    exclusion: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +83,9 @@ class Triangulation:
     divergence_driver: str | None
     spread_ratio: Decimal
     notes: tuple[str, ...] = ()
+    # Methods carrying weight are more than BLEND_SPAN_RATIO apart: the range spans them all
+    # (blend.v2) instead of being the weighted mean of their ranges.
+    widened: bool = False
 
 
 def tier_weight(tier: str | None) -> Decimal:
@@ -148,7 +161,7 @@ def _exclude_outliers(
                 f"median of the methods ({median:.3g})"
             )
             notes.append(note)
-            w = replace(w, raw_weight=Decimal(0), note=note)
+            w = replace(w, raw_weight=Decimal(0), note=note, exclusion=note)
         out.append(w)
     return out, tuple(notes)
 
@@ -168,18 +181,20 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
     bases = [o.node.range.base for o in outcomes if o.node.range.base > 0]
     spread = CONTEXT.divide(max(bases), min(bases)) if len(bases) >= 2 else Decimal(1)
     weighted, notes = _exclude_outliers(weighted, spread)
+    weighted = [_with_reason(w) for w in weighted]
     total_weight = sum((w.raw_weight for w in weighted), Decimal(0))
     weighted = [
         replace(w, weight=quantize(CONTEXT.divide(w.raw_weight, total_weight))) for w in weighted
     ]
-
-    def wavg(attr: str) -> Decimal:
-        return CONTEXT.divide(
-            sum((getattr(w.range, attr) * w.raw_weight for w in weighted), Decimal(0)),
-            total_weight,
+    blended, widened = blend_range([(w.raw_weight, w.range) for w in weighted])
+    combined = blended.quantized()
+    if widened:
+        notes = (
+            *notes,
+            f"the methods that carry weight are more than {BLEND_SPAN_RATIO.normalize():f}× "
+            "apart, so the range spans all of them; the central value is their weighted mean "
+            "and no single method supports it",
         )
-
-    combined = Range(wavg("low"), wavg("base"), wavg("high")).quantized()
     flag = spread > Decimal(str(_config()["divergence_ratio"]))
     driver = None
     if flag:
@@ -204,4 +219,16 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
                 f"median): {', '.join(excluded)}"
             )[:200]
             driver = driver[: 300 - len(suffix)] + suffix
-    return Triangulation(combined, tuple(weighted), flag, driver, quantize(spread), notes)
+    return Triangulation(combined, tuple(weighted), flag, driver, quantize(spread), notes, widened)
+
+
+def _with_reason(w: WeightedMethod) -> WeightedMethod:
+    """Record why a method without weight has none (outliers already carry their reason)."""
+    if w.raw_weight > 0 or w.exclusion:
+        return w
+    tier = w.tier or "C"
+    reason = (
+        f"{w.method.replace('_', '-')} carries no weight: its evidence is tier {tier}, "
+        "which can never set the central value (shown for comparison only)"
+    )
+    return replace(w, exclusion=reason)

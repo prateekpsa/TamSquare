@@ -133,7 +133,8 @@ def test_published_2030_figure_is_discounted_to_2026_in_a_traced_node() -> None:
     roles = {i.role: i for i in CalcInput.objects.filter(node=adjusted)}
     assert roles["value"].fact_id == figure.pk
     assert roles["growth_rate"].fact_id == growth.pk
-    assert roles["years"].assumption.key == "year_offset_us"
+    years = roles["years"].assumption
+    assert years is not None and years.key == "year_offset_us"
     tam = nodes["tam.published"]
     assert CalcInput.objects.get(node=tam, role="published_value").input_node_id == adjusted.pk
     # 586.4M raw x 75% would be 439.8M; the year-adjusted figure is far lower

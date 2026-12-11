@@ -112,7 +112,7 @@ def _run_report(
     mock_web.add_page(url, REPORT_PAGE.format(method=method, published=published_on))
     fake_llm.add("evidence_queries.v1", {"queries": ["veterinary software market size US"]})
     fake_llm.add(
-        "extract_figures.v2",
+        "extract_figures.v3",
         extraction(
             REPORT_FIGURE,
             is_published_report=True,

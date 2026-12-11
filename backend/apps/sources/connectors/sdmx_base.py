@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -70,11 +70,10 @@ _SECTION_RANGES: tuple[tuple[str, int, int], ...] = (
     ("S", 94, 96), ("T", 97, 98), ("U", 99, 99),
 )  # fmt: skip
 
-# Industry systems whose codes can be read as ISIC Rev. 4 / NACE Rev. 2 digits.
-# NACE Rev. 2.1 keeps most division numbers but re-letters sections after I and renumbers some
-# classes (e.g. 62.01 → 62.10); requests fall back to the group and division in that case.
-ISIC_LIKE_SYSTEMS = frozenset({"isic_r4", "nace_r2", "nace_r2_1", "nic_2008", "uk_sic_2007"})
-_SECTIONS_SHARED_WITH_NACE_2_1 = frozenset("ABCDEFGHI")
+# Industry systems whose codes can be read as ISIC Rev. 4 / NACE Rev. 2 digits. NACE Rev. 2.1 is
+# NOT one of them: it renumbers and splits classes (2.1 47.63 is sporting equipment, Rev. 2 47.63
+# is music and video recordings), so its codes are translated first (activity_plan).
+ISIC_LIKE_SYSTEMS = frozenset({"isic_r4", "nace_r2", "nic_2008", "uk_sic_2007"})
 
 
 def iso3(geography: str) -> str | None:
@@ -104,8 +103,6 @@ def activity_codes(system: str | None, code: str | None) -> list[str]:
         return []
     code = code.strip().upper()
     if re.fullmatch(r"[A-U]", code):
-        if system == "nace_r2_1" and code not in _SECTIONS_SHARED_WITH_NACE_2_1:
-            return []  # sections J onwards were re-lettered in NACE Rev. 2.1
         return [code]
     digits = code.replace(".", "")
     if not re.fullmatch(r"\d{2,5}", digits):
@@ -372,6 +369,81 @@ def pick_year(observations: Iterable[Observation], year: int | None) -> int | No
     if year is not None:
         years = {y for y in years if y <= year}
     return max(years) if years else None
+
+
+@dataclass(frozen=True)
+class ActivityLink:
+    """One activity of the source's own classification that answers for the requested code."""
+
+    code: str  # in the target system's notation: '47.64' (NACE Rev. 2), '4763' (ISIC Rev. 4)
+    exact: bool  # same code as requested, or an official one-to-one link
+    candidates: tuple[str, ...]  # SDMX codes to look for, finest first (class, group, division)
+
+
+@dataclass(frozen=True)
+class ActivityPlan:
+    links: tuple[ActivityLink, ...]
+    translated: bool  # the requested code was in another classification (NACE Rev. 2.1)
+    requested: str  # the requested code, as 'NACE Rev. 2.1 47.63' (for labels)
+
+
+def activity_plan(system: str | None, code: str | None, target: str) -> ActivityPlan:
+    """The activities of `target` ('nace_r2' or 'isic_r4') to ask a source for.
+
+    NACE Rev. 2.1 codes are translated through the stored official correspondence (all linked
+    codes, see apps.taxonomy.nace): querying them as if they were Rev. 2 / ISIC codes would
+    return another activity. Other systems that read as ISIC / NACE Rev. 2 digits are used as
+    they are (NIC 2008 and UK SIC 2007 follow them down to the class)."""
+    from apps.taxonomy.nace import linked_codes
+
+    label = f"{system or ''} {code or ''}".strip()
+    translated = linked_codes(system, code, target)
+    if translated is None:
+        candidates = tuple(activity_codes(system, code))
+        single = (ActivityLink(code or "", True, candidates),) if candidates else ()
+        return ActivityPlan(single, False, label)
+    links = tuple(
+        ActivityLink(link.code, link.exact, tuple(activity_codes(target, link.code)))
+        for link in translated
+    )
+    return ActivityPlan(
+        tuple(link for link in links if link.candidates),
+        True,
+        f"NACE Rev. 2.1 {code}",
+    )
+
+
+@dataclass(frozen=True)
+class ActivityPick:
+    link: ActivityLink
+    sdmx_code: str  # the candidate that has data
+    year: int
+
+
+def pick_activities(
+    links: Iterable[ActivityLink],
+    observations_at: Callable[[str], list[Observation]],
+    year: int | None,
+) -> list[ActivityPick]:
+    """For each linked activity the finest level with data; one common year across them.
+
+    A pick that is the parent of another pick (a group used because its class has no data,
+    next to a class of the same group) is dropped so that nothing is counted twice."""
+    picks: list[tuple[ActivityLink, str, set[int]]] = []
+    for link in links:
+        for candidate in link.candidates:
+            at_code = observations_at(candidate)
+            if pick_year(at_code, year) is not None:
+                years = {o.year for o in at_code if o.year is not None}
+                picks.append((link, candidate, {y for y in years if year is None or y <= year}))
+                break
+    codes = [c for _, c, _ in picks]
+    picks = [p for p in picks if not any(o != p[1] and o.startswith(p[1]) for o in codes)]
+    common = set.intersection(*(y for _, _, y in picks)) if picks else set()
+    return [
+        ActivityPick(link, code, max(common) if common else max(years))
+        for link, code, years in picks
+    ]
 
 
 def unit_multiplier(obs: Observation) -> Decimal:

@@ -21,9 +21,13 @@ ValueBasis = Literal["annual_revenue", "annual_units"]
 SegmentDimension = Literal["geography", "size_class", "industry_code", "channel", "custom"]
 MethodName = Literal["bottom_up", "top_down", "supply_side", "trade_flow", "published"]
 UnitName = Literal["count", "money", "percent", "ratio", "persons", "quantity"]
+ValueChainStage = Literal["producer", "distributor", "retailer", "service"]
 FigureType = Literal[
     "price", "adoption_rate", "market_size", "count", "share", "growth_rate", "other"
 ]
+# How far the page says a figure reaches (extract_figures.v3): one country, a group of
+# countries or a continent, the whole world, or the page does not say.
+GeographyScope = Literal["country", "region", "worldwide", "unspecified"]
 
 
 class _Strict(BaseModel):
@@ -101,6 +105,12 @@ class CodeChoice(_Strict):
     # Seller codes only: the product is this industry's main output (tractors in "manufacture
     # of tractors"), so the product is most of the industry's revenue rather than a slice.
     principal_output: bool = False
+    # Seller codes only: where the code sits in the product's value chain. "producer" makes or
+    # provides the product itself; "distributor" (wholesale) and "retailer" resell goods made by
+    # others; "service" installs, integrates or maintains around the product. Seller codes of
+    # different stages book the same dollars, so supply_side keeps one stage (value_chain.py).
+    # None (older replies) falls back to what the code title says.
+    stage: ValueChainStage | None = None
     reason: str = Field(default="", max_length=500)
 
 
@@ -108,6 +118,11 @@ class CodeRanking(_Strict):
     """Output of map_codes.v1: the LLM ranks candidates found by pgvector search only."""
 
     geography: str
+    # Answered before the choices: True only when the market's buyer description itself names
+    # the buyers' own line of business. False for buyers defined by size, location or "any
+    # business", and for consumers: then no buyer code is accepted (an all-industry count of
+    # businesses is used instead).
+    buyers_defined_by_industry: bool = True
     choices: list[CodeChoice] = Field(max_length=5)
 
 
@@ -143,6 +158,11 @@ class ExtractedFigure(_Strict):
     scope: str = Field(min_length=3, max_length=300)  # what the figure measures
     period: str = Field(min_length=4, max_length=50)  # e.g. "2024", "FY2023-24"
     geography: str | None = None
+    # extract_figures.v3: what the page says the figure covers. `geography` stays the ISO code
+    # of a single country (or WLD); a region has a name but no code.
+    geography_scope: GeographyScope | None = None
+    geography_name: str | None = Field(default=None, max_length=100)
+    metric: str | None = Field(default=None, max_length=100)  # revenue, retail sales, shipments
     quote: str = Field(min_length=10, max_length=1000)  # verbatim sentence containing value_text
     page_ref: str | None = Field(default=None, max_length=50)
 
@@ -171,6 +191,9 @@ class AssumptionProposal(_Strict):
     high: Decimal
     rationale: str = Field(min_length=10, max_length=2000)
     supporting_fact_ids: list[str] = Field(default_factory=list, max_length=20)
+    # propose_assumptions.v3: True when the number was chosen from, or to match, a published
+    # market-size figure (the check in the node then treats it as circular and asks again).
+    derived_from_published: bool = False
 
     @model_validator(mode="after")
     def _ordered(self) -> AssumptionProposal:

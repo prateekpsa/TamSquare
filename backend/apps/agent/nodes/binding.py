@@ -24,9 +24,11 @@ sets the flag from the role the model gave each code).
 - top_down multiplies the buyer industry's revenue (households' consumption for consumer
   markets) by the share of it spent on the product (buyer_spend_share_<geo>);
 - supply_side multiplies the seller industry's revenue by the share of that whole industry
-  made up by this product (vertical_share_<geo>), or company revenues from filings. When the
-  product is the main output of the seller industry (spec["principal_codes"]), that share is
-  bounded below as well as above;
+  made up by this product (vertical_share_<geo>), or company revenues from filings. Seller
+  codes at different stages of one value chain (maker, wholesaler, retailer) re-count the same
+  goods, so only one stage is used (spec["seller_stages"], see value_chain) and the codes left
+  out are listed in the selection notes. When the product is the main output of the seller
+  industry (spec["principal_codes"]), that share is bounded below as well as above;
 - trade_flow is for physical goods only: a goods-producing industry code (agriculture,
   mining, manufacturing) for production and HS-coded Comtrade imports or exports.
 Each slot carries the value it multiplies (applies_to), the implied result (implied_value)
@@ -36,13 +38,13 @@ propose_assumptions enforces.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
 from apps.agent.llm.schemas import MarketSpec
-from apps.agent.nodes import published_year
+from apps.agent.nodes import published_year, value_chain
 from apps.agent.nodes.common import geo_key
 from apps.agent.state import FactRef, MappingState, PlannedMethodState
 from apps.ledger.models import Fact, FactStatus
@@ -270,10 +272,52 @@ class _Pool:
                 for _, c in chosen
             ):
                 continue
-            fact = self.best([(r, f) for r, f in official if r["code"] == m["code"]], rank)
+            at_code = [(r, f) for r, f in official if r["code"] == m["code"]]
+            fact = self.best(at_code, rank)
             if fact is not None:
-                chosen.append((fact, m))
+                # A NACE Rev. 2.1 code translated to several Rev. 2 / ISIC codes has one fact
+                # per linked code: all of them are used (never one picked silently).
+                # Two mapped codes can link to the same Rev. 2 code: the same observation (its
+                # label names the code that asked for it, so it may be two facts), counted once.
+                taken = {_observation(c) for c, _ in chosen}
+                chosen.extend(
+                    (f, m)
+                    for f in correspondence_group(fact, [f for _, f in at_code], rank)
+                    if _observation(f) not in taken
+                )
         return chosen
+
+
+TRANSLATED_SYSTEMS = frozenset({"nace_r2", "isic_r4"})
+
+
+def _observation(f: Fact) -> tuple[Any, ...]:
+    return (f.source_id, f.series_id or str(f.pk), f.period_end)
+
+
+def correspondence_group(winner: Fact, candidates: list[Fact], rank: Rank) -> list[Fact]:
+    """The winner plus the facts of the other activities the same request was translated to.
+
+    Rev. 2 sources (Eurostat SBS) and ISIC sources (OECD) are asked for every code of their
+    classification that the official table links to a mapped NACE Rev. 2.1 code; each answer is
+    a fact of its own activity (same dataset, measure, year and unit). They are summed, since the
+    linked codes are disjoint, and the share assumption covers the partial correspondence."""
+    code = winner.industry_code
+    if code is None or code.system.slug not in TRANSLATED_SYSTEMS or ":" not in winner.series_id:
+        return [winner]
+    prefix = winner.series_id.rsplit(":", 1)[0]
+    group = [
+        f
+        for f in candidates
+        if f.dataset_id == winner.dataset_id
+        and f.series_id.rsplit(":", 1)[0] == prefix
+        and f.period_end == winner.period_end
+        and (f.unit, f.currency, f.geography) == (winner.unit, winner.currency, winner.geography)
+        and f.industry_code is not None
+        and f.industry_code.system_id == code.system_id
+        and rank(f) == rank(winner)
+    ]
+    return sorted(group, key=lambda f: (f.industry_code.code if f.industry_code else "", str(f.pk)))
 
 
 def _labels(facts: Iterable[Fact]) -> str:
@@ -287,9 +331,11 @@ class _Builder:
         pool: _Pool,
         mappings: list[MappingState],
         principal: frozenset[str] = frozenset(),
+        stages: Mapping[str, str] | None = None,
     ) -> None:
         self.spec = spec
         self.principal = principal
+        self.stages = dict(stages or {})
         self.pool = pool
         self.mappings = mappings
         self.selection = Selection()
@@ -362,6 +408,29 @@ class _Builder:
         rows = self._mappings(geography)
         return rows if self.spec.buyer_type == "b2c" else [m for m in rows if m["is_niche"]]
 
+    def _one_stage(
+        self, geography: str, chosen: list[tuple[Fact, MappingState]]
+    ) -> tuple[list[tuple[Fact, MappingState]], str]:
+        """Keeps the seller codes of ONE value-chain stage (the earliest present): the maker,
+        the wholesaler and the retailer of the same goods book the same dollars. Returns the
+        kept (fact, mapping) pairs and a sentence for the slot purpose; the full explanation of
+        what was left out goes to the selection notes."""
+        described = {
+            m["code"]: value_chain.stage_of(self.stages, geography, m["code"], m["title"])
+            for _, m in chosen
+        }
+        kept, excluded, note = value_chain.one_stage(list(described.values()))
+        if note is None:
+            return chosen, ""
+        self.selection.notes.append(f"supply_side {geography}: {note}")
+        keep = {c.code for c in kept}
+        text = (
+            f" Only {value_chain.STAGE_LABEL.get(kept[0].stage, kept[0].stage)} is counted; "
+            f"{', '.join(c.code + ' ' + c.title for c in excluded)} (later stage of the same "
+            "value chain, re-counts the same goods) is not included in this revenue."
+        )
+        return [(f, m) for f, m in chosen if m["code"] in keep], text
+
     def slot(
         self,
         key: str,
@@ -431,7 +500,7 @@ class _Builder:
             # the product as its customers makes the market absurdly small.
             chosen = self.pool.per_code(geography, self._buyer_mappings(geography), _count_rank)
             buyers = [f for f, _ in chosen]
-            used = [m for _, m in chosen]
+            used = list({m["id"]: m for _, m in chosen}.values())
             if not buyers and not self._buyer_mappings(geography):
                 every = [
                     (r, f)
@@ -468,6 +537,13 @@ class _Builder:
                 )
             ]
         count = f"{sum((f.value for f in buyers), Decimal(0)):,.0f}"
+        per_person = (
+            " The buyers are PERSONS (the population), not households or businesses: state the "
+            "spend per PERSON per year and the share of PERSONS that buy. A household figure "
+            "must be divided by the average household size before it is used here."
+            if buyers and all(f.unit == "persons" for f in buyers)
+            else ""
+        )
         shares = f" × adoption_share_{g} / 100" + (f" × niche_share_{g} / 100" if niche else "")
         implied = f"TAM = {count} buyers{shares} × annual_spend_{g}"
         slots = [
@@ -476,7 +552,7 @@ class _Builder:
                 "annual_spend",
                 label=f"Annual spend per buyer on {self.spec.product[:150]}, {geography}",
                 unit="money",
-                purpose=f"Multiplied by the number of buyers: {_labels(buyers)}.",
+                purpose=f"Multiplied by the number of buyers: {_labels(buyers)}.{per_person}",
                 required=True,
                 geography=geography,
                 applies_to=" + ".join(_magnitude(f) for f in buyers),
@@ -496,7 +572,7 @@ class _Builder:
                     f"that buy or could buy {self.spec.product}."
                     if economy_wide
                     else f"Share of these buyers that buy or could buy {self.spec.product}: "
-                    f"{_labels(buyers)}."
+                    f"{_labels(buyers)}.{per_person}"
                 ),
                 required=economy_wide,  # all businesses are never all buyers
                 geography=geography,
@@ -533,7 +609,7 @@ class _Builder:
                     f"{geography} (seller-industry codes feed supply_side, not top_down)"
                 )
             parents = [f for f, _ in chosen]
-            titles = ", ".join(m["title"] for _, m in chosen)
+            titles = ", ".join(dict.fromkeys(m["title"] for _, m in chosen))
             key, max_percent = f"buyer_spend_share_{g}", MAX_BUYER_SPEND_SHARE
             label = f"Share of {geography} {titles[:120]} revenue spent on {product}"
         parent = _total(parents)
@@ -560,9 +636,12 @@ class _Builder:
         product = self.spec.product[:150]
         money = _money_rank(self.currencies)
         chosen = self.pool.per_code(geography, self._seller_mappings(geography), money)
+        chain_note = ""
+        if chosen:
+            chosen, chain_note = self._one_stage(geography, chosen)
         if chosen:
             suppliers = [f for f, _ in chosen]
-            titles = ", ".join(m["title"] for _, m in chosen)
+            titles = ", ".join(dict.fromkeys(m["title"] for _, m in chosen))
             min_percent = None
             principal = self.spec.buyer_type != "b2c" and all(
                 f"{geography}:{m['code']}" in self.principal for _, m in chosen
@@ -578,7 +657,7 @@ class _Builder:
                 label = f"Share of all {geography} {titles[:120]} revenue made up by {product}"
             purpose = (
                 f"Share of the whole seller industry's revenue that comes from "
-                f"{self.spec.product}: {_labels(suppliers)}."
+                f"{self.spec.product}: {_labels(suppliers)}.{chain_note}"
             )
             if principal:
                 purpose += (
@@ -714,9 +793,11 @@ def select(
     facts: list[FactRef],
     mappings: list[MappingState],
     principal: Iterable[str] = (),
+    stages: Mapping[str, str] | None = None,
 ) -> Selection:
-    """principal: "<geography>:<code>" of seller codes that are the product's own industry."""
-    builder = _Builder(spec, _Pool(facts), mappings, frozenset(principal))
+    """principal: "<geography>:<code>" of seller codes that are the product's own industry.
+    stages: "<geography>:<code>" → value-chain stage of seller codes (see value_chain)."""
+    builder = _Builder(spec, _Pool(facts), mappings, frozenset(principal), stages)
     selection = builder.selection
     for planned in plan:
         build = getattr(builder, planned["method"], None)

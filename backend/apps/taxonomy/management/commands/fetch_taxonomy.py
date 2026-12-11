@@ -73,6 +73,7 @@ class Command(BaseCommand):
         if dropped := len(nic_sub) - (len(nic) - len(isic)):
             self.stdout.write(self.style.WARNING(f"nic_2008: {dropped} sub-classes without class"))
         nace = builders.nace_codes(raw / "nace_r2_1.tsv")
+        nace2 = builders.nace2_codes(raw / "nace_r2_1_to_nace_r2.tsv")
         uk = builders.uk_sic_codes(raw / "uk_sic_2007_structure.xlsx")
         hs = builders.hs_codes(raw / "hs_2022.json")
         for slug, rows in (
@@ -80,6 +81,7 @@ class Command(BaseCommand):
             ("isic_r4", isic),
             ("nic_2008", nic),
             ("nace_r2_1", nace),
+            ("nace_r2", nace2),
             ("uk_sic_2007", uk),
             ("hs_2022", hs),
         ):
@@ -112,6 +114,10 @@ class Command(BaseCommand):
             ],
             "nic_2008__isic_r4": builders.concordance_rows(nic_isic),
             "isic_r4__nic_2008": builders.concordance_rows(builders.reverse_links(nic_isic)),
+            # The official correspondence itself, kept so that Rev. 2 sources (Eurostat SBS) can
+            # be queried with the Rev. 2 codes a Rev. 2.1 code corresponds to.
+            "nace_r2_1__nace_r2": builders.concordance_rows(nace21_nace2),
+            "nace_r2__nace_r2_1": builders.concordance_rows(builders.reverse_links(nace21_nace2)),
             "nace_r2_1__isic_r4": builders.concordance_rows(nace_isic),
             "isic_r4__nace_r2_1": builders.concordance_rows(builders.reverse_links(nace_isic)),
             "uk_sic_2007__isic_r4": builders.concordance_rows(uk_isic),

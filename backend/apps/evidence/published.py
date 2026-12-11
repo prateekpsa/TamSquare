@@ -21,6 +21,7 @@ from datetime import date
 from typing import Literal
 
 from apps.agent.llm.schemas import ExtractionResult
+from apps.evidence import geography
 from apps.ledger.models import Fact, PublishedReport
 
 MAX_AGE_YEARS = 3
@@ -147,6 +148,17 @@ def record_report(
         matches = [f"{s!r} → {scope_match(s, product)}" for s in scopes]
         if matches:
             notes.append(f"Scope match against {product!r}: " + "; ".join(matches) + ".")
+    stated = sorted(
+        {
+            f"{g.name or g.code} ({g.scope})"
+            for f in extraction.figures
+            if f.figure_type == "market_size" and (g := geography.resolve(f))
+        }
+    )
+    if stated:
+        notes.append(
+            "Geography of the market sizes, as stated on the page: " + ", ".join(stated[:4]) + "."
+        )
     report = PublishedReport.objects.create(
         publisher=(extraction.publisher or sitename or _host(url))[:200],
         title=(extraction.report_title or page_title or url)[:500],

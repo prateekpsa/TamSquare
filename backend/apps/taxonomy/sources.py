@@ -113,6 +113,8 @@ _UNSD_TABLES = "https://unstats.un.org/unsd/classifications/Econ/tables/"
 CONCORDANCE_SOURCES: dict[str, str] = {
     "naics_2022__isic_r4": "https://www.census.gov/naics/concordances/2022_NAICS_to_ISIC_Rev_4.xlsx",
     "isic_r4__naics_2022": "https://www.census.gov/naics/concordances/2022_NAICS_to_ISIC_Rev_4.xlsx",
+    "nace_r2_1__nace_r2": "https://ec.europa.eu/eurostat/web/nace/correspondence-tables",
+    "nace_r2__nace_r2_1": "https://ec.europa.eu/eurostat/web/nace/correspondence-tables",
     "nace_r2_1__isic_r4": "https://ec.europa.eu/eurostat/web/nace/correspondence-tables",
     "isic_r4__nace_r2_1": "https://ec.europa.eu/eurostat/web/nace/correspondence-tables",
     "uk_sic_2007__nace_r2_1": "https://ec.europa.eu/eurostat/web/nace/correspondence-tables",
@@ -142,6 +144,11 @@ SYSTEMS: dict[str, dict[str, str]] = {
     "nace_r2_1": {
         "name": "Statistical classification of economic activities in the European Community",
         "version": "Rev. 2.1",
+        "source_url": "https://ec.europa.eu/eurostat/web/nace",
+    },
+    "nace_r2": {
+        "name": "Statistical classification of economic activities in the European Community",
+        "version": "Rev. 2",
         "source_url": "https://ec.europa.eu/eurostat/web/nace",
     },
     "uk_sic_2007": {

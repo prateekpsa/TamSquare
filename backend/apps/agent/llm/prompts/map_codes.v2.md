@@ -21,6 +21,12 @@ Every code has a role, and the two roles are used in different calculations:
   just because the text mentions the same equipment, unless the product is that service.
 
 Rules:
+- buyers_defined_by_industry (answer this first): true only when the market's buyer
+  description itself names the customers' own line of business (e.g. "independent hotels").
+  false when the buyers are defined by size, location or "any business" (e.g. "small
+  businesses in X"), when they are consumers, or when the only industry you could name is one
+  related to the product's subject matter rather than the customers themselves. When false,
+  return no "buyer" choice.
 - geography: return exactly "{{geography}}". system: return exactly "{{system}}" for every
   choice.
 - Business or government markets (buyer_type b2b or b2g): choose 1–2 "buyer" codes from the

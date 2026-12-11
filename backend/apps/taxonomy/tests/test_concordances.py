@@ -15,6 +15,7 @@ from apps.taxonomy.builders import (
     concordance_rows,
     hs2022_to_hs2017,
     hs_code,
+    nace2_codes,
     nace21_to_nace2,
     nic_from_isic,
     nic_subclasses,
@@ -214,3 +215,44 @@ def test_loader_records_the_concordance_source(db: None, tmp_path: Path, setting
     link = CodeConcordance.objects.get()
     assert (link.relation, link.weight) == ("exact", 1)
     assert link.source_url == CONCORDANCE_SOURCES["nace_r2_1__isic_r4"]
+
+
+NACE_CORRESPONDENCE = (
+    "NACE21_Code\tLEVEL\tNACE21_Heading\tNACE2_Code\tNACE2_Heading\tCommon_Content\t"
+    "NumberOfCorresponding_NACE2\tTypeOfMapping\tTypeOfCorrespondence\n"
+    '"G"\t"1"\t"WHOLESALE"\t"G"\t"WHOLESALE AND RETAIL TRADE"\t\t"1"\t"x"\t"1:1"\n'
+    '"47"\t"2"\t"Retail"\t"47"\t"Retail trade"\t\t"1"\t"x"\t"1:1"\n'
+    '"47.6"\t"3"\t"Cultural"\t"47.6"\t"Retail sale of cultural and recreation goods"\t'
+    '\t"1"\t"x"\t"1:1"\n'
+    '"47.63"\t"4"\t"Retail sale of sporting equipment"\t"47.64"\t'
+    '"Retail sale of sporting equipment in specialised stores"\t"c"\t"2"\t"x"\t"80:69"\n'
+    '"47.63"\t"4"\t"Retail sale of sporting equipment"\t"47.91"\t'
+    '"Retail sale via mail order houses or via Internet"\t"c"\t"2"\t"x"\t"80:69"\n'
+    '"47.69"\t"4"\t"Cultural n.e.c."\t"47.63"\t"Retail sale of music and video recordings"\t'
+    '"c"\t"1"\t"x"\t"80:69"\n'
+    '"62.10"\t"4"\t"Computer programming"\t"62.01"\t"Computer programming activities"\t'
+    '\t"1"\t"x"\t"1:1"\n'
+    '"63.99"\t"4"\t"New class"\t\t\t\t"0"\t"x"\t"1:0"\n'
+)
+
+
+def test_nace_rev2_code_list_and_the_47_63_example(tmp_path: Path) -> None:
+    table = tmp_path / "nace.tsv"
+    table.write_text(NACE_CORRESPONDENCE, encoding="utf-8")
+
+    codes = {r.code: r for r in nace2_codes(table)}
+    assert (codes["G"].level, codes["G"].parent) == (1, "")
+    assert (codes["47"].level, codes["47"].parent) == (2, "G")
+    assert (codes["47.6"].level, codes["47.6"].parent) == (3, "47")
+    assert (codes["47.64"].level, codes["47.64"].parent) == (4, "47.6")
+    assert codes["47.64"].title == "Retail sale of sporting equipment in specialised stores"
+    # Rev. 2 47.63 is music and video, not sporting equipment
+    assert codes["47.63"].title == "Retail sale of music and video recordings"
+
+    links = {(a, b): exact for a, b, exact in nace21_to_nace2(table)}
+    assert (links["47.63", "47.64"], links["47.63", "47.91"]) == (False, False)  # one-to-many
+    assert ("47.63", "47.63") not in links  # 2.1 47.63 does NOT correspond to Rev. 2 47.63
+    assert links["47.69", "47.63"] is True  # in this small table: one-to-one
+    assert links["62.10", "62.01"] is True
+    rows = {(r.from_code, r.to_code): r.relation for r in concordance_rows(nace21_to_nace2(table))}
+    assert rows["47.63", "47.64"] == "partial" and rows["62.10", "62.01"] == "exact"

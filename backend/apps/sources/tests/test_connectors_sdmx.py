@@ -30,6 +30,7 @@ from apps.sources.connectors.sdmx_base import (
 from apps.sources.connectors.undata import UNdataConnector
 from apps.sources.ingest import IngestResult, ingest, verify_fact
 from apps.sources.tests.test_connectors import CASSETTES, recorder
+from apps.taxonomy.tests.links import link
 
 
 @pytest.fixture
@@ -64,6 +65,7 @@ def _run(connector: BaseConnector, query: SeriesQuery) -> IngestResult:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("sources", "million_scale")
 def test_eurostat_sbs_nace_class() -> None:
+    link("nace_r2_1", "10.11", "nace_r2", {"10.11": "exact"})  # Rev. 2.1 → the Rev. 2 class
     result = _run(EurostatConnector(), SeriesQuery("DE", "nace_r2_1", "10.11", 2023))
     by_measure = {f.series_id.split(":")[1]: f for f in result.facts}
     assert by_measure["ENT_NR"].unit == "count" and by_measure["ENT_NR"].value > 100
@@ -93,6 +95,7 @@ def test_oecd_sdbs_isic() -> None:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("sources", "million_scale")
 def test_ilostat_employment_by_division() -> None:
+    link("nace_r2_1", "62.10", "isic_r4", {"6201": "exact"})  # Rev. 2.1 62.10 → ISIC 6201
     result = _run(ILOSTATConnector(), SeriesQuery("FR", "nace_r2_1", "62.10"))
     (fact,) = result.facts
     assert fact.unit == "persons" and fact.currency is None
@@ -125,11 +128,13 @@ def test_missing_codes_and_geographies_give_no_refs() -> None:
 
 
 def test_activity_codes() -> None:
-    assert activity_codes("nace_r2_1", "10.11") == ["C1011", "C101", "C10"]
+    assert activity_codes("nace_r2", "10.11") == ["C1011", "C101", "C10"]
+    assert (
+        activity_codes("nace_r2_1", "10.11") == []
+    )  # Rev. 2.1 is translated, never read as Rev. 2
     assert activity_codes("isic_r4", "6201") == ["J6201", "J620", "J62"]
     assert activity_codes("nic_2008", "62011") == ["J6201", "J620", "J62"]
     assert activity_codes("isic_r4", "K") == ["K"]
-    assert activity_codes("nace_r2_1", "K") == []  # re-lettered in NACE Rev. 2.1
     assert activity_codes("naics_2022", "541940") == []
 
 

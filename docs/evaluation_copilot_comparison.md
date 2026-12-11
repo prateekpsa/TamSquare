@@ -10,22 +10,22 @@ How to use: for each question paste the **Copilot prompt** below plus the questi
 
 **Question:** What is the TAM for veterinary practice-management software in the United States in 2026, in USD?
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | USD 351.84M | USD 439.80M | USD 527.76M | D |
+| **Ours (TAM)** | USD 188.46M | USD 574.18M | USD 1.93B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | USD 58.86M | 0.00000 |
-| published | USD 439.80M | 1.00000 |
-| supply_side | USD 6.79B | 0.00000 |
+| bottom_up | USD 2.04M | 0.00000 |
+| supply_side | USD 771.44M | 0.50000 |
+| top_down | USD 376.92M | 0.50000 |
 
-Codes used: 513210, 541940, 812910 (expected hint: 541940)
+Codes used: 513210, 541511, 541940 (expected hint: 541940)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -35,23 +35,22 @@ Codes used: 513210, 541940, 812910 (expected hint: 541940)
 
 **Question:** Estimate the 2026 US market for dental imaging equipment sold to dental offices, in USD.
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | USD 293.08M | USD 709.76M | USD 1.78B | C |
+| **Ours (TAM)** | USD 237.41M | USD 1.63B | USD 5.80B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | USD 712.24M | 0.44444 |
-| published | USD 1.20B | 0.00000 |
-| supply_side | USD 453.65M | 0.27778 |
-| top_down | USD 961.90M | 0.27778 |
+| bottom_up | USD 434.13M | 0.44444 |
+| supply_side | USD 4.06B | 0.27778 |
+| top_down | USD 1.12B | 0.27778 |
 
-Codes used: 334510, 339114, 621210 (expected hint: 621210|339114)
+Codes used: 339114, 423450, 621210 (expected hint: 621210|339114)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -61,22 +60,23 @@ Codes used: 334510, 339114, 621210 (expected hint: 621210|339114)
 
 **Question:** How big is the US market for point-of-sale systems for full-service restaurants in 2026?
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | USD 497.00M | USD 874.49M | USD 1.79B | C |
+| **Ours (TAM)** | USD 372.80M | USD 1.12B | USD 2.98B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | USD 256.04M | 0.61539 |
-| published | USD 1.14B | 0.00000 |
-| top_down | USD 1.86B | 0.38462 |
+| bottom_up | USD 170.69M | 0.00000 |
+| published | USD 5.56B | 0.00000 |
+| supply_side | USD 221.82B | 0.00000 |
+| top_down | USD 1.12B | 1.00000 |
 
-Codes used: 513210, 722511 (expected hint: 722511)
+Codes used: 423430, 513210, 541512, 722511 (expected hint: 722511)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -86,22 +86,23 @@ Codes used: 513210, 722511 (expected hint: 722511)
 
 **Question:** What is the total addressable market for pet food bought by US households in 2026, in USD?
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `petfood_run4.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | USD 46.09B | USD 62.20B | USD 90.56B | C |
+| **Ours (TAM)** | USD 30.49B | USD 118.91B | USD 275.68B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| published | USD 140.25B | 0.00000 |
-| supply_side | USD 50.30B | 0.38462 |
-| top_down | USD 69.64B | 0.61539 |
+| bottom_up | USD 147.45B | 0.35714 |
+| published | USD 52.81B | 0.17857 |
+| supply_side | USD 63.52B | 0.17857 |
+| top_down | USD 159.17B | 0.28571 |
 
-Codes used: 311111, 459910 (expected hint: 311111|453910)
+Codes used: 311111, 311119, 459910 (expected hint: 311111|453910)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -111,23 +112,21 @@ Codes used: 311111, 459910 (expected hint: 311111|453910)
 
 **Question:** What is the market size for agricultural tractors in India in 2026, in INR?
 
-**Our run:** report `tractors_fix.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | INR 187.04M | INR 436.44M | INR 935.22M | C |
+| **Ours (TAM)** | INR 310.92B | INR 614.31B | INR 789.39B | C |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | INR 125.93M | 0.00000 |
-| published | INR 438.62B | 0.00000 |
-| supply_side | INR 436.44M | 1.00000 |
-| top_down | INR 9.72B | 0.00000 |
+| published | INR 774.18B | 0.33333 |
+| supply_side | INR 534.37B | 0.66667 |
 
-Codes used: 28211, 33124, 46531 (expected hint: 28211|2821)
+Codes used: 28211, 4653 (expected hint: 28211|2821)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -137,20 +136,8 @@ Codes used: 28211, 33124, 46531 (expected hint: 28211|2821)
 
 **Question:** TAM for clinic management software for private clinics in India, 2026, in USD
 
-**Our run:** report `gate_run1.json`, status `completed`
-
-| | Low | Base | High | Grade |
-| --- | --- | --- | --- | --- |
-| **Ours (TAM)** | USD 446.17M | USD 637.38M | USD 892.34M | C |
-| **Copilot** |  |  |  |  |
-
-Our methods (weight 0 = shown but did not set the value):
-
-| Method | Base | Weight |
-| --- | --- | --- |
-| published | USD 637.38M | 1.00000 |
-
-Codes used: 46512, 58201, 58202 (expected hint: 8620|86201)
+**Our run:** report `gate_run3.json`, status `failed` (`insufficient_data`)
+Codes used: 58202, 62011, 86201 (expected hint: 8620|86201)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -160,21 +147,23 @@ Codes used: 46512, 58201, 58202 (expected hint: 8620|86201)
 
 **Question:** What is the UK market for coffee shops (licensed and unlicensed cafes) in 2026, in GBP?
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | GBP 11.70B | GBP 19.08B | GBP 31.70B | A |
+| **Ours (TAM)** | GBP 8.68B | GBP 13.94B | GBP 23.07B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | GBP 25.29B | 0.50000 |
-| top_down | GBP 12.86B | 0.50000 |
+| bottom_up | GBP 11.34B | 0.50000 |
+| published | GBP 38.66B | 0.00000 |
+| supply_side | GBP 2.16B | 0.00000 |
+| top_down | GBP 16.54B | 0.50000 |
 
-Codes used: 56102, 5630 (expected hint: 56102|5610)
+Codes used: 5610 (expected hint: 56102|5610)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -184,22 +173,20 @@ Codes used: 56102, 5630 (expected hint: 56102|5610)
 
 **Question:** Estimate the 2026 market for cloud accounting software for small businesses in the United Kingdom, in GBP.
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | GBP 22.79M | GBP 57.68M | GBP 117.64M | D |
+| **Ours (TAM)** | GBP 25.67M | GBP 51.34M | GBP 102.68M | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | GBP 15.64M | 0.72727 |
-| published | GBP 491.76M | 0.00000 |
-| top_down | GBP 169.80M | 0.27273 |
+| supply_side | GBP 51.34M | 1.00000 |
 
-Codes used: 5829, 62012, 6920 (expected hint: 62012|58290)
+Codes used: 62020, 63110, 69201 (expected hint: 62012|58290)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -209,22 +196,22 @@ Codes used: 5829, 62012, 6920 (expected hint: 62012|58290)
 
 **Question:** What is the German market for bicycles and e-bikes in 2026, in EUR?
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | EUR 2.05B | EUR 3.44B | EUR 6.23B | C |
+| **Ours (TAM)** | EUR 3.83B | EUR 6.68B | EUR 11.67B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| published | EUR 99.69M | 0.00000 |
-| supply_side | EUR 319.31M | 0.44444 |
-| top_down | EUR 5.94B | 0.55556 |
+| published | EUR 5.16K | 0.00000 |
+| supply_side | EUR 4.63B | 0.44444 |
+| top_down | EUR 8.32B | 0.55556 |
 
-Codes used: 30.92, 47.40, 47.63 (expected hint: 30.92|C3092)
+Codes used: 30.92, 46.72, 47.63 (expected hint: 30.92|C3092)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |
@@ -234,22 +221,22 @@ Codes used: 30.92, 47.40, 47.63 (expected hint: 30.92|C3092)
 
 **Question:** Market size for residential rooftop solar installation in France and Spain in 2026, in EUR
 
-**Our run:** report `gate_run1.json`, status `completed`
+**Our run:** report `gate_run3.json`, status `completed`
 
 | | Low | Base | High | Grade |
 | --- | --- | --- | --- | --- |
-| **Ours (TAM)** | EUR 4.11B | EUR 6.84B | EUR 12.41B | C |
+| **Ours (TAM)** | EUR 4.29B | EUR 13.78B | EUR 42.81B | D |
 | **Copilot** |  |  |  |  |
 
 Our methods (weight 0 = shown but did not set the value):
 
 | Method | Base | Weight |
 | --- | --- | --- |
-| bottom_up | EUR 23.47B | 0.00000 |
-| supply_side | EUR 992.51M | 0.00000 |
-| top_down | EUR 6.84B | 1.00000 |
+| bottom_up | EUR 20.25B | 0.50000 |
+| supply_side | EUR 1.08B | 0.00000 |
+| top_down | EUR 7.31B | 0.50000 |
 
-Codes used: 41, 42.2, 68.12 (expected hint: 43.21|F4321)
+Codes used: 35.12, 41, 43.21, 43.22 (expected hint: 43.21|F4321)
 
 | Copilot scope / method / sources | Difference and why |
 | --- | --- |

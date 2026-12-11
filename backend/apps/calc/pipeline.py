@@ -26,8 +26,9 @@ Rules:
   the figure, the report's stated growth rate (a fact) and the years (an assumption). It is
   applied after any currency conversion, wherever that fact is used.
 - TAM methods are triangulated (tier D never sets the central value; InsufficientEvidence
-  propagates when no method can). The triangulated value is a ``blend.v1`` node, so SAM
-  top-down (TAM × Π segment shares, from SamSegment rows) and SOM top-down (SAM × achievable
+  propagates when no method can). The triangulated value is a ``blend.v1`` node (blend.v2 when
+  the methods that carry weight are more than 2× apart and the range is widened to span them),
+  so SAM top-down (TAM × Π segment shares, from SamSegment rows) and SOM top-down (SAM × achievable
   share, from SomSetting) stay fully traceable.
 - SAM bottom-up (plan "sam") and SOM bottom-up (plan "som", or reachable customers taken from
   the SAM bottom-up buyers) are triangulated with the top-down route; > 2× apart sets the
@@ -57,7 +58,7 @@ from apps.calc.persist import LineageWriter, assumption_value, fact_value, new_r
 from apps.calc.triangulate import InsufficientEvidence, MethodOutcome, Triangulation, triangulate
 from apps.calc.values import CalcValue
 from apps.estimates.models import CodeMapping, Estimate, EstimateResult, SamSegment, SomSetting
-from apps.ledger.models import Assumption, Fact, FactStatus
+from apps.ledger.models import Assumption, AssumptionOrigin, Fact, FactStatus
 from core.models import Method
 
 DEFAULT_SOM_HORIZON = 3
@@ -437,7 +438,7 @@ def _central_node(ctx: _Context, m: _Measure) -> NodeResult:
     ]
     if len(contributing) == 1:
         return contributing[0][2]
-    formula = get_formula("blend.v1")
+    formula = get_formula("blend.v2" if tri.widened else "blend.v1")
     inputs = tuple((blend_role(method, weight), n.as_value()) for method, weight, n in contributing)
     by_role = {role: [v.range] for role, v in inputs}
     node = NodeResult(
@@ -463,7 +464,12 @@ def _triangulate(m: _Measure, target_year: int) -> Triangulation:
     return m.triangulation
 
 
-def _derived_grade(tri: Triangulation, parent_measure: str, parent: GradeResult) -> GradeResult:
+def _derived_grade(
+    tri: Triangulation,
+    parent_measure: str,
+    parent: GradeResult,
+    priors: Mapping[str, Sequence[str]] | None = None,
+) -> GradeResult:
     """Grade of SAM/SOM: never better than the parent measure it was derived from."""
     contributing = {w.method for w in tri.methods if w.raw_weight > 0}
     inherited = GradeResult(
@@ -471,7 +477,7 @@ def _derived_grade(tri: Triangulation, parent_measure: str, parent: GradeResult)
     )
     if contributing == {"top_down"}:
         return inherited
-    own = grade(tri)
+    own = grade(tri, priors)
     if "top_down" in contributing and inherited.grade > own.grade:  # "D" > "A": worse
         return inherited
     return own
@@ -628,10 +634,11 @@ def _finish_derived(
     except InsufficientEvidence as exc:
         problems.append(f"{measure}: {exc}")
         return m
+    priors = _priors(ctx, runs)
     if parent is not None and parent.grade is not None:
-        m.grade = _derived_grade(tri, parent.measure, parent.grade)
+        m.grade = _derived_grade(tri, parent.measure, parent.grade, priors)
     else:
-        m.grade = grade(tri)
+        m.grade = grade(tri, priors)
     return m
 
 
@@ -643,6 +650,24 @@ def _target_year(estimate: Estimate) -> int:
         return int(spec.get("target_year") or timezone.now().year)
     except (TypeError, ValueError):
         return timezone.now().year
+
+
+def _priors(ctx: _Context, runs: list[_MethodRun]) -> dict[str, list[str]]:
+    """Method → labels of the agent-proposed assumptions it uses that no fact supports (guesses
+    the user has not replaced): the grade counts such a method as no better than tier C."""
+    priors: dict[str, list[str]] = {}
+    for run in runs:
+        if run.node is None:
+            continue
+        for ref in sorted(_assumptions_used(run.node, ctx.nodes)):
+            a = ctx.by_id.get(ref)
+            if (
+                a is not None
+                and a.origin == AssumptionOrigin.AGENT
+                and not a.supporting_facts.exists()
+            ):
+                priors.setdefault(run.method, []).append(a.key)
+    return priors
 
 
 def _assumptions_used(node: NodeResult, registry: Mapping[str, NodeResult]) -> set[str]:
@@ -716,6 +741,19 @@ class _Writer(LineageWriter):
         self.save_node(node)
 
 
+def _run_notes(run: _MethodRun, reasons: Mapping[str, str], widened: set[str]) -> str:
+    """The method run's own note plus why it carries no weight, or that its weight was blended
+    into a range widened to span methods that disagree."""
+    parts = [run.note] if run.note else []
+    if run.method in reasons:
+        parts.append(reasons[run.method])
+    elif run.method in widened:
+        parts.append(
+            "the methods that carry weight disagree by more than 2×: the range spans all of them"
+        )
+    return " ".join(parts)
+
+
 def _persist(
     estimate: Estimate, ctx: _Context, measures: list[_Measure]
 ) -> tuple[int, dict[str, EstimateResult]]:
@@ -726,6 +764,8 @@ def _persist(
         for m in measures:
             tri = m.triangulation
             weights = {w.method: w.weight for w in tri.methods} if tri else {}
+            reasons = {w.method: w.exclusion for w in tri.methods if w.exclusion} if tri else {}
+            widened = {w.method for w in tri.methods if w.raw_weight > 0} if tri else set()
             for run in m.runs:
                 if run.node is not None:
                     writer.write_tree(run.node)
@@ -737,7 +777,7 @@ def _persist(
                     node=run.node,
                     weight=weights.get(run.method),
                     grade=m.grade.grade if (m.grade and run.node is not None) else None,
-                    notes=run.note,
+                    notes=_run_notes(run, reasons, widened if tri and tri.widened else set()),
                 )
             if tri is not None and m.grade is not None:
                 results[m.measure] = writer.save_result(
@@ -773,7 +813,7 @@ def run_calculation(estimate: Estimate) -> CalculationOutcome:
         )
     tam = _Measure("TAM", tam_runs)
     # InsufficientEvidence propagates: every computed method relies on tier D evidence.
-    tam.grade = grade(_triangulate(tam, _target_year(estimate)))
+    tam.grade = grade(_triangulate(tam, _target_year(estimate)), _priors(ctx, tam.runs))
     measures = [tam]
 
     sam = _sam(ctx, plan, tam, problems)

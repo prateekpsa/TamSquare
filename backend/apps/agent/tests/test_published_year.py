@@ -141,7 +141,7 @@ def test_end_to_end_adjustment_is_traced_and_the_assumption_is_visible() -> None
         estimate=estimate, key="scope_adjustment_us", label="scope", unit="percent",
         low=D(60), base=D(75), high=D(90), rationale="Scope of the published figure.",
     )  # fmt: skip
-    plan, notes = build_method_plan(
+    plan, _notes = build_method_plan(
         selection.drafts, set(estimate.assumptions.values_list("key", flat=True)), ["US"]
     )
     assert plan["adjust"] == [

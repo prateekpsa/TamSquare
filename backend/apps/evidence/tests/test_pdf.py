@@ -116,7 +116,7 @@ def test_pdf_page_yields_a_validated_fact_with_page_ref(
     mock_web.add_page(url, make_pdf(PAGES), "application/pdf")
     fake_llm.add("evidence_queries.v1", {"queries": ["veterinary practice software pricing US"]})
     # The model's page_ref is replaced by the page the quote is actually on.
-    fake_llm.add("extract_figures.v2", extraction(figure(page_ref="p. 99")))
+    fake_llm.add("extract_figures.v3", extraction(figure(page_ref="p. 99")))
     estimate: Estimate = EstimateFactory.create(target_year=2026, confidentiality="internal")
 
     facts = gather_evidence(

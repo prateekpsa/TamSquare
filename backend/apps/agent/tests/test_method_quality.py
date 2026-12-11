@@ -221,7 +221,7 @@ def test_out_of_bounds_shares_are_rejected_retried_then_dropped(
     world: dict[str, Any], fake_llm: Any, analyst: User
 ) -> None:
     fake_llm.add(
-        "propose_assumptions.v2",
+        "propose_assumptions.v3",
         {"assumptions": [_share("buyer_spend_share_us", "10", "20", "30"),
                          _share("vertical_share_us", "0.05", "0.1", "0.3")]},
         {"assumptions": [_share("buyer_spend_share_us", "5", "8", "15")]},
@@ -241,12 +241,12 @@ def test_out_of_bounds_shares_are_rejected_retried_then_dropped(
     assert all("out of bounds" in r["reason"] for r in reasons)
     assert out.detail["missing"] == ["buyer_spend_share_us"]
     # The model saw the magnitude it multiplies, and the retry saw why it was rejected.
-    first, retry = [c for c in fake_llm.calls if c.prompt_id == "propose_assumptions.v2"]
+    first, retry = [c for c in fake_llm.calls if c.prompt_id == "propose_assumptions.v3"]
     slot = next(s for s in first.variables["slots"] if s["key"] == "buyer_spend_share_us")
     assert slot["applies_to"].startswith("USD 62.8B (") and slot["max_percent"] == 10
     assert [s["key"] for s in retry.variables["slots"]] == ["buyer_spend_share_us"]
     assert "out of bounds" in retry.variables["feedback"][0]["reason"]
-    assert "USD 62.8B" in render_prompt("propose_assumptions.v2", first.variables).user
+    assert "USD 62.8B" in render_prompt("propose_assumptions.v3", first.variables).user
     # Without its share, top_down is dropped; supply_side stays.
     keys = set(estimate.assumptions.values_list("key", flat=True))
     plan, notes = build_method_plan(out.update["selection"], keys, ["US"])
@@ -281,3 +281,26 @@ def test_unanchored_assumption_gets_an_honest_wide_range() -> None:
         _proposal("percent", "2", "3", "3.5"), {"max_percent": 4}, anchored=False
     )
     assert capped.high == 4
+
+
+def test_consumer_bottom_up_asks_for_per_person_figures() -> None:
+    """The buyer count is a population in persons: spend and share must be per person, so a
+    per-household figure (pet food, groceries) is not multiplied by a head count."""
+    from apps.agent.llm.schemas import MarketSpec
+
+    spec = MarketSpec.model_validate(
+        {**SPEC, "product": "Pet food", "buyer_type": "b2c", "buyer_description": "Households"}
+    )
+    population: Fact = FactFactory.create(
+        source=DataSource.objects.get(slug="census_econ"),
+        label="Population, total, United States, 2025",
+        unit="persons", currency=None, value=Decimal(340_000_000), period_label="2025",
+        period_start=date(2025, 1, 1), period_end=date(2025, 12, 31),
+    )  # fmt: skip
+    facts = _refs((population, "00"))
+    selection = binding.select(spec, _plan("bottom_up"), facts, [])
+    [draft] = selection.drafts
+    assert draft["facts"] == {"buyers": [str(population.pk)]}
+    for key in ("annual_spend_us", "adoption_share_us"):
+        assert "PERSONS" in selection.slots[key]["purpose"]
+        assert "average household size" in selection.slots[key]["purpose"]

@@ -60,3 +60,6 @@ backend/data/taxonomy/hs_2022/
 # NIC 2008 sub-class titles come from the MoSPI PDF; reproduction needs MoSPI permission (by e-mail).
 # Re-created locally by fetch_taxonomy and load_taxonomy; not committed.
 backend/data/taxonomy/nic_2008/
+
+# data.gov.in catalogue dump (209 MB, regenerable; not source)
+data_gov_in/

@@ -7,6 +7,11 @@ group and division of the requested code, all size classes combined; the finest 
 is used. Money is in national currency with the SDMX unit multiplier (usually millions), which
 is applied in the fact and named in the label.
 
+Industry codes: the dataflow is ISIC Rev. 4. A NACE Rev. 2.1 code is translated through the
+stored official correspondence chain (NACE Rev. 2.1 - NACE Rev. 2 - ISIC Rev. 4) and every
+linked ISIC activity is queried, one fact per activity labelled with its code and the kind of
+correspondence (apps/taxonomy/nace.py).
+
 The OECD API is strictly rate-limited (about one request a minute in data_sources.json) and
 refuses `lastNObservations`, so "latest" asks for everything since LATEST_START.
 """
@@ -17,15 +22,16 @@ from dataclasses import dataclass
 
 from apps.sources.connectors.base import FactDraft, RawResponse, SeriesQuery, SeriesRef
 from apps.sources.connectors.sdmx_base import (
+    ActivityLink,
     SdmxConnector,
-    activity_codes,
     activity_notation,
+    activity_plan,
     is_requested_code,
     iso3,
     load_json,
     national_currency,
     parse_sdmx_json,
-    pick_year,
+    pick_activities,
     scale_label,
     unit_multiplier,
 )
@@ -62,10 +68,13 @@ class OECDConnector(SdmxConnector):
 
     def discover(self, query: SeriesQuery) -> list[SeriesRef]:
         area = iso3(query.geography)
-        codes = activity_codes(query.industry_system, query.industry_code)
         measures = [m for m in (query.measures or tuple(MEASURES)) if m in MEASURES]
-        if area is None or not codes or not measures:
+        if area is None or not measures:
             return []
+        plan = activity_plan(query.industry_system, query.industry_code, "isic_r4")
+        if not plan.links:
+            return []
+        codes = list(dict.fromkeys(c for link in plan.links for c in link.candidates))
         key = ".".join(
             ["A", area, "+".join(MEASURES[m].code for m in measures), "+".join(codes), "_T", ""]
         )
@@ -83,7 +92,12 @@ class OECDConnector(SdmxConnector):
                 industry_system=query.industry_system,
                 industry_code=query.industry_code,
                 human_url=HUMAN_URL,
-                extra=(("codes", tuple(codes)), ("year", query.year)),
+                extra=(
+                    ("links", tuple((li.code, li.exact, li.candidates) for li in plan.links)),
+                    ("translated", plan.translated),
+                    ("requested", plan.requested),
+                    ("year", query.year),
+                ),
             )
         ]
 
@@ -91,22 +105,47 @@ class OECDConnector(SdmxConnector):
         observations = parse_sdmx_json(load_json(raw.content))
         extra = raw.ref.extra_dict()
         requested = raw.ref.industry_code
+        translated = bool(extra.get("translated"))
         by_code = {m.code: (name, m) for name, m in MEASURES.items()}
         geography = raw.ref.geography
-        for code in extra["codes"]:  # finest level with data wins
-            at_code = [
+        links = [ActivityLink(c, e, tuple(cand)) for c, e, cand in extra["links"]]
+        picks = pick_activities(
+            links,
+            lambda code: [
                 o
                 for o in observations
                 if o.dims.get("ACTIVITY") == code and o.dims.get("SIZE_CLASS", "_T") == "_T"
-            ]
-            year = pick_year(at_code, extra["year"])
-            if year is None:
-                continue
-            exact = is_requested_code(requested, code)
+            ],
+            extra["year"],
+        )
+        drafts = []
+        for pick in picks:
+            code = pick.sdmx_code
+            year = pick.year
             notation = activity_notation(code)
-            drafts = []
-            for obs in at_code:
-                if obs.year != year or obs.dims.get("MEASURE") not in by_code:
+            same_code = notation.replace(".", "") == pick.link.code
+            system: str | None
+            fact_code: str | None
+            if translated:
+                # NACE Rev. 2.1 request: the ISIC Rev. 4 activity actually queried and how the
+                # official correspondence links it to the requested code.
+                how = "exact" if pick.link.exact and same_code else "partial"
+                tag = f"; matches {extra['requested']} ({how} correspondence)"
+                system, fact_code = "isic_r4", notation.replace(".", "")
+                fallback_from = None if same_code else pick.link.code
+            else:
+                tag = ""
+                exact = is_requested_code(requested, code)
+                system = raw.ref.industry_system if exact else None
+                fact_code = requested if exact else None
+                fallback_from = None if exact else requested
+            for obs in observations:
+                if (
+                    obs.dims.get("ACTIVITY") != code
+                    or obs.dims.get("SIZE_CLASS", "_T") != "_T"
+                    or obs.year != year
+                    or obs.dims.get("MEASURE") not in by_code
+                ):
                     continue
                 name, measure = by_code[obs.dims["MEASURE"]]
                 unit_code = obs.dims.get("UNIT_MEASURE", "")
@@ -131,23 +170,22 @@ class OECDConnector(SdmxConnector):
                         label=(
                             f"OECD SDBS: {measure.label}, ISIC Rev. 4 {notation} "
                             f"{obs.names.get('ACTIVITY', '')}, "
-                            f"{obs.names.get('REF_AREA', geography)}, {year}{suffix}"
+                            f"{obs.names.get('REF_AREA', geography)}, {year}{suffix}{tag}"
                         ),
                         unit=measure.unit,
                         scale=scale,
                         currency=currency,
                         series_id=f"SDBS:{measure.code}:{obs.dims.get('REF_AREA')}:{code}",
-                        industry_system=raw.ref.industry_system if exact else None,
-                        industry_code=requested if exact else None,
+                        industry_system=system,
+                        industry_code=fact_code,
                         notes={
                             "classification": "ISIC Rev. 4",
                             "activity": code,
                             "measure": name,
                             "unit_measure": unit_code,
-                            **({"fallback_from": requested} if not exact else {}),
+                            **({"requested": extra["requested"]} if translated else {}),
+                            **({"fallback_from": fallback_from} if fallback_from else {}),
                         },
                     )
                 )
-            if drafts:
-                return drafts
-        return []
+        return drafts

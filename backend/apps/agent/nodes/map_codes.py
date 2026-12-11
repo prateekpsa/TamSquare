@@ -2,8 +2,9 @@
 
 Candidates come only from the taxonomy search (pgvector, keyword fallback) in the system that
 suits the geography, searched twice: once for the industry of the BUYERS and once for the
-industry that makes, sells or installs the PRODUCT. The LLM (map_codes.v2) gives each code a
-role; a code that is not a candidate of that role is rejected and recorded in the step detail.
+industry that makes, sells or installs the PRODUCT. The LLM (map_codes.v3) gives each code a
+role and, for sellers, a value-chain stage (producer, distributor, retailer, service);
+a code that is not a candidate of that role is rejected and recorded in the step detail.
 For a business market the role sets the stored flag (buyer: is_niche false, seller: true),
 which binding reads as "buyer industry" / "seller industry".
 """
@@ -25,9 +26,10 @@ from apps.estimates.models import CodeMapping, Estimate, EstimateStatus, Propose
 from apps.taxonomy.models import IndustryCode
 from apps.taxonomy.services import CodeMatch, search_codes
 
-PROMPT_ID = "map_codes.v2"
+PROMPT_ID = "map_codes.v3"
 GUARANTEED_PER_PHRASE = 3
 PRINCIPAL_KEY = "principal_codes"  # Estimate.spec key: ["<geography>:<seller code>", ...]
+STAGES_KEY = "seller_stages"  # Estimate.spec key: {"<geography>:<seller code>": stage}
 
 EU_COUNTRIES = frozenset(
     {"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "EL", "HU",
@@ -175,6 +177,16 @@ def _rank(
     rejected: list[dict[str, str]] = []
     for choice in reply.choices if reply else []:
         role = choice.role or ("seller" if choice.is_niche else "buyer")
+        if role == "buyer" and reply and not reply.buyers_defined_by_industry:
+            rejected.append(
+                {
+                    "system": choice.system,
+                    "code": choice.code,
+                    "role": role,
+                    "reason": "buyers are not defined by an industry",
+                }
+            )
+            continue
         in_role = {m.code.code for m in found.pool(role)}
         if choice.system != system or choice.code not in in_role:
             # Not a candidate, or a candidate only of the other role (e.g. a software
@@ -183,7 +195,12 @@ def _rank(
         elif all(c.code != choice.code for c in accepted):
             accepted.append(
                 choice.model_copy(
-                    update={"role": role, "is_niche": _stored_niche(spec, choice, role)}
+                    update={
+                        "role": role,
+                        "is_niche": _stored_niche(spec, choice, role),
+                        # A stage only describes a seller code.
+                        "stage": choice.stage if role == "seller" else None,
+                    }
                 )
             )
     kept: set[tuple[str, str]] = set()
@@ -216,6 +233,7 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
     detail: dict[str, Any] = {"prompt_id": PROMPT_ID, "geographies": {}}
     cache: dict[str, Candidates] = {}
     principal: list[str] = []
+    stages: dict[str, str] = {}
     for geography in spec.geographies:
         system = system_for(geography)
         if system not in cache:
@@ -229,18 +247,25 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
             for c in accepted
             if c.role == "seller" and c.principal_output
         ]
+        stages |= {
+            principal_key(geography, c.code): c.stage
+            for c in accepted
+            if c.role == "seller" and c.stage
+        }
         detail["geographies"][geography] = {
             "system": system,
             "candidates": {"buyer": len(found.buyer), "seller": len(found.seller)},
             "proposed": [c.code for c in accepted],
             "roles": {c.code: c.role for c in accepted},
+            "stages": {c.code: c.stage for c in accepted if c.role == "seller" and c.stage},
             "rejected": rejected,
             **({"note": error} if error else {}),
         }
     mappings = _store(estimate, proposals)
     # Which seller codes are the product's own industry (read by binding for the share bounds).
     # Kept on the estimate, outside the user-editable MarketSpec fields.
-    estimate.spec = {**(estimate.spec or {}), PRINCIPAL_KEY: principal}
+    # Which value-chain stage each seller code is (read by binding: one stage per product).
+    estimate.spec = {**(estimate.spec or {}), PRINCIPAL_KEY: principal, STAGES_KEY: stages}
     estimate.save(update_fields=["spec", "updated_at"])
     return StepOutput(
         update={"mappings": mappings},

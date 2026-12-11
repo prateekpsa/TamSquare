@@ -276,6 +276,44 @@ def nace21_to_nace2(correspondence_tsv: Path) -> list[Link]:
     return one_to_one(links)
 
 
+_NACE2_SECTIONS: tuple[tuple[str, int, int], ...] = (
+    ("A", 1, 3), ("B", 5, 9), ("C", 10, 33), ("D", 35, 35), ("E", 36, 39), ("F", 41, 43),
+    ("G", 45, 47), ("H", 49, 53), ("I", 55, 56), ("J", 58, 63), ("K", 64, 66), ("L", 68, 68),
+    ("M", 69, 75), ("N", 77, 82), ("O", 84, 84), ("P", 85, 85), ("Q", 86, 88), ("R", 90, 93),
+    ("S", 94, 96), ("T", 97, 98), ("U", 99, 99),
+)  # fmt: skip
+
+
+def nace2_codes(correspondence_tsv: Path) -> list[CodeRow]:
+    """NACE Rev. 2 code list, read from the NACE2_Code / NACE2_Heading columns of Eurostat's
+    NACE Rev. 2.1 - NACE Rev. 2 correspondence table (it lists every Rev. 2 section, division,
+    group and class: 21 + 88 + 272 + 615). Notation as published: 47.64, 47.6, 47, G."""
+    reader = csv.DictReader(
+        io.StringIO(correspondence_tsv.read_text(encoding="utf-8-sig")), delimiter="\t"
+    )
+    titles: dict[str, str] = {}
+    for row in reader:
+        code = _clean(row["NACE2_Code"])
+        if code:
+            titles.setdefault(code, _clean(row["NACE2_Heading"]))
+
+    def section_of(division: str) -> str:
+        number = int(division)
+        return next(s for s, lo, hi in _NACE2_SECTIONS if lo <= number <= hi)
+
+    result = []
+    for code, title in titles.items():
+        if _is_section(code):
+            result.append(CodeRow(code, title, 1, ""))
+        elif re.fullmatch(r"\d{2}", code):
+            result.append(CodeRow(code, title, 2, section_of(code)))
+        elif re.fullmatch(r"\d{2}\.\d", code):
+            result.append(CodeRow(code, title, 3, code[:2]))
+        elif re.fullmatch(r"\d{2}\.\d{2}", code):
+            result.append(CodeRow(code, title, 4, code[:4]))
+    return sorted(result, key=lambda r: (r.level, r.code))
+
+
 def hs2022_to_hs2017(correlation_xlsx: Path) -> list[Link]:
     """UNSD HS 2022 – HS 2017 correlation table; only '1:1' subheadings are exact."""
     wb = openpyxl.load_workbook(correlation_xlsx, read_only=True, data_only=True)

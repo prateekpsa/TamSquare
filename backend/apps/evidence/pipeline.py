@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.agent.llm import schemas
 from apps.agent.llm.gateway import LLMError, get_gateway
-from apps.evidence import extract, published, search, validate
+from apps.evidence import extract, geography, published, search, validate
 from apps.evidence.fetcher import FetchedPage, FetchError, SafeFetcher
 from apps.ledger.models import Fact
 from apps.ledger.services import NewFact, create_fact
@@ -96,6 +96,27 @@ def _geography(figure: schemas.ExtractedFigure, request: EvidenceRequest) -> str
     return "WLD"
 
 
+def _page_geographies(
+    accepted: list[validate.ValidatedFigure],
+) -> dict[int, geography.FigureGeography]:
+    """The geography the page gives each market-size / growth-rate figure (by id of the item).
+    Never the geography searched for: a page that does not say is UNSPEC. A growth rate with no
+    geography of its own takes the one geography all the page's market sizes share."""
+    out: dict[int, geography.FigureGeography] = {}
+    for item in accepted:
+        if item.figure.figure_type in geography.STRICT_TYPES:
+            out[id(item)] = geography.resolve(item.figure)
+    sizes = {
+        g.code
+        for item in accepted
+        if item.figure.figure_type == "market_size" and (g := out.get(id(item))) is not None
+    }
+    for item in accepted:
+        if item.figure.figure_type == "growth_rate" and id(item) in out:
+            out[id(item)] = geography.inherit(out[id(item)], sizes)
+    return out
+
+
 class _Context:
     def __init__(self, estimate: Any, fetcher: SafeFetcher) -> None:
         self.estimate = estimate
@@ -165,6 +186,7 @@ def _record_page(
         report_info.report.publication_date if report_info else None
     ) or text.publication_date
     series_id = "url:" + hashlib.sha256(page.url.encode()).hexdigest()[:32]
+    page_geographies = _page_geographies(accepted)
     facts: list[Fact] = []
     for item in accepted:
         fig = item.figure
@@ -185,13 +207,22 @@ def _record_page(
                 period_label=item.period_label,
                 period_start=item.period_start,
                 period_end=item.period_end,
-                geography=_geography(fig, request),
+                geography=(
+                    page_geographies[id(item)].code
+                    if id(item) in page_geographies
+                    else _geography(fig, request)
+                ),
                 source=source,
                 dataset=snapshot.dataset,
                 series_id=series_id,
                 snapshot=snapshot,
                 report=report_info.report if report_info else None,
                 extraction_method="quoted_text",
+                extraction_path=(
+                    geography.meta_for(fig, page_geographies[id(item)]).encode()
+                    if id(item) in page_geographies
+                    else None
+                ),
                 quote=fig.quote,
                 page_ref=fig.page_ref,
                 source_url=page.url,

@@ -202,6 +202,61 @@ def test_missing_fx_rate_fails_only_that_method() -> None:
 
 
 @pytest.mark.django_db
+def test_method_runs_store_why_a_method_has_no_weight() -> None:
+    estimate = EstimateFactory.create(currency="USD")
+    _single_market(estimate)
+    assert estimate.spec is not None
+    plan = estimate.spec["method_plan"]
+    far = _fact("900000000000", "money", currency="USD", tier="D")  # a web figure, tier D
+    _assume(estimate, "published_share", "percent", 50, 60, 70)
+    plan["methods"].append(
+        {
+            "method": "published",
+            "formula_id": "published.v1",
+            "geography": "US",
+            "inputs": {"published_value": _f(far), "scope_adjustment": _a("published_share")},
+        }
+    )
+    _set_plan(estimate, plan)
+
+    outcome = run_calculation(estimate)
+
+    published = MethodRun.objects.get(estimate=estimate, method="published")
+    assert published.weight == 0 and "tier D" in published.notes
+    assert not MethodRun.objects.get(estimate=estimate, method="bottom_up").notes.count("tier D")
+    assert outcome.lineage is not None and outcome.lineage.ok
+
+
+@pytest.mark.django_db
+def test_range_spans_methods_that_carry_weight_and_disagree() -> None:
+    estimate = EstimateFactory.create(currency="USD")
+    _single_market(estimate)
+    assert estimate.spec is not None
+    plan = estimate.spec["method_plan"]
+    # Top-down 10x higher than bottom-up: both tier A, so both keep their weight.
+    big = _fact("600000000000", "money", currency="USD")
+    plan["methods"][1]["inputs"]["parent_market"] = _f(big)
+    _set_plan(estimate, plan)
+    share = _assume(estimate, "sam_share_geography", "percent", 40, 50, 60)
+    SamSegment.objects.create(
+        estimate=estimate, dimension="geography", values=["US-CA"], share_assumption=share
+    )
+
+    outcome = run_calculation(estimate)
+
+    tam = outcome.results["TAM"]
+    runs = {r.method: r for r in MethodRun.objects.filter(estimate=estimate, measure="TAM")}
+    assert tam.value_low <= min(r.value_low for r in runs.values() if r.value_low is not None)
+    assert tam.value_high >= max(r.value_high for r in runs.values() if r.value_high is not None)
+    assert all("range spans all of them" in r.notes for r in runs.values())
+    blend = CalcNode.objects.get(
+        estimate=estimate, revision=outcome.revision, key="tam.triangulated"
+    )
+    assert blend.formula_id == "blend.v2"
+    assert outcome.lineage is not None and outcome.lineage.ok
+
+
+@pytest.mark.django_db
 def test_tier_d_only_plan_raises_insufficient_evidence() -> None:
     estimate = EstimateFactory.create()
     _single_market(estimate, tier="D")
@@ -371,7 +426,7 @@ def _ranges(draw: Callable[..., Any], unit: frozenset[str], role: str = "") -> R
 
 def _inputs(draw: Callable[..., Any], formula: Formula) -> tuple[dict[str, list[Range]], set[str]]:
     """Ordered input ranges for a formula, and the roles that hold money."""
-    if formula.id == "blend.v1":
+    if formula.id in ("blend.v1", "blend.v2"):
         weights = draw(st.lists(st.integers(0, 10), min_size=1, max_size=3))
         assume(sum(weights) > 0)
         roles = {blend_role(f"m{i}", D(w)): [_ranges(draw, MONEY)] for i, w in enumerate(weights)}
@@ -406,6 +461,7 @@ def test_property_tests_cover_the_expected_formulas() -> None:
         "som.bottom_up.v1",
         "sum.v1",
         "blend.v1",
+        "blend.v2",
         "fx.convert.v1",
         "fx.invert.v1",
         "growth_adjust.v1",

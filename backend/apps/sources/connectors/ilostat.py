@@ -21,7 +21,7 @@ from apps.sources.connectors.base import FactDraft, RawResponse, SeriesQuery, Se
 from apps.sources.connectors.sdmx_base import (
     NO_DATA_STATUSES,
     SdmxConnector,
-    activity_codes,
+    activity_plan,
     iso3,
     load_json,
     parse_sdmx_json,
@@ -50,16 +50,25 @@ class ILOSTATConnector(SdmxConnector):
             return []
         if not query.industry_code:
             return [self._ref(query, area, SECTION_FLOW, "ECO_ISIC4_TOTAL")]
-        codes = activity_codes(query.industry_system, query.industry_code)
-        if not codes:
-            return []
-        finest = codes[0]
-        section = finest[0]
-        if len(finest) == 1:
-            return [self._ref(query, area, SECTION_FLOW, f"ECO_ISIC4_{section}")]
-        division = codes[-1]  # e.g. J62
-        ref = self._ref(query, area, DIVISION_FLOW, f"EC2_ISIC4_{division}")
-        return [replace(ref, extra=(*ref.extra, ("section", section)))]
+        # NACE Rev. 2.1 codes are translated to the ISIC Rev. 4 activities the official
+        # correspondence links them to (one request per distinct division); never sent as ISIC.
+        plan = activity_plan(query.industry_system, query.industry_code, "isic_r4")
+        refs: list[SeriesRef] = []
+        for link in plan.links:
+            codes = list(link.candidates)
+            finest = codes[0]
+            section = finest[0]
+            if len(finest) == 1:
+                ref = self._ref(query, area, SECTION_FLOW, f"ECO_ISIC4_{section}")
+            else:
+                division = codes[-1]  # e.g. J62
+                ref = self._ref(query, area, DIVISION_FLOW, f"EC2_ISIC4_{division}")
+                ref = replace(ref, extra=(*ref.extra, ("section", section)))
+            if plan.translated:
+                ref = replace(ref, extra=(*ref.extra, ("requested", plan.requested)))
+            if all(r.params != ref.params or r.url != ref.url for r in refs):
+                refs.append(ref)
+        return refs
 
     def _ref(self, query: SeriesQuery, area: str, flow: str, activity: str) -> SeriesRef:
         key = f"{area}.A.EMP_TEMP_NB.SEX_T.{activity}"
@@ -92,7 +101,8 @@ class ILOSTATConnector(SdmxConnector):
             )
             area = ref.url.rsplit("/", 1)[1].split(".")[0]
             fallback = self._ref(query, area, SECTION_FLOW, f"ECO_ISIC4_{extra['section']}")
-            fallback = replace(fallback, extra=(*fallback.extra, ("fallback", True)))
+            carried = tuple((k, v) for k, v in ref.extra if k == "requested")
+            fallback = replace(fallback, extra=(*fallback.extra, *carried, ("fallback", True)))
             raw = self._get(fallback)
         if raw.http_status in NO_DATA_STATUSES:
             return []
@@ -114,9 +124,13 @@ class ILOSTATConnector(SdmxConnector):
         division_level = activity.startswith("EC2_")
         # Linked to the requested code only when it is the division or section itself.
         wanted = (requested or "").replace(".", "").upper()
-        exact = bool(wanted) and wanted == (
-            activity[-2:] if division_level else activity.rsplit("_", 1)[1]
+        translated = "requested" in extra  # a NACE Rev. 2.1 request: never "the same code"
+        exact = (
+            not translated
+            and bool(wanted)
+            and wanted == (activity[-2:] if division_level else activity.rsplit("_", 1)[1])
         )
+        tag = f"; matches {extra['requested']} (partial correspondence)" if translated else ""
         drafts = []
         for obs in observations:
             if obs.year != year:
@@ -131,7 +145,7 @@ class ILOSTATConnector(SdmxConnector):
                     obs,
                     label=(
                         f"ILOSTAT: Employment, ISIC Rev. 4 {activity_name}, "
-                        f"{obs.names.get('REF_AREA', raw.ref.geography)}, {year}{in_source}"
+                        f"{obs.names.get('REF_AREA', raw.ref.geography)}, {year}{in_source}{tag}"
                     ),
                     unit="persons",
                     scale=scale,
@@ -144,7 +158,12 @@ class ILOSTATConnector(SdmxConnector):
                         "activity": activity,
                         "measure": "employment",
                         **({"source": obs.attrs["SOURCE"]} if obs.attrs.get("SOURCE") else {}),
-                        **({"fallback_from": requested} if requested and not exact else {}),
+                        **(
+                            {"fallback_from": requested}
+                            if requested and not (exact or translated)
+                            else {}
+                        ),
+                        **({"requested": extra["requested"]} if translated else {}),
                     },
                 )
             )

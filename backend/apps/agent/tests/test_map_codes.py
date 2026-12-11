@@ -118,7 +118,7 @@ def test_seller_code_cannot_be_the_buyer_industry(
     spec = MarketSpec.model_validate(SPEC)
     found = map_codes.candidates(spec, SYSTEM)
     fake_llm.add(
-        "map_codes.v2",
+        "map_codes.v3",
         {
             "geography": "IN",
             "choices": [
@@ -138,7 +138,7 @@ def test_seller_code_cannot_be_the_buyer_industry(
     assert {"code": "5820", "role": "buyer", "system": SYSTEM} in rejected
     assert {"code": "5510", "role": "seller", "system": SYSTEM} in rejected
     # Both lists were shown to the model, labelled.
-    [call] = [c for c in fake_llm.calls if c.prompt_id == "map_codes.v2"]
+    [call] = [c for c in fake_llm.calls if c.prompt_id == "map_codes.v3"]
     buyer_codes = [c["code"] for c in call.variables["buyer_candidates"]]
     assert "5510" in buyer_codes and "5820" not in buyer_codes
     assert "5820" in [c["code"] for c in call.variables["seller_candidates"]]
@@ -151,7 +151,7 @@ def test_consumer_market_takes_sellers_only(
     found = map_codes.candidates(spec, SYSTEM)
     assert found.buyer == []
     fake_llm.add(
-        "map_codes.v2",
+        "map_codes.v3",
         {
             "geography": "IN",
             "choices": [_choice("5510", "buyer"), _choice("5820", "seller", niche=True)],
@@ -211,3 +211,23 @@ def test_principal_seller_industry_share_is_large_not_a_slice() -> None:
     slot = main.slots["vertical_share_in"]
     assert slot["max_percent"] == 100 and slot["min_percent"] == binding.MIN_PRINCIPAL_SHARE
     assert "main output" in slot["purpose"]
+
+
+def test_no_buyer_code_when_buyers_are_not_defined_by_an_industry(
+    codes: dict[str, IndustryCode], fake_llm: Any, analyst: User
+) -> None:
+    """Buyers defined by size ("small businesses") have no industry: the model's buyer pick (an
+    industry only related to the product's subject) is dropped; the seller pick stays."""
+    spec = MarketSpec.model_validate(SPEC)
+    found = map_codes.candidates(spec, SYSTEM)
+    fake_llm.add(
+        "map_codes.v3",
+        {
+            "geography": "IN",
+            "buyers_defined_by_industry": False,
+            "choices": [_choice("5510", "buyer"), _choice("5820", "seller")],
+        },
+    )
+    accepted, rejected, _ = map_codes._rank(_estimate(analyst), spec, "IN", SYSTEM, found)
+    assert [(c.code, c.role) for c in accepted] == [("5820", "seller")]
+    assert rejected[0]["reason"] == "buyers are not defined by an industry"
