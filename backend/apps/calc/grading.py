@@ -17,6 +17,10 @@ DEFAULTS = {
     "old_data_years": 3,
     "old_data_penalty": "1",
     "divergence_penalty": "1",
+    # Methods 10× or more apart: at least one rests on a wrong input, so the result is shaky
+    # whatever the evidence tiers say.
+    "severe_divergence_ratio": "10",
+    "severe_divergence_penalty": "1",
     "agreement_ratio": "1.5",
     "agreement_bonus": "0.5",
     "single_method_penalty": "0.5",
@@ -51,6 +55,10 @@ def grade(result: Triangulation) -> GradeResult:
     if result.divergence_flag:
         score -= Decimal(cfg["divergence_penalty"])  # type: ignore[arg-type]
         reasons.append("methods disagree by more than 2×")
+        severe = Decimal(cfg["severe_divergence_ratio"])  # type: ignore[arg-type]
+        if result.spread_ratio > severe:
+            score -= Decimal(cfg["severe_divergence_penalty"])  # type: ignore[arg-type]
+            reasons.append(f"methods disagree by more than {severe.normalize():f}×")
     elif len(contributing) >= 2 and result.spread_ratio <= Decimal(cfg["agreement_ratio"]):  # type: ignore[arg-type]
         score += Decimal(cfg["agreement_bonus"])  # type: ignore[arg-type]
         reasons.append("methods agree within 1.5×")

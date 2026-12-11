@@ -6,7 +6,7 @@ import uuid
 
 from django.db import models
 
-from core.models import Tier, TimeStampedModel, choices_check
+from core.models import Tier, TimeStampedModel, choices_check, sha256_hex_check
 
 
 class HealthStatus(models.TextChoices):
@@ -102,6 +102,7 @@ class RawSnapshot(TimeStampedModel):
                 fields=["source", "content_sha256"], name="snapshot_source_sha_uniq"
             ),
             models.CheckConstraint(condition=models.Q(byte_size__gte=0), name="snapshot_size_ok"),
+            sha256_hex_check("content_sha256", "snapshot_sha256_hex"),
         ]
         indexes = [
             models.Index(fields=["source", "-retrieved_at"], name="snapshot_source_time_idx"),

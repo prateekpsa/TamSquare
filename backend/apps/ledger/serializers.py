@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.ledger.models import Fact
+from apps.sources.connectors.citations import cite_fact
 from core.decimal_utils import to_api
 
 
@@ -12,6 +13,7 @@ def fact_payload(fact: Fact) -> dict[str, Any]:
     code = fact.industry_code
     snapshot = fact.snapshot
     report = fact.report
+    citation = cite_fact(fact)
     return {
         "id": str(fact.id),
         "label": fact.label,
@@ -43,6 +45,7 @@ def fact_payload(fact: Fact) -> dict[str, Any]:
         ),
         "series_id": fact.series_id,
         "source_url": fact.source_url,
+        "citation": {"text": citation.text, "url": citation.url},
         "extraction": {
             "method": fact.extraction_method,
             "path": fact.extraction_path,

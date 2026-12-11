@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 
-from apps.calc.engine import CalcError, run_formula
+from apps.calc.engine import CalcError, convert_node, run_formula
+from apps.calc.formulas.registry import get_formula
 from apps.calc.pipeline import run_calculation
 from apps.calc.ranges import Range
 from apps.calc.values import CalcValue
@@ -101,3 +102,36 @@ def test_invert_rejects_non_positive_rate() -> None:
     zero = CalcValue(kind="fact", ref="x", label="bad", range=Range.point(0), unit="ratio")
     with pytest.raises(CalcError):
         run_formula("fx.invert.v1", {"rate": [zero]}, key="k", label="l", currency="USD")
+
+
+def test_convert_is_a_registered_formula_used_by_convert_node() -> None:
+    formula = get_formula("fx.convert.v1")
+    assert [s.role for s in formula.inputs] == ["amount", "fx_rate"]
+    assert formula.fn({"amount": [Range.point(1000)], "fx_rate": [Range.point("0.012")]}) == (
+        Range.point(12)
+    )
+    amount = CalcValue(
+        kind="fact", ref="a", label="receipts", range=Range.point(1000), unit="money",
+        currency="INR",
+    )  # fmt: skip
+    rate = CalcValue(kind="fact", ref="r", label="USD per INR", range=Range.point(1), unit="ratio")
+    node = convert_node(amount, rate, to_currency="USD", key="fx", label="l")
+    assert node.formula_id == "fx.convert.v1" and node.unit == "money" and node.currency == "USD"
+
+
+def test_convert_node_checks_units_currency_and_rate() -> None:
+    def value(unit: str, currency: str | None = None, base: int = 1) -> CalcValue:
+        return CalcValue(
+            kind="fact", ref=unit, label=unit, range=Range.point(base), unit=unit,
+            currency=currency,
+        )  # fmt: skip
+
+    amount, rate = value("money", "INR"), value("ratio")
+    with pytest.raises(CalcError, match="'amount'"):
+        convert_node(value("count"), rate, to_currency="USD", key="k", label="l")
+    with pytest.raises(CalcError, match="'fx_rate'"):
+        convert_node(amount, value("percent"), to_currency="USD", key="k", label="l")
+    with pytest.raises(CalcError, match="no currency"):
+        convert_node(value("money"), rate, to_currency="USD", key="k", label="l")
+    with pytest.raises(CalcError, match="positive"):
+        convert_node(amount, value("ratio", base=0), to_currency="USD", key="k", label="l")

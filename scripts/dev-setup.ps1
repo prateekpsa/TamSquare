@@ -7,8 +7,9 @@
     2. Creates backend/.env from .env.example with random secrets (only if it does not exist).
     3. Starts Postgres 16 + pgvector, Redis and SearXNG in Docker (127.0.0.1 only).
     4. Installs backend dependencies (uv sync) and frontend dependencies (npm).
-    5. Waits for Postgres, then runs migrate, sync_sources and (if the taxonomy CSVs exist)
-       load_taxonomy. All three are idempotent.
+    5. Waits for Postgres, then runs setup_db_roles (least-privilege app role, when
+       DATABASE_OWNER_URL is set), migrate (as the owner), sync_sources and (if the taxonomy
+       CSVs exist) load_taxonomy. All are idempotent.
     6. Pulls the Ollama models named in backend/.env if they are missing.
     7. Verifies everything with Django's system check and the local-service tests.
 
@@ -79,11 +80,15 @@ if (Test-Path $envFile) {
     Write-Step 'Creating backend/.env with random secrets'
     $pgPassword    = New-Secret 24
     $redisPassword = New-Secret 24
+    $appPassword   = New-Secret 24
     $output = foreach ($line in Get-Content (Join-Path $backend '.env.example')) {
         if ($line -match '^POSTGRES_PASSWORD=')             { "POSTGRES_PASSWORD=$pgPassword" }
         elseif ($line -match '^REDIS_PASSWORD=')            { "REDIS_PASSWORD=$redisPassword" }
+        elseif ($line -match '^POSTGRES_APP_PASSWORD=')     { "POSTGRES_APP_PASSWORD=$appPassword" }
         elseif ($line -match '^([A-Z0-9_]+)=__GENERATE__$') { "$($Matches[1])=$(New-Secret 32)" }
-        else { $line.Replace('__POSTGRES_PASSWORD__', $pgPassword).Replace('__REDIS_PASSWORD__', $redisPassword) }
+        else {
+            $line.Replace('__POSTGRES_PASSWORD__', $pgPassword).Replace('__POSTGRES_APP_PASSWORD__', $appPassword).Replace('__REDIS_PASSWORD__', $redisPassword)
+        }
     }
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($envFile, (($output -join "`n") + "`n"), $utf8NoBom)
@@ -128,7 +133,15 @@ if (-not $pgReady) { throw 'Postgres did not accept connections within 60 second
 Write-Step 'Migrating the database and loading reference data'
 Push-Location $backend
 try {
-    Invoke-Native 'migrate' { py -3.12 -m uv run python manage.py migrate --noinput }
+    if ($dotenv['DATABASE_OWNER_URL']) {
+        # DATABASE_URL is the least-privilege app role (no DDL): create or update it first (the
+        # accounts data migration writes through it), migrate as the owner, then re-apply grants.
+        Invoke-Native 'setup_db_roles' { py -3.12 -m uv run python manage.py setup_db_roles }
+        Invoke-Native 'migrate' { py -3.12 -m uv run python manage.py migrate --noinput --database owner }
+        Invoke-Native 'setup_db_roles' { py -3.12 -m uv run python manage.py setup_db_roles }
+    } else {
+        Invoke-Native 'migrate' { py -3.12 -m uv run python manage.py migrate --noinput }
+    }
     Invoke-Native 'sync_sources' { py -3.12 -m uv run python manage.py sync_sources }
     if (Test-Path (Join-Path $backend 'data\taxonomy\*\codes.csv')) {
         Invoke-Native 'load_taxonomy' { py -3.12 -m uv run python manage.py load_taxonomy }

@@ -2,50 +2,92 @@
   "naics_2022_codes.xlsx": {
     "url": "https://www.census.gov/naics/2022NAICS/2-6%20digit_2022_Codes.xlsx",
     "licence": "Public domain (U.S. Census Bureau)",
-    "retrieved_at": "2026-12-10T11:55:43.667555+00:00",
+    "retrieved_at": "2026-12-11T00:58:56.663863+00:00",
     "sha256": "be12ba41002803359f49181c9bf33a03fbd08578f4f4a4c0bbad7aadaaea0316",
     "bytes": 82460
   },
   "naics_2022_descriptions.xlsx": {
     "url": "https://www.census.gov/naics/2022NAICS/2022_NAICS_Descriptions.xlsx",
     "licence": "Public domain (U.S. Census Bureau)",
-    "retrieved_at": "2026-12-10T11:55:46.223605+00:00",
+    "retrieved_at": "2026-12-11T00:58:59.634434+00:00",
     "sha256": "6222c4d87dcf984970e0ff8a49862ed54b546b089d03956be3f285900cd3d66c",
     "bytes": 263810
   },
   "naics_2022_to_isic_4.xlsx": {
     "url": "https://www.census.gov/naics/concordances/2022_NAICS_to_ISIC_Rev_4.xlsx",
     "licence": "Public domain (U.S. Census Bureau)",
-    "retrieved_at": "2026-12-10T11:55:48.559295+00:00",
+    "retrieved_at": "2026-12-11T00:59:02.542838+00:00",
     "sha256": "fe2ba17d17984fa1f2a1c02aacbe9e2ceb9094ab496d62d11f947905794f7327",
     "bytes": 125705
   },
   "isic_rev4_structure.txt": {
     "url": "https://unstats.un.org/unsd/classifications/Econ/Download/In%20Text/ISIC_Rev_4_english_structure.Txt",
     "licence": "United Nations Statistics Division; reuse with attribution",
-    "retrieved_at": "2026-12-10T11:55:50.602054+00:00",
+    "retrieved_at": "2026-12-11T00:59:04.177659+00:00",
     "sha256": "18b645efc5a0b001fda5852cfd0690eb579011651e405631e50cb2d271ee2cc6",
     "bytes": 40195
   },
   "nace_r2_1.tsv": {
     "url": "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/codelist/ESTAT/NACE_R2_1?format=TSV&lang=en",
     "licence": "Eurostat; reuse with attribution (Commission Decision 2011/833/EU)",
-    "retrieved_at": "2026-12-10T11:55:52.875663+00:00",
+    "retrieved_at": "2026-12-11T00:59:07.754268+00:00",
     "sha256": "7f4379dd711e3413879fd8d47930de08e47737866992c8518a3f4790bb6e371e",
     "bytes": 77436
   },
   "uk_sic_2007_structure.xlsx": {
     "url": "https://www.ons.gov.uk/file?uri=/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2007/publisheduksicsummaryofstructureworksheet.xlsx",
     "licence": "Office for National Statistics; Open Government Licence v3.0",
-    "retrieved_at": "2026-12-10T11:55:53.970269+00:00",
+    "retrieved_at": "2026-12-11T00:59:09.350185+00:00",
     "sha256": "f5090c89938b1f24f7b1498530bc99f520abf4198a3af3f3655814c094cc0944",
     "bytes": 155668
   },
   "hs_2022.json": {
     "url": "https://comtradeapi.un.org/files/v1/app/reference/H6.json",
     "licence": "HS nomenclature \u00a9 World Customs Organization; via UN Comtrade reference files (licence to verify before redistribution)",
-    "retrieved_at": "2026-12-10T11:56:10.407756+00:00",
+    "retrieved_at": "2026-12-11T00:59:37.245510+00:00",
     "sha256": "e266823e1299d1307c5d7986eb738b83aa5e5bd9af675bf19bf372220660be15",
     "bytes": 1750838
+  },
+  "nace_r2_1_to_nace_r2.tsv": {
+    "url": "https://showvoc.op.europa.eu/semanticturkey/it.uniroma2.art.semanticturkey/st-core-services/Download/getFile?fileName=NACE_Rev.2.1_NACE_Rev.2_%20CorrespondenceTable.tsv&ctx_project=ESTAT_Statistical_Classification_of_Economic_Activities_in_the_European_Community_Rev._2.1._%28NACE_2.1%29",
+    "licence": "Eurostat (ShowVoc download of the NACE Rev. 2.1 \u2013 NACE Rev. 2 correspondence table); reuse with attribution (Commission Decision 2011/833/EU)",
+    "retrieved_at": "2026-12-11T00:59:40.465404+00:00",
+    "sha256": "c03f99d941cde1e697dac8476b3b7e52a58fd9c2cb091e3bec7c55a68af28b5d",
+    "bytes": 648018
+  },
+  "nace_r2_to_isic_4.txt": {
+    "url": "https://unstats.un.org/unsd/classifications/Econ/tables/ISIC/NACE2_ISIC4/NACE2_ISIC4.txt",
+    "licence": "United Nations Statistics Division; reuse with attribution",
+    "retrieved_at": "2026-12-11T00:59:41.981825+00:00",
+    "sha256": "1220d7f920783418b82d0da6d35cf90a31d69efae47e41835417f5a3bdd5ebfe",
+    "bytes": 18838
+  },
+  "hs_2022_to_hs_2017.xlsx": {
+    "url": "https://unstats.un.org/unsd/classifications/Econ/tables/HS2022toHS2017ConversionAndCorrelationTables.xlsx",
+    "licence": "United Nations Statistics Division; reuse with attribution (HS codes only, no text)",
+    "retrieved_at": "2026-12-11T00:59:51.023047+00:00",
+    "sha256": "8eb17f1db419eed133d44f831176a51f9d9df499cc82a491b999da53652ba038",
+    "bytes": 409859
+  },
+  "cpc_2_1_to_hs_2017.csv": {
+    "url": "https://unstats.un.org/unsd/classifications/Econ/tables/CPC/CPCv21_HS2017/CPC21-HS2017.csv",
+    "licence": "United Nations Statistics Division; reuse with attribution",
+    "retrieved_at": "2026-12-11T00:59:53.611030+00:00",
+    "sha256": "a8a4e088e637fd253f6c329f98c7a2f288a23ac2fee79d6529f238c0569f3c5c",
+    "bytes": 111062
+  },
+  "cpc_2_1_to_isic_4.txt": {
+    "url": "https://unstats.un.org/unsd/classifications/Econ/tables/CPC/CPCv21_ISIC4/cpc21-isic4.txt",
+    "licence": "United Nations Statistics Division; reuse with attribution",
+    "retrieved_at": "2026-12-11T00:59:55.751842+00:00",
+    "sha256": "0272188c086fb5d8efa3923749cc7b5a1bd5a12e7719843d26c2f2b38ea2f392",
+    "bytes": 54303
+  },
+  "nic_2008.pdf": {
+    "url": "https://www.mospi.gov.in/sites/default/files/main_menu/national_industrial_classification/nic_2008_17apr09.pdf",
+    "licence": "Ministry of Statistics and Programme Implementation (Government of India); the MoSPI website policy allows free reproduction after permission is requested by e-mail (permission not yet obtained: verify before redistribution)",
+    "retrieved_at": "2026-12-11T00:59:56.975774+00:00",
+    "sha256": "bedd891d8ab05305e1fde4cf125fbbc2c42e58395070622a67d6329c56bd6d37",
+    "bytes": 1371857
   }
 }

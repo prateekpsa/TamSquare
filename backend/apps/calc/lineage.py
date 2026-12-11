@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 
 from apps.calc.formulas.registry import get_formula
 from apps.calc.ranges import Range
-from apps.calc.units import convert_currency
 from apps.estimates.models import CalcInput, CalcNode, Estimate, MethodRun, MethodRunStatus
 from apps.ledger.models import AssumptionHistory
 
@@ -67,10 +66,7 @@ def _check_node(node: CalcNode, report: LineageReport, seen: set[str]) -> None:
             _check_node(child, report, seen)
         by_role[inp.role].append(_input_range(inp))
     stored = Range(node.value_low, node.value_base, node.value_high)
-    if node.formula_id == "fx.convert.v1":
-        recomputed = convert_currency(by_role["amount"][0], by_role["fx_rate"][0])
-    else:
-        recomputed = get_formula(node.formula_id).fn(by_role)
+    recomputed = get_formula(node.formula_id).fn(by_role)
     if recomputed.quantized() != stored:
         report.problems.append(f"node {node.key} does not recompute to its stored value")
 

@@ -13,7 +13,7 @@ from datetime import date
 
 from apps.calc.formulas.registry import Formula, get_formula
 from apps.calc.ranges import Range
-from apps.calc.units import convert_currency, require_currency, require_unit
+from apps.calc.units import UnitMismatch, require_currency, require_unit
 from apps.calc.values import CalcValue
 
 TIER_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3}
@@ -111,24 +111,42 @@ def run_formula(
     )
 
 
+FX_CONVERT = "fx.convert.v1"
+
+
 def convert_node(
     amount: CalcValue, rate: CalcValue, *, to_currency: str, key: str, label: str
 ) -> NodeResult:
-    """Currency conversion as a traced node: amount (FROM) × rate (TO per FROM)."""
-    if amount.unit != "money" or not amount.currency:
-        raise CalcError("only money values can be converted")
-    if rate.unit != "ratio":
-        raise CalcError("exchange rate must have unit 'ratio' (TO per 1 FROM)")
-    converted = convert_currency(amount.range, rate.range)
+    """Currency conversion as a traced fx.convert.v1 node: amount (FROM) × rate (TO per FROM).
+
+    Unlike run_formula, the amount is money in its own currency (FROM), not the estimate's."""
+    formula = get_formula(FX_CONVERT)
+    values = {"amount": amount, "fx_rate": rate}
+    for spec in formula.inputs:
+        value = values[spec.role]
+        if value.kind not in ("fact", "assumption", "node"):
+            raise CalcError(f"{FX_CONVERT}: input {spec.role!r} is not a traced value")
+        try:
+            require_unit(value, spec.units, spec.role)
+        except UnitMismatch as exc:
+            raise CalcError(f"{FX_CONVERT}: {exc}") from exc
+    if not amount.currency:
+        raise CalcError(f"{FX_CONVERT}: the amount ({amount.label}) has no currency")
+    try:
+        converted = formula.fn({"amount": [amount.range], "fx_rate": [rate.range]})
+    except (ArithmeticError, ValueError) as exc:
+        raise CalcError(f"{FX_CONVERT}: {exc}") from exc
+    ordered = tuple((spec.role, values[spec.role]) for spec in formula.inputs)
+    used = [v for _, v in ordered]
     return NodeResult(
         key=key,
         label=label,
-        formula_id="fx.convert.v1",
+        formula_id=formula.id,
         expression=f"amount ({amount.currency}) × rate ({to_currency} per {amount.currency})",
-        unit="money",
+        unit=formula.output_unit,
         currency=to_currency,
         range=converted.quantized(),
-        inputs=(("amount", amount), ("fx_rate", rate)),
-        worst_tier=_worst_tier([amount, rate]),
-        oldest_period_end=_oldest([amount, rate]),
+        inputs=ordered,
+        worst_tier=_worst_tier(used),
+        oldest_period_end=_oldest(used),
     )

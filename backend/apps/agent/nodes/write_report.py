@@ -3,6 +3,7 @@ validator; regenerated up to 2 times, then a template-only summary. Completes th
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from apps.agent.citation_validator import revision_fact_ids
@@ -11,7 +12,7 @@ from apps.agent.llm.schemas import NarrativeDraft
 from apps.agent.nodes import deps
 from apps.agent.nodes.common import StepOutput, last_model, llm, market_spec
 from apps.agent.state import AgentState
-from apps.estimates.models import Estimate, EstimateStatus, MethodRun
+from apps.estimates.models import Estimate, EstimateResult, EstimateStatus, MethodRun
 from apps.ledger.models import Fact
 
 PROMPT_ID = "write_report.v1"
@@ -63,11 +64,47 @@ MAX_REPORT_FACTS = 8
 SHORT_LABEL = 80
 
 
+def _assumption_uses(estimate: Estimate, revision: int) -> dict[str, str]:
+    """Assumption key → where it is used, e.g. "TAM bottom-up (in the central value)" or
+    "TAM published-estimate (comparison only, not in the central value)". Without this the
+    writer attributes every assumption to every method (a published figure's scope match read
+    as a bottom-up input)."""
+    weights = {
+        r.method: r.weight
+        for r in MethodRun.objects.filter(
+            estimate=estimate, revision=revision, measure="TAM", status="succeeded"
+        )
+    }
+    uses: dict[str, list[str]] = {}
+    plan = (estimate.spec or {}).get("method_plan") or {}
+    for m in plan.get("methods", []) if isinstance(plan, dict) else []:
+        method = m.get("method", "")
+        role = (
+            "in the central value"
+            if weights.get(method)
+            else "comparison only, not in the central value"
+        )
+        where = f"TAM {METHOD_WORDS.get(method, method)} ({role})"
+        for refs in (m.get("inputs") or {}).values():
+            for ref in refs:
+                key = ref.get("assumption") if isinstance(ref, dict) else None
+                if key and where not in uses.setdefault(key, []):
+                    uses[key].append(where)
+    out = {k: "; ".join(v) for k, v in uses.items()}
+    for a in estimate.assumptions.all():
+        if a.key.startswith("sam_share_"):
+            out.setdefault(a.key, "SAM (share of the TAM)")
+        elif a.key == "som_share":
+            out.setdefault(a.key, "SOM (share of the SAM)")
+    return out
+
+
 def _variables(estimate: Estimate, state: AgentState, revision: int) -> dict[str, Any]:
     """Only result placeholders and short labels: small enough for a local model on CPU."""
     spec = market_spec(state)
     results = state.get("results") or {}
     fact_ids = revision_fact_ids(estimate, revision)
+    uses = _assumption_uses(estimate, revision)
     facts = [
         {"placeholder": f"{{{{fact:{f.pk}}}}}", "label": f.label[:SHORT_LABEL], "tier": f.tier}
         for f in Fact.objects.filter(pk__in=fact_ids).order_by("tier", "label")[:MAX_REPORT_FACTS]
@@ -94,7 +131,11 @@ def _variables(estimate: Estimate, state: AgentState, revision: int) -> dict[str
             }
         ),
         "assumptions": [
-            {"label": a.label[:SHORT_LABEL], "placeholder": f"{{{{assumption:{a.key}.base}}}}"}
+            {
+                "label": a.label[:SHORT_LABEL],
+                "placeholder": f"{{{{assumption:{a.key}.base}}}}",
+                "used_in": uses.get(a.key, "unknown"),
+            }
             for a in estimate.assumptions.order_by("key")
         ],
         "facts": facts,

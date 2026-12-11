@@ -177,6 +177,19 @@ def test_divergence_flag_names_a_driver() -> None:
     assert result.divergence_driver and "method" in result.divergence_driver
 
 
+def test_zero_weight_comparison_is_never_named_as_the_divergence_driver() -> None:
+    result = triangulate(
+        [
+            MethodOutcome("bottom_up", bottom_up()),
+            MethodOutcome("top_down", top_down(6 * 10**11)),
+            MethodOutcome("published", top_down(6 * 10**14, tier="D")),  # far off, weight 0
+        ],
+        target_year=2026,
+    )
+    assert result.divergence_flag
+    assert "published" not in (result.divergence_driver or "")
+
+
 def test_hundredfold_outlier_is_excluded_from_the_central_value(settings: Any) -> None:
     near = [MethodOutcome("bottom_up", bottom_up()), MethodOutcome("top_down", top_down())]
     outlier = MethodOutcome("supply_side", top_down(6 * 10**12))  # 9B vs 96M / 90M
@@ -199,6 +212,10 @@ def test_hundredfold_outlier_is_excluded_from_the_central_value(settings: Any) -
     # Two methods 100× apart: no way to tell which is the outlier, both stay.
     pair = triangulate([near[0], outlier], target_year=2026)
     assert all(m.weight > 0 for m in pair.methods) and not pair.notes
+    # ...even when one weighs more: the heavier method may be the wrong one.
+    lighter = MethodOutcome("supply_side", top_down(6 * 10**12, tier="B"))
+    uneven = triangulate([near[0], lighter], target_year=2026)
+    assert all(m.weight > 0 for m in uneven.methods) and not uneven.notes
     # Behind a setting.
     settings.CALC_TRIANGULATION = {"outlier_exclusion": False}
     plain = triangulate([*near, outlier], target_year=2026)
@@ -219,6 +236,14 @@ def test_grades() -> None:
         target_year=2030,
     )
     assert grade(diverge).grade == "D"
+    # Tier A evidence but methods ~100× apart: not a B.
+    far = triangulate(
+        [MethodOutcome("bottom_up", bottom_up()), MethodOutcome("top_down", top_down(6 * 10**12))],
+        target_year=2024,
+    )
+    result = grade(far)
+    assert result.grade == "C"
+    assert "methods disagree by more than 10×" in result.reasons
 
 
 @pytest.mark.parametrize(

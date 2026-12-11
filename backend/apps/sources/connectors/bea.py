@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from apps.sources.connectors.base import (
     BaseConnector,
+    CitationSubject,
     ConnectorError,
     FactDraft,
     RawResponse,
@@ -114,3 +115,14 @@ class BEAConnector(BaseConnector):
                 )
             )
         return drafts
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        industry = subject.extra.get("bea_industry")
+        if subject.series_id and ":" in subject.series_id:
+            industry = subject.series_id.rsplit(":", 1)[-1]
+        details = ["BEA API dataset GDPbyIndustry, TableID 1 (value added, current dollars)"]
+        if industry:
+            details.append(f"BEA industry code {industry}")
+        details.append("annual")
+        details.append(f"year {subject.period_label}")
+        return details

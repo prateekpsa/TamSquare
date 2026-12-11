@@ -18,11 +18,16 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in backend/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in backend/.env}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in backend/.env}
+      # Least-privilege runtime role, created on a fresh volume by init/02-app-role.sh.
+      # On an existing volume run `manage.py setup_db_roles` instead.
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-tamsquare_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./postgres/app_role.sql:/tamsquare/app_role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

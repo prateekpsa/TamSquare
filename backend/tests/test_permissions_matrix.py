@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from apps.accounts.auth.bearer import AddinRefreshToken
 from apps.accounts.models import User
 from apps.estimates.tests.helpers import Built, completed_estimate, industry_code, patch_background
-from tests.factories import DataSourceFactory, FactFactory
+from tests.factories import PASSWORD, DataSourceFactory, FactFactory
 from tests.fixtures import csrf_token
 
 pytestmark = pytest.mark.django_db
@@ -160,6 +160,15 @@ def _global_cases() -> list[tuple[str, str, Any, tuple[int, ...]]]:
         ),
         ("post", "/api/v1/auth/refresh", None, (401, 401, 401, 401, 401)),
         ("post", "/api/v1/auth/logout", None, (204, 204, 204, 204, 204)),
+        # Add-in sign-in ignores the session cookie: credentials or a refresh token in the body.
+        (
+            "post",
+            "/api/v1/auth/addin/token",
+            {"email": "nobody@example.com", "password": "wrong-password-1"},
+            (401, 401, 401, 401, 401),
+        ),
+        ("post", "/api/v1/auth/addin/refresh", {"refresh": "not-a-jwt"}, (401,) * 5),
+        ("post", "/api/v1/auth/addin/refresh", {}, (400, 400, 400, 400, 400)),
         ("get", "/api/v1/auth/me", None, (401, 200, 200, 200, 200)),
         ("get", "/api/v1/sources", None, (401, 200, 200, 200, 200)),
         ("patch", "/api/v1/sources/{source}", {"enabled": False}, (401, 403, 403, 403, 200)),
@@ -174,6 +183,24 @@ def _global_cases() -> list[tuple[str, str, Any, tuple[int, ...]]]:
 
 
 GLOBAL = _global_cases()
+
+
+@pytest.mark.parametrize("path", ["/api/v1/auth/login", "/api/v1/auth/addin/token"])
+@pytest.mark.parametrize("caller", [c for c in CALLERS if c != "anonymous"])
+def test_sign_in_with_own_credentials(
+    world: dict[str, Any],
+    client_for: Callable[[User | None], APIClient],
+    caller: str,
+    path: str,
+) -> None:
+    """Every role can sign in (web cookies or add-in tokens) with its own email and password."""
+    user = world["users"][caller]
+    credentials = {"email": user.email, "password": PASSWORD}
+    response = call(client_for(user), "post", path, credentials)
+    assert response.status_code == 200, (caller, response.content[:300])
+    body = response.json()
+    me = body if path.endswith("/login") else body["user"]
+    assert me["email"] == user.email
 
 
 @pytest.mark.parametrize("caller_index", range(len(CALLERS)), ids=CALLERS)

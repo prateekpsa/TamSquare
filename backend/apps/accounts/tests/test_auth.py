@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
+import jwt
 import pytest
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.accounts.auth.bearer import AddinRefreshToken
 from apps.accounts.auth.cookies import ACCESS_COOKIE, REFRESH_COOKIE
 from apps.accounts.models import User
 from apps.audit.models import AuditEvent
@@ -107,6 +111,71 @@ def test_refresh_rotates_and_old_refresh_token_is_dead(analyst: User) -> None:
     replay.cookies[REFRESH_COOKIE] = old_refresh
     response = replay.post("/api/v1/auth/refresh", HTTP_X_CSRFTOKEN=replay_csrf)
     assert response.status_code == 401
+
+
+def _refresh_with(raw: str) -> Any:
+    """POST /auth/refresh from a fresh client holding only the given refresh cookie."""
+    client = APIClient(enforce_csrf_checks=True)
+    token = csrf_token(client)
+    client.cookies[REFRESH_COOKIE] = raw
+    return client.post("/api/v1/auth/refresh", HTTP_X_CSRFTOKEN=token)
+
+
+def test_refresh_reuse_revokes_every_refresh_token_of_the_user(
+    analyst: User, make_user: Callable[..., User]
+) -> None:
+    client = APIClient(enforce_csrf_checks=True)
+    login(client, analyst.email)
+    stolen = client.cookies[REFRESH_COOKIE].value
+    stolen_jti = RefreshToken(stolen)["jti"]  # type: ignore[arg-type]
+    token = client.cookies["csrftoken"].value
+    assert client.post("/api/v1/auth/refresh", HTTP_X_CSRFTOKEN=token).status_code == 204
+    newest = client.cookies[REFRESH_COOKIE].value
+    addin_refresh = str(AddinRefreshToken.for_user(analyst))  # the same user's add-in session
+    bystander = make_user("analyst")
+    other_session = str(RefreshToken.for_user(bystander))
+
+    replay = _refresh_with(stolen)
+    assert replay.status_code == 401
+    assert replay.json()["error"] | {"request_id": None} == {
+        "code": "not_authenticated",
+        "message": "Your session has ended. Sign in again.",
+        "request_id": None,
+    }
+    assert replay.cookies[ACCESS_COOKIE].value == ""
+    assert replay.cookies[REFRESH_COOKIE].value == ""
+    assert replay.cookies[REFRESH_COOKIE]["path"] == "/api/v1/auth/"
+
+    # The newest token in the chain is dead too, and so is the user's add-in session.
+    assert _refresh_with(newest).status_code == 401
+    addin = APIClient().post("/api/v1/auth/addin/refresh", {"refresh": addin_refresh}, "json")
+    assert addin.status_code == 401
+    # Other users are not affected.
+    assert _refresh_with(other_session).status_code == 204
+
+    event = AuditEvent.objects.get(action="auth.refresh_reuse_detected", data__jti=stolen_jti)
+    assert event.object_type == "user" and event.object_id == str(analyst.pk)
+    assert event.actor_id == analyst.pk
+    assert event.data == {"jti": stolen_jti, "client": "web", "revoked": 2}
+    assert stolen not in str(event.data)
+
+
+def test_expired_or_forged_refresh_token_does_not_revoke_anything(analyst: User) -> None:
+    client = APIClient(enforce_csrf_checks=True)
+    login(client, analyst.email)
+    expired = RefreshToken.for_user(analyst)
+    expired.blacklist()  # even an expired token that was rotated out proves nothing
+    expired.set_exp(from_time=expired.current_time - timedelta(days=1))
+    blacklisted = RefreshToken.for_user(analyst)
+    blacklisted.blacklist()
+    forged = jwt.encode(blacklisted.payload, "not-the-signing-key-0123456789abcdef", "HS256")
+    for raw in (str(expired), forged, "not-a-jwt"):
+        response = _refresh_with(raw)
+        assert response.status_code == 401, raw
+        assert REFRESH_COOKIE not in response.cookies
+    assert not AuditEvent.objects.filter(action="auth.refresh_reuse_detected").exists()
+    token = client.cookies["csrftoken"].value
+    assert client.post("/api/v1/auth/refresh", HTTP_X_CSRFTOKEN=token).status_code == 204
 
 
 def test_refresh_without_cookie_is_401(db: None) -> None:

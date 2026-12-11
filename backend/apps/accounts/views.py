@@ -20,6 +20,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.auth.authentication import enforce_csrf
 from apps.accounts.auth.cookies import REFRESH_COOKIE, clear_auth_cookies, set_auth_cookies
+from apps.accounts.auth.reuse import revoke_on_refresh_reuse
 from apps.accounts.models import User
 from apps.accounts.serializers import LoginSerializer, MeSerializer
 from apps.audit.services import record_event
@@ -87,6 +88,11 @@ class RefreshView(_AuthView):
         try:
             serializer.is_valid(raise_exception=True)
         except Exception:  # invalid, expired or blacklisted (reuse of a rotated token)
+            if revoke_on_refresh_reuse(RefreshToken, raw, request=request, client="web"):
+                # Replay of a rotated token: every refresh token of the user is now revoked.
+                response = self.handle_exception(SessionExpired())
+                clear_auth_cookies(response)
+                return response
             raise SessionExpired() from None
         data = serializer.validated_data
         response = Response(status=status.HTTP_204_NO_CONTENT)

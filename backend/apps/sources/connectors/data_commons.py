@@ -13,6 +13,7 @@ from typing import Any
 
 from apps.sources.connectors.base import (
     BaseConnector,
+    CitationSubject,
     FactDraft,
     RawResponse,
     SeriesQuery,
@@ -128,3 +129,22 @@ class DataCommonsConnector(BaseConnector):
                         )
                     )
         return drafts
+
+    def citation_publisher(self, subject: CitationSubject) -> str:
+        return f"Data Commons ({self.source.publisher})"
+
+    def citation_title(self, subject: CitationSubject) -> str:
+        return "Data Commons statistical variable observations"
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        details = []
+        if subject.series_id:
+            variable, _, import_name = subject.series_id.partition("@")
+            details.append(f"statistical variable {variable}")
+            if import_name:
+                details.append(f"Data Commons import {import_name}")
+        place = subject.extra.get("entity")
+        details.append(f"place {place}" if place else f"geography {subject.geography}")
+        details.append(f"date {subject.period_label}")
+        # A fact's URL is the original publisher's page (the facet's provenance URL).
+        return details

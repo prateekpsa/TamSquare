@@ -114,7 +114,7 @@ class SourceConnector(Protocol):
     def discover(self, query: SeriesQuery) -> list[SeriesRef]: ...
     def fetch(self, ref: SeriesRef) -> RawResponse: ...          # HTTP only, rate-limited, snapshot saved
     def normalise(self, raw: RawResponse, ref: SeriesRef) -> list[FactDraft]: ...
-    def cite(self, ref: SeriesRef) -> Citation: ...               # human-readable citation + URL
+    def cite(self, ref: SeriesRef) -> Citation: ...               # human-readable citation + URL; `cite_fact(fact)` cites a stored fact, computed when read (fact API, exports), never stored
 ```
 
 - Rate limits and quotas live in the `data_source` table and are enforced by a Redis token bucket shared by all workers.
@@ -158,9 +158,9 @@ Runs on every narrative before it is stored or shown. Rejected narratives are re
 
 ### 4.9 Exports
 
-- Excel (openpyxl): sheets Estimate, SAM-SOM, Methods, Assumptions, Sources; every Sources row hyperlinked.
+- Excel (openpyxl): sheets Estimate, SAM-SOM, Methods, Assumptions, Sources; every Sources row hyperlinked, with a Citation column built by the source connector.
 - PDF (WeasyPrint) from a server-rendered template.
-- Lineage JSON in a W3C PROV-style structure.
+- Lineage JSON in a W3C PROV-style structure; each fact entity carries `tam:citation`.
 
 Exports run as Celery jobs and are stored with a short-lived download URL.
 
@@ -212,7 +212,8 @@ Exports run as Celery jobs and are stored with a short-lived download URL.
 | MCP | Official Python MCP SDK | Same service layer as the API |
 | Frontend | React 19, TypeScript 7, Vite 8, Tailwind CSS 4, oxlint | Team standard; current Vite template (ADR AD-12) |
 | Routing / server state | React Router, TanStack Query | Team standard |
-| UI primitives | Radix UI, Lucide icons, Sonner | Accessible components |
+| UI primitives | Radix UI, Lucide icons, Sonner, class-variance-authority | Accessible components; variants declared once with cva |
+| Theme | One file, `frontend/src/theme/theme.css` (Preferred Square brand: Josefin Sans headings, Helvetica body, light only) | Every colour, font, radius, shadow, size and motion value lives there; changing the look means editing that file only. `--color-*: initial` removes Tailwind's default palette, so only theme tokens exist. `npm run lint:theme` (part of `npm run lint`, so CI) fails on raw colours, inline styles, default palette classes and arbitrary `[…]` values outside `src/theme/`. Fonts are self-hosted (`@fontsource`) because the CSP is `style-src 'self'` |
 | Forms | React Hook Form + Zod | Typed validation |
 | Charts | Recharts | Range and method comparison charts |
 | Excel add-in | Office.js (TypeScript), shared runtime | Custom functions + task pane |

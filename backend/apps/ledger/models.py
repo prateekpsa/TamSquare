@@ -15,10 +15,12 @@ from core.models import (
     Tier,
     UUIDModel,
     choices_check,
+    currency_check,
     currency_field,
     decimal_field,
     nullable_choices_check,
     ordered_range_check,
+    sha256_hex_check,
 )
 
 
@@ -120,6 +122,8 @@ class Fact(UUIDModel):
             choices_check("extraction_method", ExtractionMethod, "fact_extraction_valid"),
             choices_check("status", FactStatus, "fact_status_valid"),
             nullable_choices_check("price_basis", PriceBasis, "fact_price_basis_valid"),
+            sha256_hex_check("natural_key_sha256", "fact_natural_key_hex"),
+            currency_check("currency", "fact_currency_iso"),
             models.CheckConstraint(
                 condition=~Q(unit="money") | Q(currency__isnull=False),
                 name="fact_money_has_currency",
@@ -157,7 +161,6 @@ class Fact(UUIDModel):
                 condition=Q(status="active"),
             ),
             models.Index(fields=["source", "dataset", "series_id"], name="fact_series_idx"),
-            models.Index(fields=["report"], name="fact_report_idx"),
         ]
 
     def __str__(self) -> str:
@@ -205,6 +208,7 @@ class Assumption(UUIDModel):
                 condition=~Q(unit="money") | Q(currency__isnull=False),
                 name="assumption_money_has_currency",
             ),
+            currency_check("currency", "assumption_currency_iso"),
         ]
 
     def __str__(self) -> str:

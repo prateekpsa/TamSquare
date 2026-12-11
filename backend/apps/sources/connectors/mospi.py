@@ -13,6 +13,7 @@ from typing import Any
 
 from apps.sources.connectors.base import (
     BaseConnector,
+    CitationSubject,
     FactDraft,
     RawResponse,
     SeriesQuery,
@@ -130,3 +131,15 @@ class MoSPIConnector(BaseConnector):
                 )
             )
         return drafts
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        details = ["eSankhyiki API (asi/getASIData)"]
+        if subject.series_id.startswith("ASI:"):
+            _, indicator, code_part = subject.series_id.split(":", 2)
+            details.append(f"indicator {indicator}")
+            details.append(f"NIC 2008 code {code_part.partition('=')[2]}")
+        elif subject.industry_code:
+            details.append(f"NIC 2008 code {subject.industry_code}")
+        details.append("All India, Combined sector" if subject.series_id else "India")
+        details.append(f"year {subject.period_label}")
+        return details

@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from apps.sources.connectors.base import (
     BaseConnector,
+    CitationSubject,
     FactDraft,
     RawResponse,
     SeriesQuery,
@@ -144,3 +145,16 @@ class WorldBankConnector(BaseConnector):
                 )
             )
         return drafts
+
+    def citation_title(self, subject: CitationSubject) -> str:
+        # World Bank style: "World Development Indicators: <indicator name> [<code>]".
+        indicator = subject.dataset_id.removeprefix("WDI/")
+        title = subject.dataset_title or "World Development Indicators"
+        return f"{title} [{indicator}]" if indicator and indicator not in title else title
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        return [
+            "World Bank Indicators API (v2)",
+            f"country {subject.geography}",
+            f"year {subject.period_label}",
+        ]

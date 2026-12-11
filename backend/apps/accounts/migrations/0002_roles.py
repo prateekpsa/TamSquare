@@ -6,13 +6,15 @@ ROLES = ("viewer", "analyst", "admin")
 
 
 def create_roles(apps, schema_editor):
-    group = apps.get_model("auth", "Group")
+    group = apps.get_model("auth", "Group").objects.using(schema_editor.connection.alias)
     for name in ROLES:
-        group.objects.get_or_create(name=name)
+        group.get_or_create(name=name)
 
 
 def remove_roles(apps, schema_editor):
-    apps.get_model("auth", "Group").objects.filter(name__in=ROLES).delete()
+    apps.get_model("auth", "Group").objects.using(schema_editor.connection.alias).filter(
+        name__in=ROLES
+    ).delete()
 
 
 class Migration(migrations.Migration):

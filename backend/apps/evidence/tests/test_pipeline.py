@@ -92,6 +92,63 @@ def test_confidential_estimates_never_use_tavily(monkeypatch: pytest.MonkeyPatch
     assert [r.url for r in results] == ["https://www.example.com/a"]
 
 
+def test_tavily_stays_within_the_monthly_credit_limit(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> None:
+    from django.core.cache import cache
+
+    cache.clear()
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-placeholder")
+    settings.TAVILY_MONTHLY_CREDIT_LIMIT = 2
+    monkeypatch.setattr(search, "searxng_search", lambda q, max_results=10: [])
+    called: list[str] = []
+
+    def fake_tavily(query: str, *, max_results: int = 10) -> list[search.SearchResult]:
+        called.append(query)
+        return [search.SearchResult(f"https://www.example.com/{query}", "t", "s", "tavily")]
+
+    monkeypatch.setattr(search, "tavily_search", fake_tavily)
+    search.search(["a", "b", "c", "d"], confidentiality="internal")
+    assert called == ["a", "b"]
+    assert search.tavily_credits_used() == 2
+
+
+def test_searxng_timeout_is_retried_before_any_tavily_credit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from django.core.cache import cache
+
+    cache.clear()
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-placeholder")
+    attempts: list[str] = []
+
+    def flaky(query: str, *, max_results: int = 10) -> list[search.SearchResult]:
+        attempts.append(query)
+        if len(attempts) == 1:
+            raise search.SearchError("searxng: ReadTimeout")
+        return [search.SearchResult("https://www.example.com/r", "t", "s", "searxng")]
+
+    def no_tavily(query: str, *, max_results: int = 10) -> list[search.SearchResult]:
+        raise AssertionError("Tavily must not be called when the retry succeeds")
+
+    monkeypatch.setattr(search, "searxng_search", flaky)
+    monkeypatch.setattr(search, "tavily_search", no_tavily)
+    results = search.search(["q"], confidentiality="internal")
+    assert [r.url for r in results] == ["https://www.example.com/r"]
+    assert attempts == ["q", "q"] and search.tavily_credits_used() == 0
+
+
+def test_video_and_social_pages_are_skipped() -> None:
+    results = search.dedupe(
+        [
+            search.SearchResult("https://www.youtube.com/watch?v=x", "t", "s", "searxng"),
+            search.SearchResult("https://m.facebook.com/p", "t", "s", "searxng"),
+            search.SearchResult("https://box.com/report", "t", "s", "searxng"),
+        ]
+    )
+    assert [r.url for r in results] == ["https://box.com/report"]
+
+
 def test_search_results_are_https_only_and_deduplicated() -> None:
     results = search.dedupe(
         [

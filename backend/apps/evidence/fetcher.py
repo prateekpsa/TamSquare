@@ -484,7 +484,9 @@ def searxng_get_json(
     with (
         httpx.Client(
             transport=transport,
-            timeout=httpx.Timeout(DEFAULT_TIMEOUT_SECONDS),
+            timeout=httpx.Timeout(
+                float(getattr(settings, "SEARXNG_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS))
+            ),
             follow_redirects=False,
             trust_env=False,
             cookies=_no_cookies(),

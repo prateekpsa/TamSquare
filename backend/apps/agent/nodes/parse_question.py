@@ -14,6 +14,23 @@ from apps.estimates.models import Estimate, EstimateStatus
 PROMPT_ID = "parse_question.v1"
 
 
+def _norm(text: str) -> str:
+    return " ".join("".join(c if c.isalnum() else " " for c in text.lower()).split())
+
+
+def drop_redundant_segments(spec: dict) -> list[dict]:  # type: ignore[type-arg]
+    """SAM segments already part of the market definition ("IT support for SMBs" with a SMB
+    size-class segment) would apply the restriction twice and shrink SAM and SOM; drop them."""
+    scope = _norm(f"{spec.get('buyer_description', '')} {spec.get('product', '')}")
+    kept: list[dict] = []  # type: ignore[type-arg]
+    dropped: list[dict] = []  # type: ignore[type-arg]
+    for seg in spec.get("sam_segments") or []:
+        values = [_norm(v) for v in seg.get("values", []) if _norm(v)]
+        (dropped if values and all(v in scope for v in values) else kept).append(seg)
+    spec["sam_segments"] = kept
+    return dropped
+
+
 def run(estimate: Estimate, state: AgentState) -> StepOutput:
     if estimate.status == EstimateStatus.QUEUED:
         deps.set_status(estimate, EstimateStatus.PARSING)
@@ -35,6 +52,7 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
             {"prompt_id": PROMPT_ID, "reason": reply.reason[:300]},
         )
     spec = reply.spec.model_dump(mode="json")
+    dropped = drop_redundant_segments(spec)
     estimate.spec = spec
     estimate.target_year = reply.spec.target_year
     estimate.currency = reply.spec.currency
@@ -47,5 +65,6 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
             "buyer_type": reply.spec.buyer_type,
             "target_year": reply.spec.target_year,
             "currency": reply.spec.currency,
+            **({"dropped_sam_segments": dropped} if dropped else {}),
         },
     )

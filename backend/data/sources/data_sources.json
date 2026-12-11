@@ -1,5 +1,5 @@
 {
-  "_comment": "Seed for sources_datasource (database_schema.md §3.3). Loaded by a data migration in Phase 1. licence_* fields were filled from general knowledge on 2026-12-10 and must each be checked against the source's own terms (build_plan.md Phase 0 task 5); set licence_verified to true once checked. Rate limits come from the solution plan's source table (checked 2026-12-10). api_key_env_var names a variable in backend/.env; keys are never stored here.",
+  "_comment": "Seed for sources_datasource (database_schema.md §3.3). Loaded by a data migration in Phase 1. licence_* fields were filled from general knowledge on 2026-12-10, then checked against each publisher's own terms page on 2026-12-11 (build_plan.md Phase 0 task 5). licence_verified is true only where the publisher's page was read and confirms the entry; licence_verified_on and licence_note record the check (sync_sources ignores these keys). Rate limits come from the solution plan's source table (checked 2026-12-10). api_key_env_var names a variable in backend/.env; keys are never stored here.",
   "sources": [
     {
       "slug": "data_commons",
@@ -10,10 +10,12 @@
       "api_key_env_var": "DATA_COMMONS_API_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "CC BY 4.0 (data); attribution to original sources",
+      "licence_name": "CC BY 4.0 (Data Commons knowledge graph and compilation); each underlying dataset keeps its original source's licence",
       "licence_url": "https://datacommons.org/faq",
-      "attribution_text": "Data Commons (datacommons.org), and the original source named on each figure",
-      "licence_verified": false
+      "attribution_text": "Original source named on each figure (with data years), with minor processing by Data Commons (datacommons.org)",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "FAQ: knowledge graph and compilation licensed CC BY; datasets 'may be subject to different licenses and terms of use, specified in the linked source of the data'. Citation page https://docs.datacommons.org/attribution.html: 'All uses of Data Commons data must be accompanied by a citation', using the wording 'with minor processing by Data Commons' plus source name and data years. API key required (apikeys.datacommons.org); API code Apache 2.0; Google Terms (policies.google.com/terms) linked from API docs; free usage limits not stated."
     },
     {
       "slug": "census_cbp",
@@ -24,10 +26,12 @@
       "api_key_env_var": "CENSUS_API_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "Public domain (U.S. Government work)",
+      "licence_name": "U.S. Government work; Census Data API Terms of Service",
       "licence_url": "https://www.census.gov/data/developers/about/terms-of-service.html",
       "attribution_text": "Source: U.S. Census Bureau, County Business Patterns. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "ToS requires the notice 'This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.' displayed prominently; Census name may identify the source but not imply endorsement; content may not be modified or misrepresented while claiming Census as source; data may not be used to identify any individual, household, business or other entity. No numeric rate limit stated. The ToS page does not itself say 'public domain'; usa.gov/government-copyright covers U.S. Government works generally."
     },
     {
       "slug": "census_econ",
@@ -38,10 +42,12 @@
       "api_key_env_var": "CENSUS_API_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "Public domain (U.S. Government work)",
+      "licence_name": "U.S. Government work; Census Data API Terms of Service",
       "licence_url": "https://www.census.gov/data/developers/about/terms-of-service.html",
       "attribution_text": "Source: U.S. Census Bureau, Economic Census. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Same Census Data API ToS as census_cbp (required notice, no implied endorsement, no re-identification of individuals/businesses)."
     },
     {
       "slug": "census_nonemployer",
@@ -52,10 +58,12 @@
       "api_key_env_var": "CENSUS_API_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "Public domain (U.S. Government work)",
+      "licence_name": "U.S. Government work; Census Data API Terms of Service",
       "licence_url": "https://www.census.gov/data/developers/about/terms-of-service.html",
       "attribution_text": "Source: U.S. Census Bureau, Nonemployer Statistics. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Same Census Data API ToS as census_cbp (required notice, no implied endorsement, no re-identification of individuals/businesses)."
     },
     {
       "slug": "bea",
@@ -66,10 +74,12 @@
       "api_key_env_var": "BEA_USER_ID",
       "rate_limit_per_second": 1.666,
       "rate_limit_per_day": null,
-      "licence_name": "Public domain (U.S. Government work)",
-      "licence_url": "https://apps.bea.gov/api/bea_web_service_api_user_guide.htm",
-      "attribution_text": "Source: U.S. Bureau of Economic Analysis",
-      "licence_verified": false
+      "licence_name": "U.S. Government work; BEA API Terms of Service Agreement",
+      "licence_url": "https://apps.bea.gov/API/_pdf/bea_api_tos.pdf",
+      "attribution_text": "Source: U.S. Bureau of Economic Analysis. This product uses the Bureau of Economic Analysis (BEA) Data API but is not endorsed or certified by BEA.",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "ToS (linked from apps.bea.gov/api/signup/): services using the API 'should display the following notice prominently': 'This product uses the Bureau of Economic Analysis (BEA) Data API but is not endorsed or certified by BEA.' BEA name may identify the source but not imply endorsement; content may not be modified or misrepresented while claiming BEA as source; use may be limited/blocked. Old licence_url (user guide) returned 404. ToS states no numeric rate limit; 1.666/s not re-checked."
     },
     {
       "slug": "bls",
@@ -80,10 +90,12 @@
       "api_key_env_var": "BLS_API_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": 500,
-      "licence_name": "Public domain (U.S. Government work)",
+      "licence_name": "Public domain (U.S. Government work); BLS API Terms of Service",
       "licence_url": "https://www.bls.gov/developers/termsOfService.htm",
-      "attribution_text": "Source: U.S. Bureau of Labor Statistics",
-      "licence_verified": false
+      "attribution_text": "Source: U.S. Bureau of Labor Statistics (retrieved via the BLS Public Data API; the retrieval date is shown with each figure). BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "https://www.bls.gov/bls/linksite.htm: 'everything that we publish ... is in the public domain' (except previously copyrighted photos/illustrations); cite BLS as the source. API ToS 'Citing Data': cite the date data were accessed and state 'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.'; BLS logo may not be used. API FAQ (https://www.bls.gov/developers/api_faqs.htm), v2 registered: 500 queries/day, 50 series/query, 20 years/query, 50 requests per 10 seconds."
     },
     {
       "slug": "sec_edgar",
@@ -94,10 +106,12 @@
       "api_key_env_var": null,
       "rate_limit_per_second": 10,
       "rate_limit_per_day": null,
-      "licence_name": "Public domain (U.S. Government work); fair-access policy applies",
-      "licence_url": "https://www.sec.gov/os/accessing-edgar-data",
+      "licence_name": "Public information (U.S. Government); may be copied or redistributed without SEC permission; EDGAR fair-access policy applies",
+      "licence_url": "https://www.sec.gov/privacy",
       "attribution_text": "Source: U.S. Securities and Exchange Commission, EDGAR",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "sec.gov/privacy: 'Information presented on sec.gov is considered public information and may be copied or further distributed by users of the web site without the SEC's permission'; citation to the SEC as source requested; do not use the SEC seal/logos; 'SEC' and EDGAR names are registered trademarks. Fair access (https://www.sec.gov/os/accessing-edgar-data): max 10 requests/second, User-Agent header with company name and contact email required, no crawling botnets."
     },
     {
       "slug": "eurostat",
@@ -108,10 +122,12 @@
       "api_key_env_var": null,
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "CC BY 4.0 (Commission reuse policy)",
-      "licence_url": "https://ec.europa.eu/eurostat/about-us/policies/copyright",
-      "attribution_text": "Source: Eurostat",
-      "licence_verified": false
+      "licence_name": "CC BY 4.0 (Commission reuse policy); commercial reuse allowed with exceptions",
+      "licence_url": "https://ec.europa.eu/eurostat/help/copyright-notice",
+      "attribution_text": "Source: Eurostat, dataset code and access date shown with each figure",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Copyright notice: content licensed CC BY 4.0; commercial and non-commercial reuse allowed provided the source is acknowledged, no written licence needed; changes must be stated with a disclaimer. Dataset citation format: 'Source: [DOI of the Eurostat dataset], [access date]' (or Eurostat dataset code link + access date). NOT reusable commercially: data from sources other than Eurostat; data for countries outside the EU, EFTA and acceding/candidate countries (e.g. US, Japan, China) must be removed before commercial reuse; Swiss/Liechtenstein trade data; Austrian 8-digit CN trade data. Old licence_url returned 404."
     },
     {
       "slug": "oecd",
@@ -125,7 +141,9 @@
       "licence_name": "CC BY 4.0",
       "licence_url": "https://www.oecd.org/en/about/terms-conditions.html",
       "attribution_text": "Source: OECD",
-      "licence_verified": false
+      "licence_verified": false,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Not verified: oecd.org terms pages returned HTTP 403 to the fetcher. Search snippets of the OECD terms indicate CC BY 4.0 default for content from 1 July 2024, older content on similar terms, and that some data carry third-party restrictions (check each dataset's metadata/source); re-check the page in a browser before setting true."
     },
     {
       "slug": "world_bank",
@@ -136,10 +154,12 @@
       "api_key_env_var": null,
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "CC BY 4.0",
-      "licence_url": "https://datacatalog.worldbank.org/public-licenses",
-      "attribution_text": "Source: World Bank, World Development Indicators",
-      "licence_verified": false
+      "licence_name": "CC BY 4.0 (World Bank Terms of Use for Datasets)",
+      "licence_url": "https://www.worldbank.org/ext/en/legal/terms-conditions/datasets",
+      "attribution_text": "The World Bank: World Development Indicators: original data source named on each series",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Terms of Use for Datasets (last updated 23 Mar 2018): datasets 'provided to you under a Creative Commons Attribution 4.0 International License (CC BY 4.0)'; attribution format 'The World Bank: Dataset name: Data source (if known)'; may not imply World Bank participation, sponsorship or endorsement; APIs may be used to access the datasets. Third-party datasets with custom licences in metadata 'may not be redistributed or reused without the consent of the original data provider'. datacatalog.worldbank.org/public-licenses confirms CC BY 4.0 allows commercial use."
     },
     {
       "slug": "ilostat",
@@ -150,10 +170,12 @@
       "api_key_env_var": null,
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "CC BY 4.0",
-      "licence_url": "https://ilostat.ilo.org/about/terms-of-use/",
+      "licence_name": "CC BY 4.0 (ILO databases and datasets from 3 May 2023)",
+      "licence_url": "https://www.ilo.org/rights-and-permissions",
       "attribution_text": "Source: ILOSTAT, International Labour Organization",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "ILO Rights and permissions: 'As of 3 May 2023, databases and datasets together with the accompanying referential metadata are covered by the Creative Commons CC BY 4.0 licence'; earlier releases do not automatically get a CC licence; excludes microdata restricted to ILO use. Adaptation disclaimer wording: 'This adaptation has not been prepared, reviewed or endorsed by the ILO'. ilostat.ilo.org/about/terms-of-use returned HTTP 403, so ILOSTAT's own page was not read."
     },
     {
       "slug": "undata",
@@ -164,13 +186,17 @@
       "api_key_env_var": null,
       "rate_limit_per_second": null,
       "rate_limit_per_day": null,
-      "licence_name": "UNdata terms of use",
+      "licence_name": "UNdata terms of use: free to copy, duplicate and redistribute provided UNdata is cited",
       "licence_url": "https://data.un.org/Host.aspx?Content=UNdataUse",
       "attribution_text": "Source: UNdata, United Nations Statistics Division",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Terms: data and metadata 'may be copied freely, duplicated and further distributed provided that UNdata is cited as the reference'. Commercial use not addressed. Use at user's sole risk; data quality questions go to the organisation responsible for the source database."
     },
     {
       "slug": "comtrade",
+      "enabled": false,
+      "disabled_reason": "UN Comtrade licence agreement s.5 prohibits automated downloading and commercial exploitation without written UN permission; no permission obtained.",
       "name": "UN Comtrade",
       "publisher": "United Nations Statistics Division",
       "default_tier": "A",
@@ -178,10 +204,12 @@
       "api_key_env_var": "COMTRADE_SUBSCRIPTION_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": 500,
-      "licence_name": "UN Comtrade terms of use (redistribution limits apply)",
-      "licence_url": "https://comtradeplus.un.org/",
+      "licence_name": "UN Comtrade license agreement: copying, automated downloading, redistribution, publication or commercial exploitation need prior written UN permission",
+      "licence_url": "https://comtrade.un.org/en/license-agreement",
       "attribution_text": "Source: UN Comtrade Database",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "License agreement s.5: 'any copying, automated browsing or downloading, redistribution, publication, or commercial exploitation of any material' is 'strictly prohibited without the prior written permission of the United Nations' (except as permitted by applicable law); requests go to the Director, UN Statistics Division. Must not remove copyright/authorship identification. Rights are non-transferable. No citation wording or rate limit stated. comtradeplus.un.org now redirects to comtrade.un.org. Commercial use in TamSquare needs written UNSD permission."
     },
     {
       "slug": "mospi",
@@ -195,7 +223,9 @@
       "licence_name": "Government Open Data License - India",
       "licence_url": "https://data.gov.in/government-open-data-license-india",
       "attribution_text": "Source: Ministry of Statistics and Programme Implementation, Government of India",
-      "licence_verified": false
+      "licence_verified": false,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Not verified: api.mospi.gov.in, esankhyiki.mospi.gov.in, mcp.mospi.gov.in and the CPI API manual show no licence or terms text; GODL page on data.gov.in returned HTTP 403. That GODL covers eSankhyiki API output is an assumption; ask MoSPI or find the portal's terms. API user manuals describe signup and an access token."
     },
     {
       "slug": "data_gov_in",
@@ -209,7 +239,9 @@
       "licence_name": "Government Open Data License - India",
       "licence_url": "https://data.gov.in/government-open-data-license-india",
       "attribution_text": "Source: data.gov.in, and the publishing ministry named on each dataset",
-      "licence_verified": false
+      "licence_verified": false,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Not verified: data.gov.in licence page and gazette PDF returned HTTP 403 to the fetcher. GODL-India (gazette notified Feb 2017) requires an attribution statement naming provider, source and licence with the dataset URL/DOI; read the official text in a browser to get the exact template before setting true."
     },
     {
       "slug": "companies_house",
@@ -220,10 +252,12 @@
       "api_key_env_var": "COMPANIES_HOUSE_API_KEY",
       "rate_limit_per_second": 2,
       "rate_limit_per_day": null,
-      "licence_name": "Open Government Licence v3.0",
-      "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
-      "attribution_text": "Contains public sector information licensed under the Open Government Licence v3.0 (Companies House)",
-      "licence_verified": false
+      "licence_name": "Public register information (Companies Act 2006; CDPA 1988 s.47 approvals); Companies House imposes no rules on how register information is used. Not the Open Government Licence.",
+      "licence_url": "https://www.gov.uk/government/publications/companies-house-accreditation-to-information-fair-traders-scheme/public-task-copyright-and-crown-copyright",
+      "attribution_text": "Source: Companies House",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "Corrected from OGL v3.0. gov.uk guidance (updated 9 Aug 2019): register information is made available by approvals under s.47 CDPA 1988 and Sch.1 Database Regulations; 'Companies House imposes no rules or requirements on how the information on the public register is used'; customers 'must credit Companies House as the source' for guidance, website, publications or statistical tables. Developer guidelines: 'up to 600 requests within a 5 minute period'; apps that exceed or bypass limits may be banned. Register includes personal data of officers: UK GDPR applies to our processing."
     },
     {
       "slug": "gleif",
@@ -237,7 +271,9 @@
       "licence_name": "CC0 1.0",
       "licence_url": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
       "attribution_text": "Source: GLEIF",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "LEI data terms s.II.3: data 'provided under the CC0 licence'; no attribution required (credit is courtesy). Must not imply GLEIF/LOU endorsement; GLEIF trademark/logo use needs GLEIF contact; access only via the Access Service without circumventing technical restrictions. No rate limit stated."
     },
     {
       "slug": "openalex",
@@ -251,10 +287,14 @@
       "licence_name": "CC0 1.0",
       "licence_url": "https://openalex.org/about",
       "attribution_text": "Source: OpenAlex",
-      "licence_verified": false
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "openalex.org/about: 'Our data is CC0'. help.openalex.org rate-limits page: 'the data is CC0, with no non-commercial carve-out'; free key gives a $1/day usage budget (new accounts paced), max 30 requests/second, per_page max 100, basic paging up to 10,000 results; paid plans buy capacity, not data. No attribution required (credit is courtesy)."
     },
     {
       "slug": "adzuna",
+      "enabled": false,
+      "disabled_reason": "Adzuna free tier is for evaluation only; a revenue-generating product needs a paid licence; none obtained.",
       "name": "Adzuna API",
       "publisher": "Adzuna",
       "default_tier": "C",
@@ -262,10 +302,12 @@
       "api_key_env_var": "ADZUNA_APP_KEY",
       "rate_limit_per_second": null,
       "rate_limit_per_day": 33,
-      "licence_name": "Adzuna API terms (attribution required)",
-      "licence_url": "https://developer.adzuna.com/",
-      "attribution_text": "Jobs data by Adzuna",
-      "licence_verified": false
+      "licence_name": "Adzuna API Terms of Service: free tier for evaluation; use in a revenue-generating product needs a licence agreement",
+      "licence_url": "https://developer.adzuna.com/docs/terms_of_service",
+      "attribution_text": "Source: Adzuna (The Adzuna API, https://www.adzuna.co.uk/)",
+      "licence_verified": true,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "ToS: commercial use gets a 14-day trial only to validate coverage and quality; trial data 'may not be used in its original format or in aggregation'; 'for any use in a product or service that generates revenue or leads, a licence agreement is required'; commercial analysis, resale of data and lead generation need Adzuna's written agreement. Research use must 'acknowledge Adzuna as the source of all salary and vacancies data wherever it is published', referencing 'The Adzuna API' linked to adzuna.co.uk (or local domain). Displayed adverts must carry the label 'Adzuna'. On termination all data acquired from Adzuna must be removed. Limits shown in account and may vary. Needs a paid licence before production use in TamSquare."
     },
     {
       "slug": "web_search",
@@ -279,7 +321,9 @@
       "licence_name": "Per page; quoted figures only, always attributed",
       "licence_url": null,
       "attribution_text": "",
-      "licence_verified": false
+      "licence_verified": false,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "No single licence to verify: each cited page carries its own terms. Tavily's own API terms (if the fallback is used) were not checked."
     },
     {
       "slug": "published_research",
@@ -293,7 +337,9 @@
       "licence_name": "Publisher terms of use; publicly published reports used for market research (team-confirmed 2026-12-10)",
       "licence_url": null,
       "attribution_text": "Publisher, report title and link shown with every figure",
-      "licence_verified": false
+      "licence_verified": false,
+      "licence_verified_on": "2026-12-11",
+      "licence_note": "No single licence to verify: each publisher's website terms apply; not checked here."
     }
   ]
 }

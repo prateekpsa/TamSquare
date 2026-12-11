@@ -37,7 +37,10 @@ from core.http import SourceHttpClient
 from core.redaction import known_secret_values, reset_secret_cache
 from core.storage import get_storage
 
-pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("api_keys", "sources", "rest_keys")]
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.usefixtures("api_keys", "sources", "rest_keys", "licence_blocks_lifted"),
+]
 
 recorder = vcr.VCR(
     cassette_library_dir=str(CASSETTES),
@@ -80,6 +83,16 @@ def rest_keys(monkeypatch: pytest.MonkeyPatch) -> None:
         if not os.environ.get(name):
             monkeypatch.setenv(name, value)
     reset_secret_cache()
+
+
+@pytest.fixture
+def licence_blocks_lifted(db: None) -> None:
+    """The seed disables Adzuna and UN Comtrade (no commercial licence). These tests check the
+    connector mechanics against recorded or hand-written responses, not that policy
+    (see test_licence_block.py)."""
+    from apps.sources.models import DataSource
+
+    DataSource.objects.filter(slug__in=("adzuna", "comtrade")).update(enabled=True)
 
 
 @pytest.fixture

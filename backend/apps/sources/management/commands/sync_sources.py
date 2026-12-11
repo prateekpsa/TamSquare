@@ -1,6 +1,8 @@
 """Load data/sources/data_sources.json into sources_datasource (idempotent upsert by slug).
 
 `enabled` and health fields are left alone on existing rows: admins control those.
+The one exception is a seed entry with `"enabled": false` (a licence block, see its
+`disabled_reason`): the source is switched off on every sync.
 """
 
 from __future__ import annotations
@@ -41,6 +43,8 @@ class Command(BaseCommand):
             values["attribution_text"] = values["attribution_text"] or ""
             if values["rate_limit_per_second"] is not None:
                 values["rate_limit_per_second"] = Decimal(str(values["rate_limit_per_second"]))
+            if item.get("enabled") is False:
+                values["enabled"] = False
             _, was_created = DataSource.objects.update_or_create(slug=item["slug"], defaults=values)
             created += int(was_created)
             updated += int(not was_created)

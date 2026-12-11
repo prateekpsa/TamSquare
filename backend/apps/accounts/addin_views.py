@@ -23,6 +23,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.auth.bearer import AddinRefreshToken, access_lifetime_seconds
+from apps.accounts.auth.reuse import revoke_on_refresh_reuse
 from apps.accounts.models import User
 from apps.accounts.serializers import LoginSerializer, MeSerializer
 from apps.accounts.views import InvalidCredentials, SessionExpired
@@ -114,23 +115,33 @@ class AddinRefreshView(_AddinAuthView):
     def post(self, request: Request) -> Response:
         serializer = AddinRefreshSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            try:  # signature, expiry, token type, audience, blacklist
-                old = AddinRefreshToken(serializer.validated_data["refresh"])
-            except TokenError:
-                raise SessionExpired() from None
-            # Lock the row so two concurrent refreshes with the same token cannot both succeed.
-            outstanding = (
-                OutstandingToken.objects.select_for_update(of=("self",))
-                .filter(jti=old[api_settings.JTI_CLAIM])
-                .first()
-            )
-            if outstanding is None or BlacklistedToken.objects.filter(token=outstanding).exists():
-                raise SessionExpired()
-            user_id = str(old.payload.get(api_settings.USER_ID_CLAIM, ""))
-            user = User.objects.filter(pk=user_id, is_active=True).first() if user_id else None
-            if user is None:
-                raise SessionExpired()
-            BlacklistedToken.objects.create(token=outstanding)
-            refresh = AddinRefreshToken.for_user(user)
+        raw = serializer.validated_data["refresh"]
+        refresh = self._rotate(raw)
+        if refresh is None:
+            # Outside the rotation transaction, so the revocation and its audit row persist.
+            revoke_on_refresh_reuse(AddinRefreshToken, raw, request=request, client="addin")
+            raise SessionExpired()
         return _token_response(refresh)
+
+    @staticmethod
+    @transaction.atomic
+    def _rotate(raw: str) -> RefreshToken | None:
+        """Blacklist the used refresh token and issue a new one; None if it is not usable."""
+        try:  # signature, expiry, token type, audience, blacklist
+            old = AddinRefreshToken(raw)  # type: ignore[arg-type]
+        except TokenError:
+            return None
+        # Lock the row so two concurrent refreshes with the same token cannot both succeed.
+        outstanding = (
+            OutstandingToken.objects.select_for_update(of=("self",))
+            .filter(jti=old[api_settings.JTI_CLAIM])
+            .first()
+        )
+        if outstanding is None or BlacklistedToken.objects.filter(token=outstanding).exists():
+            return None
+        user_id = str(old.payload.get(api_settings.USER_ID_CLAIM, ""))
+        user = User.objects.filter(pk=user_id, is_active=True).first() if user_id else None
+        if user is None:
+            return None
+        BlacklistedToken.objects.create(token=outstanding)
+        return AddinRefreshToken.for_user(user)

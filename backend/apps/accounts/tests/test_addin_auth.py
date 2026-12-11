@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -61,21 +62,59 @@ def test_token_issue_bad_credentials_is_generic_401(analyst: User) -> None:
     assert AuditEvent.objects.filter(action="auth.login_failed", data__client="addin").exists()
 
 
-def test_refresh_rotates_and_reuse_is_401(analyst: User) -> None:
+def addin_refresh(raw: str) -> Any:
+    return APIClient(enforce_csrf_checks=True).post(
+        "/api/v1/auth/addin/refresh", {"refresh": raw}, "json"
+    )
+
+
+def test_refresh_rotates(analyst: User) -> None:
     first = issue(analyst.email).json()
-    client = APIClient(enforce_csrf_checks=True)
-    response = client.post("/api/v1/auth/addin/refresh", {"refresh": first["refresh"]}, "json")
+    response = addin_refresh(first["refresh"])
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"access", "refresh", "expires_in"}
     assert body["refresh"] != first["refresh"]
-    reuse = client.post("/api/v1/auth/addin/refresh", {"refresh": first["refresh"]}, "json")
-    assert reuse.status_code == 401
-    assert reuse.json()["error"]["code"] == "not_authenticated"
-    again = client.post("/api/v1/auth/addin/refresh", {"refresh": body["refresh"]}, "json")
+    again = addin_refresh(body["refresh"])
     assert again.status_code == 200
     me = APIClient().get("/api/v1/auth/me", HTTP_AUTHORIZATION=f"Bearer {body['access']}")
     assert me.status_code == 200
+
+
+def test_refresh_reuse_is_401_and_revokes_the_whole_chain(analyst: User) -> None:
+    first = issue(analyst.email).json()
+    second = addin_refresh(first["refresh"]).json()
+    third = addin_refresh(second["refresh"]).json()
+    web_session = str(RefreshToken.for_user(analyst))
+
+    reuse = addin_refresh(first["refresh"])
+    assert reuse.status_code == 401
+    assert reuse.json()["error"]["code"] == "not_authenticated"
+    assert not reuse.cookies
+    # The newest add-in token and the user's web session are revoked as well.
+    assert addin_refresh(third["refresh"]).status_code == 401
+    client = APIClient(enforce_csrf_checks=True)
+    client.cookies[REFRESH_COOKIE] = web_session
+    token = csrf_token(client)
+    assert client.post("/api/v1/auth/refresh", HTTP_X_CSRFTOKEN=token).status_code == 401
+
+    # One event per replay; the first one revoked the live tokens, the later ones found none.
+    first_jti = AddinRefreshToken(first["refresh"], verify=False)["jti"]
+    events = AuditEvent.objects.filter(action="auth.refresh_reuse_detected").order_by("pk")
+    assert [e.data["revoked"] for e in events] == [2, 0, 0]
+    event = events[0]
+    assert event.object_id == str(analyst.pk) and event.actor_id == analyst.pk
+    assert event.data == {"jti": first_jti, "client": "addin", "revoked": 2}
+
+
+def test_expired_refresh_token_does_not_revoke_anything(analyst: User) -> None:
+    current = issue(analyst.email).json()
+    expired = AddinRefreshToken.for_user(analyst)
+    expired.blacklist()
+    expired.set_exp(from_time=expired.current_time - timedelta(days=1))
+    assert addin_refresh(str(expired)).status_code == 401
+    assert not AuditEvent.objects.filter(action="auth.refresh_reuse_detected").exists()
+    assert addin_refresh(current["refresh"]).status_code == 200
 
 
 def test_refresh_rejects_cookie_refresh_tokens_and_garbage(analyst: User) -> None:

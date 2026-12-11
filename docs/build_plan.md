@@ -13,7 +13,7 @@ Related documents: `architecture.md`, `database_schema.md`, `api_contracts.md`, 
 | Phase | Name | Estimate | Gate | Status (10 Dec 2026) |
 | --- | --- | --- | --- | --- |
 | 0 | Confirm and document | Week 1 | Architecture, schema, contracts, security and plan approved | ✅ Built; document approval and problem-statement mapping open |
-| 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests | ✅ Done; gate passed |
+| 1 | Core foundations | Weeks 2–3 | Ledger, calculator, taxonomy and the first six sources' connectors pass tests | ✅ Done; gate passed; remaining gaps closed 11 Dec 2026 (open items listed under Phase 1) |
 | 2 | Agent and evidence | Weeks 3–4 | End-to-end estimate runs from the command line with full lineage | 🟡 Built and tested; gate not yet passed (10-question evaluation pending) |
 | 3 | Web chat app | Weeks 4–5 | Analyst completes an estimate in the browser, including assumption edits and Excel export | 🟡 Built and unit-tested; browser walkthrough, Playwright and Lighthouse pending |
 | 4 | Excel add-in | Week 6 | `TAM.ESTIMATE` works in Excel desktop and web with sources pane | ⬜ Not started (needs Entra) |
@@ -89,20 +89,23 @@ Tests:
 
 **Gate:** CI green; a script builds a bottom-up and a top-down US TAM for one industry from real cached data, and every number traces to a fact or assumption.
 
-Status (10 Dec 2026):
+Status (11 Dec 2026):
 
 Done:
 
 - Local sign-in (email and password, JWT cookies, refresh rotation, CSRF) per AD-13, instead of Entra OIDC; `create_local_user` command.
 - Roles (`viewer`, `analyst`, `admin`) and permission classes.
+- Refresh-token reuse detection: a rotated or logged-out refresh token that is presented again revokes all of the user's refresh tokens (web and add-in) and is audited as `auth.refresh_reuse_detected`.
 - Error envelope, request IDs, request body limit, security headers.
-- Audit log, append-only through a Postgres trigger (UPDATE and TRUNCATE blocked; DELETE only for the retention job).
+- Audit log, append-only in two layers: the runtime role `tamsquare_app` has only SELECT and INSERT on `audit_auditevent` (`infra/postgres/app_role.sql`, `manage.py setup_db_roles`, optional `DATABASE_OWNER_URL` for migrations), and a Postgres trigger blocks UPDATE and TRUNCATE for every role. The `prune_audit_events` command is the only way to delete (rows older than 730 days, as the owner).
 - Outbound HTTP client with host allow-list and retries; Redis token-bucket rate limiting per source.
 - Raw snapshot storage with redaction and SHA-256.
 - Connectors: Census CBP, Economic Census, Nonemployer, BEA, World Bank, MoSPI ASI, SEC EDGAR, Data Commons — all with recorded VCR cassettes.
 - Fact ledger with database CHECK constraints, idempotent recording and supersession; assumptions with versions and `412` on a version conflict.
-- Taxonomy for 6 systems with pgvector search and keyword fallback (counts and sources in `backend/data/taxonomy/README.md`).
-- Calculation engine: interval ranges, formula registry, triangulation, grading, lineage persistence and verification.
+- Taxonomy for 6 systems with pgvector search and keyword fallback (counts and sources in `backend/data/taxonomy/README.md`). Concordances: NAICS 2022↔ISIC 4, NIC 2008↔ISIC 4 (now including 1,301 national 5-digit sub-classes, 2,067 codes in all), NACE 2.1↔ISIC 4, UK SIC 2007↔ISIC 4 down to 5-digit codes, UK SIC 2007↔NACE 2.1, and HS 2022↔ISIC 4. The NACE, UK SIC and HS links are chained through published tables (no direct official files), so only one-to-one chains are marked exact and the rest are partial.
+- Every connector's `cite()` builds a source-specific citation (with required attribution notices such as the Census and BEA ones) that reaches users through the fact API (`citation`), the Excel Sources sheet and PROV-JSON.
+- Constraints: currency codes, SHA-256 hashes and the method-run range rule now have CHECK constraints; the redundant `fact_report_idx` is removed.
+- Calculation engine: interval ranges, formula registry (all 13 formulas, including `fx.convert.v1`), triangulation, grading, lineage persistence and verification.
 
 Gate result: `python manage.py build_demo_tam` builds a US TAM for veterinary practice-management software (NAICS 541940 buyers):
 
@@ -114,24 +117,30 @@ Gate result: `python manage.py build_demo_tam` builds a US TAM for veterinary pr
 
 Lineage verified: 2 calc nodes, 2 facts, 3 assumptions. The three assumptions (adoption, spend per clinic, software share) are labelled demo placeholders; in Phase 2 they are replaced by cited agent estimates.
 
-Checks: 107 tests pass; ruff, mypy and bandit clean.
+Checks: the gate command now has automated tests (`apps/estimates/tests/test_build_demo_tam.py`: seeded facts, recorded Census responses with no network, missing-fact and lineage-gap failures). The full backend suite on 11 Dec 2026: 856 passed, 6 skipped (local-service tests that need `TAMSQUARE_SERVICE_TESTS=1`, plus one duplicate matrix case); ruff, ruff format, mypy, bandit and `makemigrations --check` clean.
 
 Tests status:
 
 | Test item | Status |
 | --- | --- |
-| Model constraint tests | 🟡 Estimate, Fact and Assumption checks covered; many other CHECK/UNIQUE constraints untested (enforced by the database) |
-| Formula property-based tests | ✅ Ranges, and all 11 registered formulas (added in Phase 2) |
-| Connector cassettes and redaction | 🟡 7 connectors with cassettes; Census Nonemployer cassette not recorded (test skips); no test that keys stay out of logs |
-| Permission matrix | ✅ Every `/api/v1` endpoint × role (added in Phase 2) |
+| Model constraint tests | ✅ Every CHECK and UNIQUE in `database_schema.md` has a failing-row test (128 cases across accounts, taxonomy, sources, ledger, estimates, exports), including `ON DELETE PROTECT` on `calcinput.fact` |
+| Formula property-based tests | ✅ Ranges, and all 13 registered formulas |
+| Connector cassettes and redaction | ✅ All 8 connectors have cassettes (Census Nonemployer included); log-redaction tests in `core/tests/test_log_redaction.py`; snapshot saving tested directly |
+| Permission matrix | ✅ Every `/api/v1` endpoint × role, including the add-in token endpoints and a successful sign-in per role |
+| Audit role and retention | ✅ Role privileges, migration revoke, prune and dry-run, `ip_hash` CHECK |
+| Taxonomy search and embeddings | ✅ pgvector ordering, keyword fallback, `embeddings.py`, `embed_codes`, new concordance builders |
 
-Known gaps:
+Open items after the 11 Dec 2026 gap-closing pass:
 
-- NIC 2008 national 5-digit sub-classes (only in a MoSPI PDF; levels 1–4 loaded, derived from ISIC).
-- No official NACE Rev. 2.1 ↔ ISIC concordance loaded; no HS ↔ industry concordance.
-- Entra sign-in (deferred per AD-13).
-- Append-only audit uses a trigger, not a separate database role.
+- **Licences:** 16 of 21 sources in `data_sources.json` are verified against the publishers' terms. Adzuna (paid licence) and UN Comtrade (written UN permission) cannot be licensed, so the seed disables both (`"enabled": false`, enforced on every `sync_sources`); ingest refuses them and the agent does not plan for them, so trade-flow estimates have no Comtrade data for now. Eurostat bars commercial reuse of data on countries outside the EU, EFTA and candidate countries; its connector already covers only EU-27, EFTA and candidate countries, plus the UK, which is none of those: decide whether to drop `UK` from `COVERED` in `eurostat.py`. Still to confirm by hand: OECD, data.gov.in and the ILOSTAT terms page (all return 403 to automated fetches), MoSPI (publishes no API terms) and published research. Tavily's terms (read 11 Dec 2026) are a commercial API contract limited to internal business purposes with no clause on displaying results; the second half of the page and its Acceptable Use Policy are unread, so confirm with Tavily before relying on it in a commercial product.
+- **MoSPI NIC sub-class titles:** MoSPI allows free reproduction only after permission by e-mail, which has not been requested, so `backend/data/taxonomy/nic_2008/` is git-ignored (like `hs_2022/`) and rebuilt locally by `fetch_taxonomy` and `load_taxonomy`. Remove it from `.gitignore` if permission is granted.
+- **NIC 60200** is missing from the official PDF and was not invented. HS↔ISIC and the NACE 2.1 links are chained and partial; no official weights exist.
+- **CBP is NAICS 2017.** Census CBP 2021–2023 only offer NAICS 2017, so those facts are labelled `naics_2017` and have no industry-code link until a `naics_2017` system and 2017→2022 concordance are loaded (541940 is unchanged between vintages, so the demo is unaffected).
+- **Entra sign-in** deferred per AD-13.
+- **Production database roles:** the local database now runs on the app role (`DATABASE_URL`) with the owner in `DATABASE_OWNER_URL` (11 Dec 2026). In production, give `DATABASE_OWNER_URL` only to the migration and prune jobs; schedule `prune_audit_events` daily (no Celery beat schedule exists).
+- **Refresh-reuse side effect:** two browser tabs refreshing at the same moment with the same cookie look like reuse and sign the user out everywhere. Add a short grace window if this shows up in Phase 3 testing. The cookie refresh path also has no row lock (the add-in path does).
 - data.gov.in, Companies House, Adzuna and Tavily keys not set (not needed for Phase 1).
+- Not in Phase 1 scope, still open: the PDF export and the frontend fact drawer do not show citations yet.
 
 ---
 
@@ -184,7 +193,7 @@ Gate: 🟡 not passed yet.
 
 Open items:
 
-- No exchange-rate connector, so multi-currency estimates drop foreign-currency figures.
+- Exchange rates come from the World Bank connector (series PA.NUS.FCRF) and are converted through traced `fx.convert.v1` nodes; a figure is dropped only when no rate is available for its currency.
 - Local CPU model is slow (several minutes per LLM call); a hosted no-training model would speed up non-confidential runs.
 
 ---
@@ -231,6 +240,8 @@ Status (10 Dec 2026):
 Tests: ✅ Vitest 23 passing (forms, protected routes, API client, narrative sanitising, assumption conflicts); ✅ exports backend 6 passing; ⬜ Playwright end-to-end not written.
 
 Gate: ⬜ not yet attempted (needs API, worker and web app run together in a browser).
+
+UI reform (Dec 2026): the web app was rebuilt on the Preferred Square brand theme. All styling comes from one file, `frontend/src/theme/theme.css`, with a lint guard (`npm run lint:theme`) in CI; shell, component kit and every page were migrated, and the estimate detail page now has Overview, Calculation, Assumptions, Sources and Activity tabs. Plan and per-phase notes: `frontend/uiux_reform.md`. Accessibility audit (axe, Lighthouse) and Playwright flows are still to do (reform Phase 6).
 
 ---
 

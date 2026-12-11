@@ -291,8 +291,15 @@ frontend/
 │   ├── app/
 │   │   ├── App.tsx
 │   │   ├── router.tsx               # Lazy-loaded routes
-│   │   ├── providers.tsx            # QueryClient, Toaster, AuthProvider
-│   │   └── index.css                # Tailwind (CSS-first config)
+│   │   ├── providers.tsx            # QueryClient, Toaster (token classes), AuthProvider
+│   │   ├── ErrorPage.tsx            # Router errorElement (404, stale chunk, crash)
+│   │   ├── NotFoundPage.tsx
+│   │   └── index.css                # Imports Tailwind, theme.css and Sonner's stylesheet; nothing else
+│   ├── theme/                       # THE single source of look and feel
+│   │   ├── theme.css                # Brand primitives, semantic tokens (@theme), layout/motion scales, base styles
+│   │   ├── tokens.ts                # Token names for JS (chart series, grade tones, cssColor()); no values
+│   │   └── brand.ts                 # Product name, tagline, logo imports
+│   ├── assets/brand/                # Logo files
 │   ├── api/
 │   │   ├── client.ts                # fetch wrapper: credentials: "include", CSRF header, error envelope, refresh-on-401
 │   │   ├── generated/               # Types generated from the OpenAPI schema
@@ -315,9 +322,12 @@ frontend/
 │   │   │   │   ├── QuestionForm.tsx
 │   │   │   │   ├── ProgressTimeline.tsx     # SSE-driven
 │   │   │   │   ├── CodeConfirmation.tsx
-│   │   │   │   ├── ResultCards.tsx          # TAM / SAM / SOM ranges + grade
-│   │   │   │   ├── RangeChart.tsx           # Recharts
+│   │   │   │   ├── ResultCards.tsx          # TAM / SAM / SOM ranges + grade (MetricCard)
 │   │   │   │   ├── MethodTree.tsx
+│   │   │   │   ├── SourceLedger.tsx         # Sources tab: every figure used, with its source
+│   │   │   │   ├── ActivityLog.tsx          # Activity tab: step log
+│   │   │   │   ├── FailedCallout.tsx        # error_code → plain-language message (errorMessages.ts)
+│   │   │   │   ├── KeyAssumptions.tsx       # Read-only assumptions on Overview
 │   │   │   │   ├── AssumptionEditor.tsx
 │   │   │   │   ├── SamSomSettings.tsx
 │   │   │   │   ├── PublishedComparison.tsx
@@ -334,13 +344,18 @@ frontend/
 │   │   ├── sources/pages/SourcesPage.tsx
 │   │   ├── exports/components/ExportMenu.tsx
 │   │   └── admin/pages/                     # Templates, audit log (admin role)
-│   ├── components/ui/                       # Radix-based primitives: Button, Dialog, Drawer, Table, Badge, Tooltip
+│   ├── components/
+│   │   ├── ui/                              # Radix + cva primitives on theme tokens: Button, Field/Input/Select, Dialog, Drawer, Tabs, Table, Callout, …
+│   │   ├── data/                            # Domain display: Money, MetricCard, GradeBadge, TierBadge, StatusBadge, Stepper, charts/RangeChart
+│   │   ├── layout/                          # AppShell, TopBar, Sidebar, MobileNav, PageHeader, Breadcrumbs
+│   │   └── brand/                           # Logo, AccentRule
+│   ├── dev/StyleguidePage.tsx               # /_styleguide: tokens, contrast ratios, every component state (dev builds only)
 │   ├── lib/
 │   │   ├── decimal.ts                       # String-number formatting (no float maths on values)
 │   │   └── format.ts                        # Currency, ranges, dates
 │   └── types/
 └── tests/
-    ├── setup.ts                             # jest-dom matchers
+    ├── setup.ts                             # jest-dom matchers, jsdom stubs (ResizeObserver, pointer capture)
     ├── unit/                                # Vitest + Testing Library
     └── e2e/                                 # Playwright
 ```

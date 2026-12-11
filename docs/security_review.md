@@ -67,7 +67,7 @@ Open items:
 | Item | Severity | Where |
 | --- | --- | --- |
 | No per-account login lockout (only 30/min per IP) | Medium | `apps/accounts/views.py` |
-| Separate app and migration database roles (`infra/postgres/app_role.sql` missing; the append-only trigger exists) | Medium | `infra/postgres` |
+| ~~Separate app and migration database roles~~ Fixed 11 Dec 2026: `infra/postgres/app_role.sql`, `setup_db_roles`, `DATABASE_OWNER_URL`. Remaining: production must set `DATABASE_URL` to the app role and give the owner URL only to migration and prune jobs | Done | `infra/postgres` |
 | Redis TLS (`rediss://`) not enforced in production | Medium | `config/settings/production.py` |
 | Docs say extra estimates queue; code returns 429 (`api_contracts.md` §4.1 needs a 429 row) | Low | docs |
 | Export and snapshot download tokens share one signing salt | Low | `core/storage.py` |

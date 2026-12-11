@@ -2,6 +2,8 @@
 
 Every fact recorded here is `api_field`: it points at its raw snapshot and the JSON pointer of
 the value inside it, so it can be re-checked against the stored response at any time.
+`IngestResult.citations` holds the connector's citation for each series that produced facts;
+the ledger computes the same citation per fact at read time (connectors.citations.cite_fact).
 """
 
 from __future__ import annotations
@@ -16,7 +18,13 @@ from django.utils import timezone
 
 from apps.ledger.models import ExtractionMethod, Fact
 from apps.ledger.services import NewFact, create_fact
-from apps.sources.connectors.base import BaseConnector, FactDraft, RawResponse, SeriesQuery
+from apps.sources.connectors.base import (
+    BaseConnector,
+    Citation,
+    FactDraft,
+    RawResponse,
+    SeriesQuery,
+)
 from apps.sources.models import DataSource
 from apps.sources.registry import get_connector
 from apps.taxonomy.models import IndustryCode
@@ -36,6 +44,7 @@ class IngestResult:
     facts: list[Fact] = field(default_factory=list)
     created: int = 0
     snapshots: int = 0
+    citations: list[Citation] = field(default_factory=list)
 
 
 def _industry_code(system: str | None, code: str | None) -> IndustryCode | None:
@@ -92,12 +101,16 @@ def ingest(slug: str, query: SeriesQuery, connector: BaseConnector | None = None
         raise DisabledSource(f"source {slug!r} is disabled")
     result = IngestResult()
     for ref in connector.discover(query):
+        recorded = False
         for raw in connector.fetch(ref):
             result.snapshots += 1
             for draft in connector.normalise(raw):
                 fact, created = _record(connector, raw, draft)
                 result.facts.append(fact)
                 result.created += int(created)
+                recorded = True
+        if recorded:
+            result.citations.append(connector.cite(ref))
     log.info(
         "ingest_done",
         source=slug,

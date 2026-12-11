@@ -3,7 +3,11 @@
     discover(query)  -> list[SeriesRef]   what to fetch for a question (no network)
     fetch(ref)       -> list[RawResponse] HTTP via core.http, rate-limited, snapshot saved
     normalise(raw)   -> list[FactDraft]   pure parsing; every draft points into its snapshot
-    cite(ref)        -> Citation          human-readable citation
+    cite(ref)        -> Citation          human-readable citation (dataset, series, period,
+                                          publisher, URL, access date, licence/attribution)
+
+`cite_fact(fact)` builds the same citation for a recorded ledger fact; the fact drawer API
+and the exports compute it at read time through `apps.sources.connectors.citations`.
 
 Connectors know nothing about estimates. Keys are added to requests inside `fetch` only and
 never appear in SeriesRef, snapshots, logs or facts.
@@ -17,12 +21,15 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from functools import cached_property
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 from urllib.parse import urlsplit
 
 from apps.sources.models import DataSource, RawSnapshot
 from core.http import SourceHttpClient
 from core.ratelimit import Limits
+
+if TYPE_CHECKING:
+    from apps.ledger.models import Fact
 
 
 class ConnectorError(Exception):
@@ -106,6 +113,61 @@ class Citation:
     url: str
 
 
+@dataclass(frozen=True)
+class CitationSubject:
+    """What a citation names: a series before it is fetched, or a recorded fact."""
+
+    dataset_id: str  # Dataset.external_id / SeriesRef.dataset_external_id
+    dataset_title: str
+    period_label: str
+    geography: str
+    url: str  # page a person can open
+    accessed: date | None = None
+    series_id: str = ""  # facts only
+    label: str = ""  # facts only
+    industry_code: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict)  # SeriesRef.extra, refs only
+
+    @classmethod
+    def for_ref(cls, ref: SeriesRef, accessed: date | None = None) -> CitationSubject:
+        return cls(
+            dataset_id=ref.dataset_external_id,
+            dataset_title=ref.dataset_title,
+            period_label=ref.period_label,
+            geography=ref.geography,
+            url=ref.human_url or ref.url,
+            accessed=accessed,
+            industry_code=ref.industry_code,
+            extra=ref.extra_dict(),
+        )
+
+    @classmethod
+    def for_fact(cls, fact: Fact) -> CitationSubject:
+        return cls(
+            dataset_id=fact.dataset.external_id if fact.dataset else "",
+            dataset_title=fact.dataset.title if fact.dataset else "",
+            period_label=fact.period_label,
+            geography=fact.geography,
+            url=fact.source_url,
+            accessed=fact.retrieved_at.date() if fact.retrieved_at else None,
+            series_id=fact.series_id,
+            label=fact.label,
+        )
+
+
+def sentence(text: str) -> str:
+    """`text` ending in exactly one full stop (empty stays empty)."""
+    text = text.strip()
+    return text if not text or text.endswith((".", "?", "!")) else f"{text}."
+
+
+def licence_sentence(source: DataSource) -> str:
+    if not source.licence_name:
+        return ""
+    terms = f"; terms at {source.licence_url}" if source.licence_url else ""
+    return sentence(f"Licence: {source.licence_name}{terms}")
+
+
 def annual_period(year: int) -> tuple[str, date, date]:
     return str(year), date(year, 1, 1), date(year, 12, 31)
 
@@ -168,11 +230,49 @@ class BaseConnector(ABC):
     @abstractmethod
     def normalise(self, raw: RawResponse) -> list[FactDraft]: ...
 
-    def cite(self, ref: SeriesRef) -> Citation:
-        text = f"{self.source.publisher}, {ref.dataset_title} ({ref.period_label})"
-        if self.source.attribution_text:
-            text = f"{text}. {self.source.attribution_text}"
-        return Citation(text=text, url=ref.human_url or ref.url)
+    def cite(self, ref: SeriesRef, accessed: date | None = None) -> Citation:
+        """Citation for a series; `accessed` defaults to today (the day it is fetched)."""
+        return self.citation(CitationSubject.for_ref(ref, accessed or date.today()))
+
+    def cite_fact(self, fact: Fact) -> Citation:
+        """Citation for a fact this connector recorded (access date = retrieval date)."""
+        return self.citation(CitationSubject.for_fact(fact))
+
+    # --- citation parts: connectors override these ----------------------------------------
+    def citation_publisher(self, subject: CitationSubject) -> str:
+        return self.source.publisher
+
+    def citation_title(self, subject: CitationSubject) -> str:
+        return subject.dataset_title or subject.label or self.source.name
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        """Identifiers a reader needs to find the figure again (dataset, series, period)."""
+        details = []
+        if subject.dataset_id:
+            details.append(f"dataset {subject.dataset_id}")
+        if subject.series_id:
+            details.append(f"series {subject.series_id}")
+        details.append(f"geography {subject.geography}")
+        details.append(f"period {subject.period_label}")
+        return details
+
+    def citation_attribution(self) -> str:
+        return self.source.attribution_text
+
+    def citation(self, subject: CitationSubject) -> Citation:
+        """Publisher. Title. Details. Available at <url> (accessed <date>). Attribution. Licence."""
+        parts = [
+            sentence(self.citation_publisher(subject)),
+            sentence(self.citation_title(subject)),
+            sentence("; ".join(d for d in self.citation_details(subject) if d)),
+        ]
+        if subject.url:
+            when = f" (accessed {subject.accessed.isoformat()})" if subject.accessed else ""
+            parts.append(f"Available at {subject.url}{when}.")
+        parts.append(sentence(self.citation_attribution()))
+        parts.append(licence_sentence(self.source))
+        text = " ".join(p for p in parts if p)
+        return Citation(text=text, url=subject.url)
 
     # --- helpers --------------------------------------------------------------------------
     def _get(

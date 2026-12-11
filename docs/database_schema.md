@@ -13,8 +13,9 @@ Related documents: `architecture.md` (§2 record types), `api_contracts.md`, `se
 | Topic | Rule |
 | --- | --- |
 | Primary keys | `UUID` (v4) for every table exposed through the API (estimates, facts, assumptions, exports, reports). `BIGINT` identity for internal lookup tables. |
-| Timestamps | `created_at`, `updated_at` as `timestamptz`, UTC, on every table. |
-| Numeric values | `NUMERIC(30, 6)` for statistical values; never floating point. Currency as ISO 4217 `CHAR(3)`. |
+| Timestamps | `created_at`, `updated_at` as `timestamptz`, UTC, on every table, except the append-only tables: `audit_auditevent` uses `occurred_at` and has no `updated_at`; `estimates_estimateevent` has `created_at` only. |
+| Numeric values | `NUMERIC(30, 6)` for statistical values; never floating point. Currency as ISO 4217 `VARCHAR(3)` with CHECK `^[A-Z]{3}$` (NULL allowed where the column is nullable). |
+| Hashes | SHA-256 stored as lower-case hex in `VARCHAR(64)` with CHECK `^[0-9a-f]{64}$` (`snapshot_sha256_hex`, `fact_natural_key_hex`). Audit `ip_hash` has its own CHECK. |
 | Geography | ISO 3166-1 alpha-2 (`US`, `IN`), ISO 3166-2 for sub-national (`US-CA`), `WLD` for world, `EU27` for EU aggregate. |
 | Enums | PostgreSQL `TEXT` with `CHECK` constraints (Django `TextChoices`); easier to migrate than native enum types. |
 | Soft delete | Not used for ledger data. Facts are superseded, never deleted. Estimates can be archived (`archived_at`). |
@@ -160,7 +161,7 @@ Roles use Django `auth_group` (`viewer`, `analyst`, `admin`) through the standar
 | request_params | JSONB | NOT NULL, default '{}' — redacted |
 | http_status | SMALLINT | NOT NULL |
 | content_type | VARCHAR(100) | NOT NULL |
-| content_sha256 | CHAR(64) | NOT NULL |
+| content_sha256 | VARCHAR(64) | NOT NULL; CHECK `snapshot_sha256_hex` (lower-case hex) |
 | byte_size | BIGINT | NOT NULL, CHECK (byte_size >= 0) |
 | storage_key | VARCHAR(500) | NOT NULL — object storage path |
 | retrieved_at | timestamptz | NOT NULL |
@@ -192,11 +193,11 @@ Roles use Django `auth_group` (`viewer`, `analyst`, `admin`) through the standar
 | Column | Type | Constraints |
 | --- | --- | --- |
 | id | UUID | PK |
-| natural_key_sha256 | CHAR(64) | UNIQUE — hash of source, dataset, series, geography, industry code, period, measure label, snapshot or quote; prevents duplicates |
+| natural_key_sha256 | VARCHAR(64) | UNIQUE; CHECK `fact_natural_key_hex` — hash of source, dataset, series, geography, industry code, period, measure label, snapshot or quote; prevents duplicates |
 | label | VARCHAR(300) | NOT NULL (e.g. "Establishments, NAICS 541940") |
 | value | NUMERIC(30,6) | NOT NULL |
 | unit | FactUnit | NOT NULL |
-| currency | CHAR(3) | NULL; CHECK (unit <> 'money' OR currency IS NOT NULL) |
+| currency | VARCHAR(3) | NULL; CHECK (unit <> 'money' OR currency IS NOT NULL); CHECK `fact_currency_iso` |
 | price_basis | VARCHAR(20) | NULL, CHECK IN (`nominal`, `real`) |
 | period_label | VARCHAR(20) | NOT NULL (`2023`, `2025Q2`, `2026-03`) |
 | period_start | DATE | NOT NULL |
@@ -243,7 +244,7 @@ Indexes:
 | key | VARCHAR(100) | NOT NULL (e.g. `adoption_rate`) |
 | label | VARCHAR(300) | NOT NULL |
 | unit | FactUnit | NOT NULL |
-| currency | CHAR(3) | NULL; CHECK as on fact |
+| currency | VARCHAR(3) | NULL; CHECK as on fact; CHECK `assumption_currency_iso` |
 | value_low | NUMERIC(30,6) | NOT NULL |
 | value_base | NUMERIC(30,6) | NOT NULL |
 | value_high | NUMERIC(30,6) | NOT NULL |
@@ -286,7 +287,7 @@ Indexes:
 | status | EstimateStatus | NOT NULL, default `queued` |
 | confidentiality | Confidentiality | NOT NULL, default `internal` |
 | target_year | SMALLINT | NULL, CHECK (target_year BETWEEN 2000 AND 2100) |
-| currency | CHAR(3) | NOT NULL, default `USD` |
+| currency | VARCHAR(3) | NOT NULL, default `USD`; CHECK `estimate_currency_iso` |
 | current_revision | INTEGER | NOT NULL, default 0 |
 | error_code | VARCHAR(50) | NULL |
 | created_by_id | UUID | FK → user, NOT NULL |
@@ -298,6 +299,18 @@ Indexes:
 - INDEX (`status`) WHERE status IN ('queued','parsing','running')
 - CHECK (`status <> 'failed'` OR `error_code IS NOT NULL`)
 - CHECK (`status <> 'completed'` OR `completed_at IS NOT NULL`)
+
+**`estimates_estimateevent`** — persisted progress events (SSE; the `id` is the `Last-Event-ID`). No `updated_at`.
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| id | BIGSERIAL | PK (also the SSE event id) |
+| estimate_id | UUID | FK, NOT NULL, ON DELETE CASCADE |
+| event_type | VARCHAR(40) | NOT NULL |
+| data | JSONB | NOT NULL, default `{}` |
+| created_at | timestamptz | NOT NULL |
+
+- INDEX (`estimate_id`, `id`)
 
 **`estimates_estimatestep`** — drives progress events
 
@@ -322,6 +335,7 @@ Indexes:
 | industry_code_id | BIGINT | FK → industrycode, NOT NULL |
 | geography | VARCHAR(10) | NOT NULL |
 | confidence | NUMERIC(4,3) | NOT NULL, CHECK (0–1) |
+| is_niche | BOOLEAN | NOT NULL, default false — the market is a niche inside the code, so a niche share applies |
 | niche_share_assumption_id | UUID | FK → assumption, NULL — set when the market is a niche inside the code |
 | proposed_by | VARCHAR(10) | CHECK IN (`agent`, `user`) |
 | confirmed | BOOLEAN | NOT NULL, default false |
@@ -364,7 +378,7 @@ Indexes:
 | route | Route | NULL; CHECK (measure = 'TAM' OR route IS NOT NULL) |
 | formula_id | VARCHAR(50) | NOT NULL (`bottom_up.v1`) |
 | status | VARCHAR(20) | CHECK IN (`succeeded`, `insufficient_data`, `failed`) |
-| value_low, value_base, value_high | NUMERIC(30,6) | NULL unless succeeded; CHECK low ≤ base ≤ high |
+| value_low, value_base, value_high | NUMERIC(30,6) | All NULL, or all set with low ≤ base ≤ high (`methodrun_range_ordered`); NULL unless `status = 'succeeded'` (`methodrun_values_only_when_succeeded`); `succeeded` requires values |
 | weight | NUMERIC(6,5) | NULL, CHECK (weight BETWEEN 0 AND 1) |
 | grade | Grade | NULL |
 | output_node_id | UUID | FK → calcnode, NULL |
@@ -385,7 +399,7 @@ Indexes:
 | formula_id | VARCHAR(50) | NOT NULL |
 | expression | VARCHAR(500) | NOT NULL — human-readable (`clinics × adoption_rate`) |
 | unit | FactUnit | NOT NULL |
-| currency | CHAR(3) | NULL |
+| currency | VARCHAR(3) | NULL; CHECK `calcnode_currency_iso` |
 | value_low, value_base, value_high | NUMERIC(30,6) | NOT NULL; CHECK low ≤ base ≤ high |
 
 - UNIQUE (`estimate_id`, `revision`, `key`)
@@ -416,7 +430,7 @@ Indexes:
 | revision | INTEGER | NOT NULL |
 | measure | Measure | NOT NULL |
 | value_low, value_base, value_high | NUMERIC(30,6) | NOT NULL; CHECK low ≤ base ≤ high |
-| currency | CHAR(3) | NOT NULL |
+| currency | VARCHAR(3) | NOT NULL; CHECK `estimateresult_currency_iso` |
 | grade | Grade | NOT NULL |
 | horizon_years | SMALLINT | NULL; CHECK (measure <> 'SOM' OR horizon_years IS NOT NULL) |
 | divergence_flag | BOOLEAN | NOT NULL, default false |
@@ -493,12 +507,12 @@ Indexes:
 | object_type | VARCHAR(60) | NOT NULL |
 | object_id | VARCHAR(64) | NOT NULL |
 | request_id | UUID | NULL |
-| ip_hash | CHAR(64) | NULL — salted SHA-256, not the raw IP |
+| ip_hash | VARCHAR(64) | NULL; CHECK `audit_ip_hash_sha256_hex` (`^[0-9a-f]{64}$`) — salted SHA-256 (HMAC), not the raw IP |
 | data | JSONB | NOT NULL, default '{}' — changed fields only; never tokens, keys or prompts |
 
 - INDEX (`object_type`, `object_id`, `occurred_at` DESC)
 - INDEX (`actor_id`, `occurred_at` DESC)
-- Append-only: the application database role has `INSERT, SELECT` only on this table (`UPDATE`/`DELETE` revoked).
+- Append-only, enforced twice: (1) the runtime role `tamsquare_app` (`infra/postgres/app_role.sql`, applied by `manage.py setup_db_roles`; audit migration 0003 re-applies the revoke) has only `SELECT, INSERT` on this table and no DDL rights; (2) a trigger (audit migration 0002) blocks `UPDATE` and `TRUNCATE` for every role, the owner included, and allows `DELETE` only for rows older than 730 days inside a transaction that sets `tamsquare.audit_prune = 'on'`. That is the retention job `manage.py prune_audit_events`, which runs as the owner role.
 
 ---
 
@@ -512,7 +526,7 @@ Indexes:
 | name | VARCHAR(200) | UNIQUE |
 | question | TEXT | NOT NULL |
 | expected_low, expected_high | NUMERIC(30,6) | NOT NULL; CHECK low ≤ high |
-| currency | CHAR(3) | NOT NULL |
+| currency | VARCHAR(3) | NOT NULL |
 | reference_title | VARCHAR(500) | NOT NULL |
 | reference_url | VARCHAR(2048) | NOT NULL |
 
@@ -568,7 +582,8 @@ Facts are shared across estimates (a cached Census figure is reused); assumption
 | One result per measure per revision | UNIQUE on `estimates_estimateresult` |
 | No duplicate facts | UNIQUE `natural_key_sha256` |
 | Facts used in a calculation cannot be deleted | `ON DELETE PROTECT` from `calcinput.fact_id` |
-| Audit log cannot be changed | Database role privileges |
+| Audit log cannot be changed | Runtime role has `SELECT`/`INSERT` only (`app_role.sql`) plus an append-only trigger; deletion only through `prune_audit_events` as the owner |
+| Currency codes and hashes have the right shape | CHECKs `*_currency_iso`, `snapshot_sha256_hex`, `fact_natural_key_hex`, `audit_ip_hash_sha256_hex` |
 | Confirmed code mappings record who confirmed | CHECK on `estimates_codemapping` |
 
 Rules that need application logic (service layer, covered by tests): DAG has no cycles; tier D facts never move a central value; narrative placeholders resolve to the same revision.
@@ -586,3 +601,4 @@ Rules that need application logic (service layer, covered by tests): DAG has no 
 7. **Snapshot retention.** Raw snapshots referenced by a fact are kept as long as the fact exists. Unreferenced snapshots are removed after 90 days (proposal; confirm in Phase 0).
 8. **Circular app references.** `ledger_assumption` points to `estimates_estimate`, and `estimates` tables point to `ledger_fact` and `ledger_assumption`. Use string model references (`"estimates.Estimate"`) and let `makemigrations` split the initial migrations; check the generated order before the first commit. In code, the import rule in `file_structure.md` §2 still applies: services import models, models never import services.
 9. Back up the database before every migration in staging and production; run migrations in a release step, not on web start-up.
+10. **Database roles.** The owner/migrator role (`POSTGRES_USER`; `DATABASE_OWNER_URL`) owns all tables and runs `migrate --database owner`, `setup_db_roles` and `prune_audit_events`. The runtime role `tamsquare_app` (`DATABASE_URL`) gets `SELECT/INSERT/UPDATE/DELETE` on application tables and `USAGE/SELECT` on sequences through grants plus `ALTER DEFAULT PRIVILEGES`, has no `CREATE` on the schema, and has `SELECT/INSERT` only on `audit_auditevent`. If `DATABASE_OWNER_URL` is unset, a single `DATABASE_URL` is used for everything (CI). Give `DATABASE_OWNER_URL` only to the migration and retention jobs, never to the web app or workers.

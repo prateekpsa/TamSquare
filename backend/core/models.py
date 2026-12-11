@@ -111,15 +111,42 @@ def nullable_choices_check(
 
 
 def ordered_range_check(prefix: str, name: str, nullable: bool = False) -> models.CheckConstraint:
-    """low ≤ base ≤ high."""
+    """low ≤ base ≤ high. With `nullable`, the three values are either all NULL or all set and
+    ordered: a partly NULL row would make the comparison NULL, which a CHECK accepts."""
     low, base, high = f"{prefix}_low", f"{prefix}_base", f"{prefix}_high"
     ordered = models.Q(**{f"{low}__lte": models.F(base)}) & models.Q(
         **{f"{base}__lte": models.F(high)}
     )
     if nullable:
-        ordered = ordered | (
+        all_set = (
+            models.Q(**{f"{low}__isnull": False})
+            & models.Q(**{f"{base}__isnull": False})
+            & models.Q(**{f"{high}__isnull": False})
+        )
+        all_null = (
             models.Q(**{f"{low}__isnull": True})
             & models.Q(**{f"{base}__isnull": True})
             & models.Q(**{f"{high}__isnull": True})
         )
+        ordered = (all_set & ordered) | all_null
     return models.CheckConstraint(condition=ordered, name=name)
+
+
+CURRENCY_PATTERN = r"^[A-Z]{3}$"
+SHA256_HEX_PATTERN = r"^[0-9a-f]{64}$"
+
+
+def currency_check(field: str, name: str) -> models.CheckConstraint:
+    """ISO 4217 code: three upper-case letters (the schema's CHAR(3)); NULL passes."""
+    return models.CheckConstraint(
+        condition=models.Q(**{f"{field}__isnull": True})
+        | models.Q(**{f"{field}__regex": CURRENCY_PATTERN}),
+        name=name,
+    )
+
+
+def sha256_hex_check(field: str, name: str) -> models.CheckConstraint:
+    """Lower-case hex SHA-256 digest, as hashlib's hexdigest() gives (the schema's CHAR(64))."""
+    return models.CheckConstraint(
+        condition=models.Q(**{f"{field}__regex": SHA256_HEX_PATTERN}), name=name
+    )

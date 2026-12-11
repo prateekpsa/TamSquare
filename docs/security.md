@@ -69,6 +69,7 @@ Tests: a permission test matrix covers every endpoint × role × ownership case 
   - `Secure` is controlled by `AUTH_COOKIE_SECURE` (default `True`; `False` only in local development settings over plain HTTP).
 - **Tokens are never stored in localStorage or sessionStorage** and are never readable by JavaScript.
 - Logout blacklists the refresh token and clears both cookies.
+- **Refresh-token reuse detection:** a validly signed, unexpired refresh token that is presented after it was rotated or logged out is treated as theft. All refresh tokens of that user (web and add-in) are blacklisted, the event `auth.refresh_reuse_detected` is audited (jti only, never the token) and the cookie flow clears both cookies. The response is the same generic `401`. Expired, malformed or forged tokens are just rejected. Access tokens already issued live out their 10 minutes. Two tabs refreshing at the same moment with the same cookie look like reuse and sign the user out everywhere; add a short grace window if this proves a problem.
 - On page load the app calls `GET /auth/me`; protected routes render a loading state until it resolves, so unauthorised pages never flash.
 - Frontend requests use `credentials: "include"`.
 
@@ -83,7 +84,7 @@ Tests: a permission test matrix covers every endpoint × role × ownership case 
 **Current: interim local bearer mode for the Excel add-in** (AD-14, `api_contracts.md` §2.2). MCP bearer access still waits for Entra.
 
 - The add-in signs in with the same local email + password (`POST /auth/addin/token`): same generic `401`, `auth` throttle (30/minute per IP) and audit events (`auth.login` / `auth.login_failed` with `{"client": "addin"}`) as the web sign-in.
-- The backend returns an access token (10 minutes) and a refresh token (8 hours) in the response body (`Cache-Control: no-store`). `POST /auth/addin/refresh` rotates the refresh token and blacklists the used one; reuse returns `401`.
+- The backend returns an access token (10 minutes) and a refresh token (8 hours) in the response body (`Cache-Control: no-store`). `POST /auth/addin/refresh` rotates the refresh token and blacklists the used one; reuse returns `401` and revokes all of the user's sessions (see §4.1).
 - Add-in tokens have their own token types (`addin_access`, `addin_refresh`) and audience (`aud: tamsquare-addin`). Bearer authentication accepts only add-in access tokens, and cookie authentication rejects them, so a stolen cookie token cannot be replayed as a bearer token and vice versa.
 - The add-in keeps tokens in memory only (never `localStorage`, `sessionStorage` or Office settings) and signs in again when the task pane reloads.
 - Bearer requests skip CSRF; a request carrying both `Authorization: Bearer` and the `tam_access` cookie returns `401`.
@@ -142,7 +143,7 @@ Tests cover each blocked address class, redirects to internal addresses, DNS reb
 | --- | --- |
 | `public` | Free hosted tiers (Groq, Gemini free tier), paid tiers, local model |
 | `internal` | Paid no-training tiers or local model. Free tiers only if the provider states inputs are not used for training. |
-| `confidential` | Local model only (Ollama: on the developer machine in local development; on our own server in staging and production) |
+| `confidential` | Local model (Ollama: on the developer machine in local development; on our own server in staging and production) or the pinned OpenAI model (gpt-5.4-nano, paid API, no training on inputs by default). No other hosted provider. |
 
 - Routing is enforced in the LLM gateway wrapper, not by convention: a call without a confidentiality level is refused.
 - Prompts and completions are not logged in full. Logs keep model name, token counts, latency and a hash of the prompt.
@@ -189,9 +190,9 @@ Tests cover each blocked address class, redirects to internal addresses, DNS reb
 
 - **Structured logs** (structlog, JSON): request ID, user ID, route, status, latency. Never: tokens, cookies, API keys, Entra secrets, full prompts, raw IP addresses (salted hash only).
 - **Audit events** for: sign-in, estimate create/cancel/archive, code confirmation, assumption and SAM/SOM edits (old and new values), exports created and downloaded, published figures added, source enabled/disabled, role changes.
-- **Audit table is append-only:** the application database role has no `UPDATE` or `DELETE` on `audit_auditevent`.
+- **Audit table is append-only:** the runtime database role (`tamsquare_app`) has only `SELECT` and `INSERT` on `audit_auditevent` (`infra/postgres/app_role.sql`, applied by `manage.py setup_db_roles` and re-checked by audit migration 0003), and a database trigger blocks `UPDATE` and `TRUNCATE` for every role. Deletion is possible only through the retention job `manage.py prune_audit_events`, which runs as the owner role in a transaction that sets `tamsquare.audit_prune = 'on'`; the trigger allows only rows older than 730 days. Audit IP hashes must be 64 lowercase hex characters (CHECK constraint).
 - **Ledger integrity:** facts are superseded, never edited or deleted; snapshots are stored with SHA-256 hashes and re-verified when downloaded.
-- **Retention (proposal, confirm in Phase 0):** audit 2 years; unreferenced snapshots 90 days; export files 7 days; LangGraph checkpoints 30 days after completion.
+- **Retention (proposal, confirm in Phase 0):** audit 2 years (enforced by `prune_audit_events`, run daily from a scheduled job; `AUDIT_RETENTION_DAYS`, minimum 730); unreferenced snapshots 90 days; export files 7 days; LangGraph checkpoints 30 days after completion.
 
 ---
 
@@ -222,7 +223,7 @@ Tests cover each blocked address class, redirects to internal addresses, DNS reb
 | `ALLOWED_HOSTS` | Exact host names |
 | `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` | `True` |
 | `SECURE_PROXY_SSL_HEADER` | Set only behind a trusted proxy |
-| Database | TLS required; app role without superuser; separate migration role |
+| Database | TLS required; runtime app role (`DATABASE_URL`) without superuser, DDL or audit `UPDATE`/`DELETE`; separate owner/migration role (`DATABASE_OWNER_URL`) given only to the migration and retention jobs |
 | Redis | TLS and password/ACL; not exposed publicly |
 | Object storage | Private container; access only through short-lived signed URLs |
 | Admin site | Served at a non-default path, staff + admin role required, SSO only |

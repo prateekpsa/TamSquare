@@ -50,9 +50,12 @@ def is_cancelled(estimate_id: str) -> bool:
 
 
 def available_connectors() -> set[str]:
+    from apps.sources.models import DataSource
     from apps.sources.registry import CONNECTORS
 
-    return set(CONNECTORS)
+    # A disabled source (admin switch, or a licence block in the seed) is not planned for.
+    disabled = set(DataSource.objects.filter(enabled=False).values_list("slug", flat=True))
+    return set(CONNECTORS) - disabled
 
 
 def ingest_series(slug: str, query: SeriesQuery) -> list[Fact]:

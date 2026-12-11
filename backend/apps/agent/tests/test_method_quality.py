@@ -101,6 +101,73 @@ def test_top_down_never_falls_back_to_the_seller_industry(world: dict[str, Any])
                for n in selection.notes)  # fmt: skip
 
 
+SMB_SPEC = {
+    **SPEC,
+    "product": "Outsourced IT support services",
+    "buyer_description": "small and medium-sized businesses",
+}
+# Only seller-industry codes: the buyers (SMBs) span every industry.
+SELLER_ONLY = [
+    MappingState(id="s1", geography="US", system="naics_2022", code="541512",
+                 title="Computer Systems Design Services", confidence="0.9", is_niche=True),
+]  # fmt: skip
+
+
+def _count(code: str, value: int, label: str) -> Fact:
+    fact: Fact = FactFactory.create(
+        source=DataSource.objects.get(slug="census_cbp"),
+        label=f"Establishments, NAICS {code} {label}, 2023",
+        unit="count", currency=None, value=Decimal(value), period_label="2023",
+        period_start=date(2023, 1, 1), period_end=date(2023, 12, 31),
+    )  # fmt: skip
+    return fact
+
+
+def test_bottom_up_never_counts_sellers_as_buyers() -> None:
+    from apps.agent.llm.schemas import MarketSpec
+
+    spec = MarketSpec.model_validate(SMB_SPEC)
+    sellers = _count("541512", 58_113, "Computer systems design services")
+    facts = _refs((sellers, "541512"))
+    selection = binding.select(spec, _plan("bottom_up"), facts, SELLER_ONLY)
+    assert selection.drafts == []
+    assert any("seller-industry establishments are not buyers" in n for n in selection.notes)
+
+    # With the count of all businesses, that is the buyer pool (no niche share of it).
+    everyone = _count("00", 8_361_342, "Total for all sectors")
+    facts = _refs((sellers, "541512"), (everyone, binding.ALL_SECTORS_CODE))
+    selection = binding.select(spec, _plan("bottom_up"), facts, SELLER_ONLY)
+    [draft] = selection.drafts
+    assert draft["facts"] == {"buyers": [str(everyone.pk)]}
+    # Who the buyers are (segment) and whether they buy (adoption) are separate numbers.
+    assert {s["key"]: (s["role"], s["required"]) for s in draft["slots"]} == {
+        "annual_spend_us": ("annual_spend", True),
+        "adoption_share_us": ("adoption_share", True),
+        "segment_share_us": ("niche_share", True),
+    }
+    segment = selection.slots["segment_share_us"]
+    assert segment["label"].endswith("are small and medium-sized businesses")
+    assert "not companies" in segment["purpose"]
+    adoption = selection.slots["adoption_share_us"]
+    assert adoption["label"].startswith("Share of small and medium-sized businesses that buy")
+
+
+def test_sam_segment_repeating_the_market_definition_is_dropped() -> None:
+    from apps.agent.nodes.parse_question import drop_redundant_segments
+
+    spec: dict[str, Any] = {
+        "product": "Outsourced IT support services",
+        "buyer_description": "Small and medium-sized businesses (SMBs) in the United States",
+        "sam_segments": [
+            {"dimension": "size_class", "values": ["small and medium-sized businesses (SMBs)"]},
+            {"dimension": "geography", "values": ["US-CA"]},
+        ],
+    }
+    dropped = drop_redundant_segments(spec)
+    assert [s["dimension"] for s in dropped] == ["size_class"]
+    assert [s["dimension"] for s in spec["sam_segments"]] == ["geography"]
+
+
 def test_trade_flow_is_dropped_without_goods_or_hs_trade_data(world: dict[str, Any]) -> None:
     # Services and software: not a physical good.
     selection = binding.select(_spec(), _plan("trade_flow"), world["facts"], MAPPINGS)

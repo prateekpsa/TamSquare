@@ -23,7 +23,7 @@ def build_prov(data: ExportData) -> dict[str, Any]:
     activity: dict[str, Any] = {}
     used: dict[str, Any] = {}
     generated: dict[str, Any] = {}
-    for f in data.facts:
+    for f, citation in data.cited_facts:
         entity[f"tam:fact/{f.pk}"] = {
             "prov:type": "tam:Fact",
             "prov:label": f.label,
@@ -35,6 +35,7 @@ def build_prov(data: ExportData) -> dict[str, Any]:
             "tam:tier": f.tier,
             "tam:source": f.source.slug,
             "tam:source_url": f.source_url,
+            "tam:citation": citation.text,
             "tam:retrieved_at": f.retrieved_at.isoformat(),
         }
     for u in data.assumptions:

@@ -18,6 +18,8 @@ import pytest
 import vcr
 
 from apps.sources.connectors.base import SeriesQuery
+from apps.sources.connectors.census_common import CENSUS_API_NOTICE
+from apps.sources.connectors.citations import cite_fact
 from apps.sources.ingest import DisabledSource, IngestResult, ingest, verify_fact
 from apps.sources.models import DataSource
 from core.redaction import known_secret_values, redact_bytes
@@ -59,6 +61,11 @@ def _run(slug: str, query: SeriesQuery) -> IngestResult:
         assert not any(s in stored for s in secrets), "a key was stored in a snapshot"
         url = fact.snapshot.request_url_redacted  # type: ignore[union-attr]
         assert not any(s.decode() in url for s in secrets), "a key was stored in a URL"
+        citation = cite_fact(fact)
+        assert fact.source.publisher in citation.text and citation.url == fact.source_url
+        assert not any(s.decode() in citation.text for s in secrets)
+    assert result.citations, "ingest returned no series citation"
+    assert all(fact.source.publisher in c.text for c in result.citations)
     return result
 
 
@@ -67,6 +74,11 @@ def test_census_cbp() -> None:
     labels = {f.series_id.split(":")[0]: f for f in result.facts}
     assert labels["ESTAB"].value > 30_000
     assert labels["PAYANN"].unit == "money" and labels["PAYANN"].currency == "USD"
+    # CBP 2023 is published in 2017 NAICS only: the label says so, and no naics_2022 code link.
+    assert all("2017 NAICS 541940" in f.label and f.industry_code is None for f in result.facts)
+    assert labels["ESTAB"].series_id == "ESTAB:NAICS2017=541940"
+    assert CENSUS_API_NOTICE in result.citations[0].text
+    assert "NAICS2017 code 541940 (2017 NAICS)" in cite_fact(labels["ESTAB"]).text
 
 
 def test_census_economic_census() -> None:

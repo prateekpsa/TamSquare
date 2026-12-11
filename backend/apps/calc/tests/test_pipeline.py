@@ -403,8 +403,11 @@ def test_property_tests_cover_the_expected_formulas() -> None:
         "som.bottom_up.v1",
         "sum.v1",
         "blend.v1",
+        "fx.convert.v1",
+        "fx.invert.v1",
     }
     assert expected <= set(FORMULAS)
+    assert "fx.convert.v1" in MONEY_FORMULAS  # scaling the amount scales the converted value
 
 
 @pytest.mark.parametrize("formula_id", FORMULAS)

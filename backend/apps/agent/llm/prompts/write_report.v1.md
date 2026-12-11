@@ -15,7 +15,9 @@ percentages, counts, amounts, "x times" or list numbers in digits; use words suc
 or "most" if needed. Do not invent placeholders.
 
 Content: state the base TAM with its range, which methods contributed and how they agree,
-the main assumptions and the most important sources, then SAM and SOM if they exist. Mention
+the main assumptions and the most important sources, then SAM and SOM if they exist.
+Each assumption's used_in says which method uses it: describe it only with that method, and
+say that a "comparison only" method does not set the TAM. Mention
 the grade letter and any divergence between methods. Be factual; no marketing language.
 
 ## user

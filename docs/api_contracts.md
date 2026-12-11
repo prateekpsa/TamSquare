@@ -90,7 +90,7 @@ Web sign-in is local email + password for now; Microsoft Entra ID is planned (AD
 | GET | `/auth/login/entra?next=/estimates` | None | Planned (AD-13). Redirects to Entra ID (PKCE, `state`, `nonce`). `next` must be a relative path. |
 | GET | `/auth/callback` | None | Planned (AD-13). Handles the OIDC response, creates/updates the user, sets cookies, redirects to `next` |
 
-`csrf`, `login`, `refresh` and `logout` are throttled at 30/minute per client IP (`auth` scope). Their `POST` requests need the `X-CSRFToken` header; without it they return `403` `csrf_failed`. `POST /auth/refresh` with a missing, expired or already-used refresh cookie returns `401` `not_authenticated`.
+`csrf`, `login`, `refresh` and `logout` are throttled at 30/minute per client IP (`auth` scope). Their `POST` requests need the `X-CSRFToken` header; without it they return `403` `csrf_failed`. `POST /auth/refresh` with a missing, expired or already-used refresh cookie returns `401` `not_authenticated`. Presenting an already-used (rotated or logged-out) refresh token also revokes all of that user's refresh tokens, web and add-in, and clears both cookies.
 
 `POST /auth/login` (after `GET /auth/csrf`)
 
@@ -153,7 +153,7 @@ Both are throttled at 30/minute per client IP (`auth` scope) and send `Cache-Con
 
 Bad credentials return the same generic `401` `not_authenticated` as `/auth/login`, audited as `auth.login_failed`; success is audited as `auth.login` with `{"client": "addin"}`.
 
-`POST /auth/addin/refresh {"refresh": "<jwt>"}` → `200 {"access", "refresh", "expires_in"}`. An invalid, expired or already-used refresh token returns `401` `not_authenticated` (sign in again); a missing field returns `400`.
+`POST /auth/addin/refresh {"refresh": "<jwt>"}` → `200 {"access", "refresh", "expires_in"}`. An invalid, expired or already-used refresh token returns `401` `not_authenticated` (sign in again); a missing field returns `400`. Reusing an already-rotated refresh token also signs the user out of every session (all refresh tokens revoked).
 
 Using the tokens:
 
@@ -487,6 +487,7 @@ Both return `200` with the new revision's results. `dimension` ∈ `geography`, 
   "retrieved_at": "2026-12-10T09:06:02Z",
   "snapshot": { "id": "5e9f…", "content_sha256": "b4c1…", "retrieved_at": "2026-12-10T09:06:02Z" },
   "report": null,
+  "citation": { "text": "U.S. Census Bureau. County Business Patterns 2023. Establishments, 2017 NAICS 541940, 2023. Available at https://api.census.gov/data/2023/cbp (accessed 2026-12-10). This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau. Licence: U.S. Government work; terms at …", "url": "https://api.census.gov/data/2023/cbp" },
   "status": "active"
 }
 ```

@@ -1,8 +1,9 @@
 """Cookie JWT authentication with CSRF enforcement (security.md §4.1, §4.2).
 
 The access token is read from the HttpOnly `tam_access` cookie only. Because a cookie is an
-ambient credential, unsafe methods must also pass Django's CSRF check. Bearer tokens (Excel
-add-in, MCP) are added with Entra ID later and will skip CSRF.
+ambient credential, unsafe methods must also pass Django's CSRF check. Excel add-in bearer
+tokens are handled by `apps.accounts.auth.bearer.AddinBearerAuthentication` (no ambient
+credential, so no CSRF); Entra ID bearer tokens (add-in SSO, MCP) are planned.
 """
 
 from __future__ import annotations

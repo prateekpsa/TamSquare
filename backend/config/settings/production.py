@@ -22,6 +22,8 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 if env.bool("DJANGO_BEHIND_TRUSTED_PROXY", default=False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"  # noqa: F405
+# Every alias: default, and owner when DATABASE_OWNER_URL is set.
+for _db in DATABASES.values():  # noqa: F405
+    _db.setdefault("OPTIONS", {})["sslmode"] = "require"
 
 check_production_settings(globals())

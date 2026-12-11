@@ -19,10 +19,15 @@ os.environ.setdefault("DATABASE_URL", "postgres://tamsquare:tamsquare@127.0.0.1:
 os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:6379/15")
 
 from .base import *  # noqa: E402, F403
+from .base import DATABASES  # noqa: E402
 
 DEBUG = False
+# Tests run as the owner (it can create the test database); the role tests switch to a
+# least-privilege role themselves. One alias only, so the test database is created once.
+if "owner" in DATABASES:
+    DATABASES["default"] = DATABASES.pop("owner")
 # Parallel test runs (several agents/terminals) each need their own test database.
-DATABASES["default"].setdefault("TEST", {})["NAME"] = os.environ.get(  # noqa: F405
+DATABASES["default"].setdefault("TEST", {})["NAME"] = os.environ.get(
     "TEST_DB_NAME", "test_tamsquare"
 )
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -31,6 +36,12 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_BROKER_URL = "memory://"
 # Connector tests replay recorded responses; the limiter has its own tests against Redis.
 OUTBOUND_RATE_LIMITS_ENABLED = False
+# Tests never call (or pay for) OpenAI or Tavily, even when backend/.env holds real keys.
+# (read_env above put them in os.environ, which LiteLLM and the search module also read.)
+OPENAI_API_KEY = ""
+TAVILY_API_KEY = ""
+os.environ.pop("OPENAI_API_KEY", None)
+os.environ.pop("TAVILY_API_KEY", None)
 # Fixed local storage root for tests (each test overrides it with tmp_path where it writes).
 STORAGE_LOCAL_ROOT = Path(__file__).resolve().parents[2] / "var" / "test-storage"
 configure_logging(json_logs=False, level="WARNING")  # noqa: F405

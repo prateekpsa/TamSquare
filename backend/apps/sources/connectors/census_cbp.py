@@ -1,7 +1,10 @@
 """County Business Patterns: establishments, employment and payroll by NAICS code.
 
-CBP 2017–2023 are published with 2017 NAICS codes (`NAICS2017`); most 6-digit codes are the
-same in NAICS 2022, and the fact records the vintage in its series ID.
+CBP 2021–2023 are published with 2017 NAICS codes only: the API's `NAICS2017` is the sole
+industry variable for those years (checked against api.census.gov/data/<year>/cbp/variables
+on 2026-12-11; CBP 2024 is not yet on the API). Facts are therefore labelled `naics_2017`.
+Most 6-digit codes (541940 among them) are the same in NAICS 2022; there is no naics_2017
+taxonomy or 2017→2022 concordance loaded yet, so these facts carry no IndustryCode link.
 """
 
 from __future__ import annotations

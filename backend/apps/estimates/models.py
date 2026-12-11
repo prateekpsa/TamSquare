@@ -19,6 +19,7 @@ from core.models import (
     TimeStampedModel,
     UUIDModel,
     choices_check,
+    currency_check,
     currency_field,
     decimal_field,
     nullable_choices_check,
@@ -105,6 +106,7 @@ class Estimate(UUIDModel):
             ),
             choices_check("status", EstimateStatus, "estimate_status_valid"),
             choices_check("confidentiality", Confidentiality, "estimate_confidentiality_valid"),
+            currency_check("currency", "estimate_currency_iso"),
             models.CheckConstraint(
                 condition=Q(target_year__isnull=True)
                 | Q(target_year__gte=2000, target_year__lte=2100),
@@ -264,6 +266,7 @@ class CalcNode(UUIDModel):
             ),
             choices_check("unit", FactUnit, "calcnode_unit_valid"),
             ordered_range_check("value", "calcnode_range_ordered"),
+            currency_check("currency", "calcnode_currency_iso"),
         ]
 
 
@@ -354,6 +357,12 @@ class MethodRun(UUIDModel):
                 condition=~Q(status="succeeded") | Q(value_base__isnull=False),
                 name="methodrun_succeeded_has_value",
             ),
+            # database_schema.md §3.5: values are NULL unless the run succeeded.
+            models.CheckConstraint(
+                condition=Q(status="succeeded")
+                | Q(value_low__isnull=True, value_base__isnull=True, value_high__isnull=True),
+                name="methodrun_values_only_when_succeeded",
+            ),
             models.CheckConstraint(
                 condition=Q(weight__isnull=True) | Q(weight__gte=0, weight__lte=1),
                 name="methodrun_weight_range",
@@ -382,6 +391,7 @@ class EstimateResult(UUIDModel):
             choices_check("measure", Measure, "estimateresult_measure_valid"),
             choices_check("grade", Grade, "estimateresult_grade_valid"),
             ordered_range_check("value", "estimateresult_range_ordered"),
+            currency_check("currency", "estimateresult_currency_iso"),
             models.CheckConstraint(
                 condition=~Q(measure="SOM") | Q(horizon_years__isnull=False),
                 name="estimateresult_som_has_horizon",

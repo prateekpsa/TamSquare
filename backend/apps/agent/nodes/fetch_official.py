@@ -15,6 +15,7 @@ from django.conf import settings
 
 from apps.agent.llm.schemas import MarketSpec
 from apps.agent.nodes import deps
+from apps.agent.nodes.binding import ALL_SECTORS_CODE
 from apps.agent.nodes.common import StepOutput, check_cancelled, market_spec
 from apps.agent.nodes.map_codes import EU_COUNTRIES
 from apps.agent.state import AgentState, FactRef, MappingState
@@ -77,6 +78,19 @@ def _queries(
                 out.append((SeriesQuery(geography, "hs_2022", row.to_code.code), m["code"]))
         return out
     return [(SeriesQuery(geography, m["system"], m["code"]), m["code"]) for m in mappings]
+
+
+def economy_wide_query(
+    geography: str, spec: MarketSpec, mappings: list[MappingState], available: set[str]
+) -> SeriesQuery | None:
+    """Count of all businesses (CBP NAICS 00) when a business market has no buyer-industry
+    code: its buyers span every industry (e.g. IT support for SMBs), so bottom_up counts all
+    businesses rather than the sellers' establishments."""
+    if spec.buyer_type == "b2c" or any(not m["is_niche"] for m in mappings):
+        return None
+    if country_of(geography) != "US" or "census_cbp" not in available:
+        return None
+    return SeriesQuery(geography, "naics_2022", ALL_SECTORS_CODE, year=spec.target_year)
 
 
 def fx_targets(spec: MarketSpec) -> dict[str, str]:
@@ -149,6 +163,21 @@ def run(estimate: Estimate, state: AgentState) -> StepOutput:
                             category="official",
                             source=slug,
                             code=code,
+                        )
+                    )
+        everyone = economy_wide_query(geography, spec, mappings, available)
+        if everyone is not None:
+            check_cancelled(estimate)
+            for fact in _ingest("census_cbp", everyone, geography, failures) or []:
+                if str(fact.pk) not in seen:
+                    seen.add(str(fact.pk))
+                    facts.append(
+                        FactRef(
+                            id=str(fact.pk),
+                            geography=geography,
+                            category="official",
+                            source="census_cbp",
+                            code=ALL_SECTORS_CODE,
                         )
                     )
     fx_rates: dict[str, str] = {}

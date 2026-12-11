@@ -8,10 +8,12 @@ Robust central value: when the methods are more than `outlier_trigger_ratio` (10
 plain weighted mean would be set by the most extreme value. The central value is then the
 weighted mean of the methods within `outlier_band_ratio` (3×) of the weighted median of the
 weighted methods; the others get weight 0 with a recorded note (still shown, still flagged).
-The median uses only methods with a positive weight, so tier D still cannot set it. With an
-even split and no method near the middle (e.g. two methods 100× apart) the data cannot say
-which is the outlier, and the plain weighted mean is kept. The weights are what the blend.v1
-node records, so lineage recomputes it from its stored inputs either way.
+The median uses only methods with a positive weight, so tier D still cannot set it. It needs
+at least three weighted methods: with two, the "median" is just the heavier one, and the data
+cannot say which is wrong (the heavier one may rest on a bad input), so the plain weighted
+mean is kept and the estimate stays flagged. Likewise when no method is near the middle.
+The weights are what the blend.v1 node records, so lineage recomputes it from its stored
+inputs either way.
 """
 
 from __future__ import annotations
@@ -125,7 +127,7 @@ def _exclude_outliers(
     trigger = Decimal(str(cfg["outlier_trigger_ratio"]))
     band = Decimal(str(cfg["outlier_band_ratio"]))
     positive = [w for w in weighted if w.raw_weight > 0]
-    if not cfg["outlier_exclusion"] or spread <= trigger or len(positive) < 2:
+    if not cfg["outlier_exclusion"] or spread <= trigger or len(positive) < 3:
         return weighted, ()
     median = weighted_median([(w.range.base, w.raw_weight) for w in positive])
     if median <= 0:
@@ -182,8 +184,11 @@ def triangulate(outcomes: list[MethodOutcome], target_year: int) -> Triangulatio
     driver = None
     if flag:
         central = combined.base
+        # Zero-weight comparisons (tier D published figures) never set the central value, so
+        # they are never named as the reason the methods disagree.
+        counted = {w.method for w in weighted if w.raw_weight > 0 or w.note}
         outlier = max(
-            outcomes,
+            [o for o in outcomes if o.method in counted] or outcomes,
             key=lambda o: (
                 abs(CONTEXT.ln(CONTEXT.divide(o.node.range.base, central)))
                 if o.node.range.base > 0 and central > 0

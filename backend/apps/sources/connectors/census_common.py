@@ -2,6 +2,11 @@
 
 Responses are a JSON array of rows; row 0 is the header. Dollar values are published in
 thousands of dollars ($1,000) and are converted to dollars in the fact (the label says so).
+
+Each dataset year is published with one NAICS vintage (the `NAICS2017` or `NAICS2022`
+variable); refs and facts carry that vintage as their industry system (`naics_2017` or
+`naics_2022`). A requested code is passed through unchanged, so a 2022 NAICS code queried
+against a 2017-vintage dataset matches only where the code is the same in both vintages.
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ from typing import Any
 
 from apps.sources.connectors.base import (
     BaseConnector,
+    CitationSubject,
     ConnectorError,
     FactDraft,
     RawResponse,
@@ -20,9 +26,17 @@ from apps.sources.connectors.base import (
     SeriesRef,
     annual_period,
     json_pointer,
+    sentence,
 )
 
 API_ROOT = "https://api.census.gov/data"
+
+# Required by the Census Bureau API terms of service on any product that uses the API.
+CENSUS_API_NOTICE = (
+    "This product uses the Census Bureau Data API but is not endorsed or certified by the "
+    "Census Bureau."
+)
+NAICS_SYSTEMS = ("naics_2017", "naics_2022")
 
 # ISO 3166-2 (US-XX) → state FIPS code.
 STATE_FIPS: dict[str, str] = {
@@ -44,6 +58,11 @@ class Measure:
     unit: str
     scale: Decimal = Decimal(1)
     currency: str | None = None
+
+
+def naics_system(variable: str) -> str:
+    """Census NAICS variable → taxonomy system slug: 'NAICS2017' → 'naics_2017'."""
+    return f"naics_{variable.removeprefix('NAICS')}"
 
 
 def census_geo(geography: str) -> str:
@@ -69,7 +88,7 @@ class CensusConnector(BaseConnector):
         return max(self.naics_variable_by_year)
 
     def discover(self, query: SeriesQuery) -> list[SeriesRef]:
-        if query.industry_system not in (None, "naics_2022") or not query.industry_code:
+        if query.industry_system not in (None, *NAICS_SYSTEMS) or not query.industry_code:
             return []
         if not (query.geography == "US" or query.geography.startswith("US-")):
             return []
@@ -89,7 +108,7 @@ class CensusConnector(BaseConnector):
             params=(("get", variables), ("for", census_geo(geography)), (naics_var, code)),
             geography=geography,
             period_label=str(year),
-            industry_system="naics_2022",
+            industry_system=naics_system(naics_var),
             industry_code=code,
             human_url=self.human_url,
             extra=(("year", year), ("naics_variable", naics_var), ("requested_code", code)),
@@ -126,6 +145,8 @@ class CensusConnector(BaseConnector):
         year = int(extra["year"])
         code_index = header.index(naics_var)
         label_index = header.index(f"{naics_var}_LABEL")
+        system = naics_system(naics_var)
+        vintage = naics_var.removeprefix("NAICS")
         _, start, end = annual_period(year)
         drafts: list[FactDraft] = []
         for row_index, row in enumerate(rows[1:], start=1):
@@ -133,9 +154,10 @@ class CensusConnector(BaseConnector):
             industry_title = str(row[label_index])
             fallback = extra.get("fallback_from")
             code_note = (
-                f"NAICS {code} (parent of {fallback}; not published at {len(fallback)} digits)"
+                f"{vintage} NAICS {code} (parent of {fallback}; not published at "
+                f"{len(fallback)} digits)"
                 if fallback
-                else f"NAICS {code}"
+                else f"{vintage} NAICS {code}"
             )
             for measure in self.measures:
                 col = header.index(measure.variable)
@@ -158,9 +180,45 @@ class CensusConnector(BaseConnector):
                         series_id=f"{measure.variable}:{naics_var}={code}",
                         extraction_path=json_pointer(row_index, col),
                         source_url=raw.ref.human_url,
-                        industry_system="naics_2022",
+                        industry_system=system,
                         industry_code=code if not fallback else None,
                         notes={"scale": str(measure.scale), "naics_vintage": naics_var},
                     )
                 )
         return drafts
+
+    # --- citation -----------------------------------------------------------------------------
+    def _citation_year(self, subject: CitationSubject) -> int | None:
+        if "year" in subject.extra:
+            return int(subject.extra["year"])
+        tail = subject.dataset_id.rsplit("/", 1)[-1]
+        return int(tail) if tail.isdigit() else None
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        year = self._citation_year(subject)
+        naics_var = self.naics_variable_by_year.get(year) if year else None
+        details = [
+            f"Census Bureau Data API dataset {API_ROOT}/{year}/{self.dataset_path}"
+            if year
+            else f"Census Bureau Data API dataset {self.dataset_path}"
+        ]
+        if subject.series_id and ":" in subject.series_id:
+            variable, _, code_part = subject.series_id.partition(":")
+            details.append(f"variable {variable}")
+            var_name, _, code = code_part.partition("=")
+            details.append(f"{var_name} code {code} ({var_name.removeprefix('NAICS')} NAICS)")
+        else:
+            details.append("variables " + ", ".join(m.variable for m in self.measures))
+            requested = subject.extra.get("requested_code") or subject.industry_code
+            if requested and naics_var:
+                vintage = naics_var.removeprefix("NAICS")
+                details.append(f"{naics_var} code {requested} ({vintage} NAICS)")
+        details.append(f"geography {subject.geography}")
+        details.append(f"reference year {subject.period_label}")
+        return details
+
+    def citation_attribution(self) -> str:
+        text = super().citation_attribution()
+        return (
+            text if CENSUS_API_NOTICE in text else f"{sentence(text)} {CENSUS_API_NOTICE}".strip()
+        )

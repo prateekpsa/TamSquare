@@ -15,6 +15,7 @@ from django.conf import settings
 
 from apps.sources.connectors.base import (
     BaseConnector,
+    CitationSubject,
     FactDraft,
     MissingApiKey,
     RawResponse,
@@ -132,3 +133,25 @@ class SECEdgarConnector(BaseConnector):
                 )
             )
         return drafts
+
+    def citation_publisher(self, subject: CitationSubject) -> str:
+        return f"{self.source.publisher}, EDGAR"
+
+    def citation_title(self, subject: CitationSubject) -> str:
+        if subject.label:
+            return subject.label  # names the company, the concept and the fiscal year
+        return subject.dataset_title
+
+    def citation_details(self, subject: CitationSubject) -> list[str]:
+        cik, concept = subject.extra.get("cik"), subject.extra.get("concept")
+        if subject.series_id.startswith("CIK") and ":" in subject.series_id:
+            cik_part, concept = subject.series_id.split(":", 1)
+            cik = cik_part.removeprefix("CIK")
+        details = ["XBRL Company Concept API (data.sec.gov)"]
+        if cik:
+            details.append(f"CIK {cik}")
+        if concept:
+            details.append(f"us-gaap:{concept}")
+        details.append("annual figures from Form 10-K filings")
+        details.append(f"period {subject.period_label}")
+        return details

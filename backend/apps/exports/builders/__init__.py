@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
@@ -17,6 +17,8 @@ from apps.estimates.models import (
 )
 from apps.estimates.serializers import public_spec
 from apps.ledger.models import Assumption, AssumptionHistory, Fact
+from apps.sources.connectors.base import Citation
+from apps.sources.connectors.citations import cite_fact
 from core.decimal_utils import to_api
 
 _MEASURE_ORDER = {"TAM": 0, "SAM": 1, "SOM": 2}
@@ -52,13 +54,22 @@ class ExportData:
     sam_segments: list[SamSegment]
     som: Any
     narrative_html: str | None = None
+    citations: dict[str, Citation] = field(default_factory=dict)  # by fact id, filled lazily
+
+    @property
+    def cited_facts(self) -> list[tuple[Fact, Citation]]:
+        """(fact, citation) pairs in `facts` order; the connector-specific citation of each."""
+        for f in self.facts:
+            if str(f.pk) not in self.citations:
+                self.citations[str(f.pk)] = cite_fact(f)
+        return [(f, self.citations[str(f.pk)]) for f in self.facts]
 
 
 def collect(estimate: Estimate, revision: int) -> ExportData:
     nodes = list(CalcNode.objects.filter(estimate=estimate, revision=revision).order_by("key"))
     inputs = list(
         CalcInput.objects.filter(node__in=nodes)
-        .select_related("fact__source", "fact__report", "assumption")
+        .select_related("fact__source", "fact__dataset", "fact__report", "assumption")
         .order_by("id")
     )
     facts: dict[str, Fact] = {}

@@ -10,7 +10,9 @@ Contract used by every caller (agent nodes, evidence extraction):
         confidentiality="internal",          # public | internal | confidential
     )
 
-Confidentiality routing: `confidential` never leaves the machine (local Ollama only).
+Confidentiality routing: every level goes to the pinned OpenAI model (gpt-5.4-nano) first when
+OPENAI_API_KEY is set, then local Ollama. `public`/`internal` may also use other configured hosted
+models; `confidential` never uses any hosted model except the pinned OpenAI one.
 Tests use FakeGateway (settings.LLM_GATEWAY_CLASS or the `fake_llm` fixture).
 """
 
@@ -143,6 +145,7 @@ HOSTED_KEY_ENV: dict[str, str] = {
 # security.md §7.1: Gemini's free tier trains on inputs, so it serves `public` estimates only.
 PUBLIC_ONLY_PROVIDERS = frozenset({"gemini"})
 LOCAL_PROVIDER = "ollama_chat"
+OPENAI_PROVIDER = "openai"
 _LOCAL_PREFIXES = ("ollama_chat/", "ollama/")
 _MAX_ECHOED_REPLY = 4000
 _LITELLM_LOGGERS = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
@@ -179,17 +182,34 @@ def local_route() -> ModelRoute:
     return ModelRoute(model=f"{LOCAL_PROVIDER}/{name}", local=True, api_base=base)
 
 
+def openai_route() -> ModelRoute | None:
+    """The pinned OpenAI model, when its key is set and the model is on the allow-list."""
+    if not getattr(settings, "OPENAI_API_KEY", ""):
+        return None
+    name = str(getattr(settings, "OPENAI_MODEL", "")).strip().removeprefix(f"{OPENAI_PROVIDER}/")
+    allowed = tuple(getattr(settings, "OPENAI_ALLOWED_MODELS", ()))
+    if name not in allowed:
+        log.warning("openai_model_not_allowed", model=name, allowed=list(allowed))
+        return None
+    return ModelRoute(model=f"{OPENAI_PROVIDER}/{name}", local=False)
+
+
 def hosted_routes(confidentiality: str) -> list[ModelRoute]:
     """Configured hosted models allowed for this level whose key is present, in order."""
-    if confidentiality == "confidential":
-        return []
     routes: list[ModelRoute] = []
+    primary = openai_route()
+    if primary is not None:
+        routes.append(primary)
+    if confidentiality == "confidential":
+        return routes  # the pinned OpenAI model only; no other hosted provider
     for entry in getattr(settings, "LLM_HOSTED_MODELS", []) or []:
         model = str(entry).strip()
         provider = model.split("/", 1)[0]
         key_env = HOSTED_KEY_ENV.get(provider)
         if key_env is None or "/" not in model:
             continue  # unknown provider (or a local one) is never treated as hosted
+        if provider == OPENAI_PROVIDER:
+            continue  # OpenAI is only ever the pinned model from openai_route()
         if provider in PUBLIC_ONLY_PROVIDERS and confidentiality != "public":
             continue
         if not os.environ.get(key_env):
@@ -201,8 +221,6 @@ def hosted_routes(confidentiality: str) -> list[ModelRoute]:
 def routes_for(confidentiality: str) -> list[ModelRoute]:
     if confidentiality not in CONFIDENTIALITY_LEVELS:
         raise ValueError(f"unknown confidentiality {confidentiality!r}")
-    if confidentiality == "confidential":
-        return [local_route()]  # never anything else
     return [*hosted_routes(confidentiality), local_route()]
 
 
@@ -248,6 +266,22 @@ def _describe_errors(exc: ValidationError) -> str:
     return "\n".join(lines)
 
 
+def _openai_cost_usd(usage: Any) -> float | None:
+    """Cost of one OpenAI call from its token usage and the per-million-token prices."""
+    if usage is None:
+        return None
+    prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
+    completion_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
+    details = getattr(usage, "prompt_tokens_details", None)
+    cached = min(int(getattr(details, "cached_tokens", 0) or 0), prompt_tokens)
+    cost = (
+        (prompt_tokens - cached) * float(settings.OPENAI_MODEL_INPUT_PER_MTOK)
+        + cached * float(settings.OPENAI_MODEL_CACHED_INPUT_PER_MTOK)
+        + completion_tokens * float(settings.OPENAI_MODEL_OUTPUT_PER_MTOK)
+    ) / 1_000_000
+    return round(cost, 6)
+
+
 class _TransportError(Exception):
     """The provider could not be reached or refused the call."""
 
@@ -287,8 +321,11 @@ class LiteLLMGateway:
         ]
         failures: list[str] = []
         for route in routes:
-            if confidentiality == "confidential" and not route.local:  # defence in depth
-                raise LLMError("confidential prompts may only use the local model")
+            if confidentiality == "confidential" and not (route.local or route == openai_route()):
+                # defence in depth: only local Ollama or the pinned OpenAI model
+                raise LLMError(
+                    "confidential prompts may only use Ollama or the pinned OpenAI model"
+                )
             try:
                 return self._run(route, rendered.prompt, messages, schema, json_schema)
             except _TransportError as exc:
@@ -364,6 +401,11 @@ class LiteLLMGateway:
             kwargs["api_base"] = route.api_base
             # Ollama's default context (2k-4k tokens) silently truncates longer prompts.
             kwargs["num_ctx"] = int(getattr(settings, "OLLAMA_NUM_CTX", 8192))
+        is_openai = route.model.startswith(f"{OPENAI_PROVIDER}/")
+        if is_openai:
+            kwargs["api_key"] = settings.OPENAI_API_KEY
+            kwargs["timeout"] = float(getattr(settings, "OPENAI_TIMEOUT_SECONDS", 120))
+            kwargs["reasoning_effort"] = str(getattr(settings, "OPENAI_REASONING_EFFORT", "none"))
         if route.local or _supports_schema(litellm, route.model):
             # Ollama turns this into its `format` (structured output) parameter.
             kwargs["response_format"] = {
@@ -400,6 +442,7 @@ class LiteLLMGateway:
             latency_ms=latency_ms,
             prompt_tokens=getattr(usage, "prompt_tokens", None),
             completion_tokens=getattr(usage, "completion_tokens", None),
+            cost_usd=_openai_cost_usd(usage) if is_openai else None,
         )
         try:
             content = response.choices[0].message.content

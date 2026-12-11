@@ -21,10 +21,17 @@ configure_logging(  # noqa: F405
     json_logs=env.bool("LOG_JSON", default=False), level=env("LOG_LEVEL", default="INFO")
 )
 
-# llama3.1:8b on a laptop CPU takes ~10 min for a 12k-character page. Keep local runs practical:
-# send only the most relevant ~3k characters of each page and read one page per evidence type.
-EVIDENCE_LLM_MAX_CHARS = env.int("EVIDENCE_LLM_MAX_CHARS", default=3000)
-AGENT_EVIDENCE_PAGES_PER_CATEGORY = env.int("AGENT_EVIDENCE_PAGES_PER_CATEGORY", default=1)
+# With OpenAI (gpt-5.4-nano) use the full limits: 12k characters per page (~3k tokens, about
+# $0.0006 per page) and three pages per evidence type.
+# Without it, llama3.1:8b on a laptop CPU takes ~10 min for a 12k-character page, so keep local
+# runs practical: the most relevant ~3k characters of each page, one page per evidence type.
+_USING_OPENAI = bool(OPENAI_API_KEY)  # noqa: F405
+EVIDENCE_LLM_MAX_CHARS = env.int(
+    "EVIDENCE_LLM_MAX_CHARS", default=12_000 if _USING_OPENAI else 3000
+)
+AGENT_EVIDENCE_PAGES_PER_CATEGORY = env.int(
+    "AGENT_EVIDENCE_PAGES_PER_CATEGORY", default=3 if _USING_OPENAI else 1
+)
 # Structured replies on CPU can exceed base.py's 300 s; give each call 15 minutes locally.
 LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=900)
 OLLAMA_NUM_CTX = env.int("OLLAMA_NUM_CTX", default=8192)

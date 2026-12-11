@@ -24,13 +24,14 @@ if [[ -f "$ENV_FILE" ]]; then
   step "backend/.env exists; keeping it"
 else
   step "Creating backend/.env with random secrets"
-  PG="$(secret 24)"; RD="$(secret 24)"
+  PG="$(secret 24)"; RD="$(secret 24)"; APP="$(secret 24)"
   while IFS= read -r line || [[ -n "$line" ]]; do
     case "$line" in
       POSTGRES_PASSWORD=*) echo "POSTGRES_PASSWORD=$PG" ;;
       REDIS_PASSWORD=*)    echo "REDIS_PASSWORD=$RD" ;;
+      POSTGRES_APP_PASSWORD=*) echo "POSTGRES_APP_PASSWORD=$APP" ;;
       *=__GENERATE__)      echo "${line%%=*}=$(secret 32)" ;;
-      *) line="${line//__POSTGRES_PASSWORD__/$PG}"; echo "${line//__REDIS_PASSWORD__/$RD}" ;;
+      *) line="${line//__POSTGRES_PASSWORD__/$PG}"; line="${line//__POSTGRES_APP_PASSWORD__/$APP}"; echo "${line//__REDIS_PASSWORD__/$RD}" ;;
     esac
   done < "$BACKEND/.env.example" > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
@@ -71,7 +72,15 @@ fi
 step "Migrating the database and loading reference data"
 (
   cd "$BACKEND"
-  uv run python manage.py migrate --noinput
+  if [[ -n "$(env_value DATABASE_OWNER_URL)" ]]; then
+    # DATABASE_URL is the least-privilege app role (no DDL): create it first, migrate as the
+    # owner, then re-apply grants so tables created by the migrations are covered.
+    uv run python manage.py setup_db_roles
+    uv run python manage.py migrate --noinput --database owner
+    uv run python manage.py setup_db_roles
+  else
+    uv run python manage.py migrate --noinput
+  fi
   uv run python manage.py sync_sources
   if compgen -G "data/taxonomy/*/codes.csv" >/dev/null; then
     uv run python manage.py load_taxonomy

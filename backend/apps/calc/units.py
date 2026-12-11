@@ -73,7 +73,3 @@ def convert_currency(amount: Range, rate: Range) -> Range:
     if rate.low <= 0:
         raise UnitMismatch("exchange rate must be positive")
     return amount * rate
-
-
-def rescale(amount: Range, factor: object) -> Range:
-    return amount.scale(to_decimal(factor))

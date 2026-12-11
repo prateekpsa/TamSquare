@@ -17,7 +17,7 @@ from django.db import transaction
 
 from apps.taxonomy.builders import read_csv
 from apps.taxonomy.models import ClassificationSystem, CodeConcordance, IndustryCode
-from apps.taxonomy.sources import SYSTEMS
+from apps.taxonomy.sources import CONCORDANCE_SOURCES, SYSTEMS
 
 
 class Command(BaseCommand):
@@ -77,7 +77,8 @@ class Command(BaseCommand):
             IndustryCode.objects.filter(system__slug=from_slug).values_list("code", "id")
         )
         to_ids = dict(IndustryCode.objects.filter(system__slug=to_slug).values_list("code", "id"))
-        source_url = SYSTEMS[from_slug]["source_url"]
+        name = f"{from_slug}__{to_slug}"
+        source_url = CONCORDANCE_SOURCES.get(name, SYSTEMS[from_slug]["source_url"])
         links = []
         for r in rows:
             a, b = from_ids.get(r["from_code"]), to_ids.get(r["to_code"])

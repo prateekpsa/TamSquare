@@ -84,8 +84,17 @@ TEMPLATES = [
 ]
 
 # --- Database (PostgreSQL 16 + pgvector; Docker locally) -------------------
+# DATABASE_URL is the runtime connection. With a separate least-privilege role
+# (infra/postgres/app_role.sql) it connects as that role, and DATABASE_OWNER_URL (the table
+# owner) adds the "owner" alias, used only for `migrate --database owner`, `setup_db_roles` and
+# `prune_audit_events`. Without DATABASE_OWNER_URL everything uses DATABASE_URL, as before.
+# Give DATABASE_OWNER_URL only to the processes that need it, never to the web app in production.
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("DATABASE_CONN_MAX_AGE", default=60)
+if env("DATABASE_OWNER_URL", default=""):
+    DATABASES["owner"] = env.db("DATABASE_OWNER_URL")
+# Name of the application role; audit migration 0003 and setup_db_roles use it.
+DATABASE_APP_ROLE = env("POSTGRES_APP_USER", default="tamsquare_app")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Redis: cache, Celery broker ------------------------------------------
@@ -233,14 +242,34 @@ LLM_HOSTED_MODELS: list[str] = env.list("LLM_HOSTED_MODELS", default=[])
 LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=300)
 LLM_SEED = env.int("LLM_SEED", default=0)
 
+# OpenAI: when OPENAI_API_KEY is set it serves every confidentiality level first (Ollama stays
+# the fallback). Only models in OPENAI_ALLOWED_MODELS are
+# ever called, so a typo or a changed .env cannot switch to a pricier model.
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+OPENAI_ALLOWED_MODELS: tuple[str, ...] = ("gpt-5.4-nano",)
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5.4-nano")
+# "none" = no hidden reasoning tokens: cheapest and fastest; enough for JSON extraction.
+OPENAI_REASONING_EFFORT = env("OPENAI_REASONING_EFFORT", default="none")
+OPENAI_TIMEOUT_SECONDS = env.int("OPENAI_TIMEOUT_SECONDS", default=120)
+# USD per million tokens, used only to log the cost of each call.
+OPENAI_MODEL_INPUT_PER_MTOK = env.float("OPENAI_MODEL_INPUT_PER_MTOK", default=0.20)
+OPENAI_MODEL_OUTPUT_PER_MTOK = env.float("OPENAI_MODEL_OUTPUT_PER_MTOK", default=1.25)
+OPENAI_MODEL_CACHED_INPUT_PER_MTOK = env.float("OPENAI_MODEL_CACHED_INPUT_PER_MTOK", default=0.02)
+
 # Web evidence pipeline (apps/evidence). Tavily is used only when its key is set and never for
 # confidential estimates.
 TAVILY_API_KEY = env("TAVILY_API_KEY", default="")
+# Free plan: 1,000 credits a month (1 per basic search). Calls stop at this many per calendar
+# month (counted in the cache, so across workers), leaving a margin for manual use.
+TAVILY_MONTHLY_CREDIT_LIMIT = env.int("TAVILY_MONTHLY_CREDIT_LIMIT", default=900)
 EVIDENCE_MAX_PAGE_BYTES = env.int("EVIDENCE_MAX_PAGE_BYTES", default=5 * 1024 * 1024)
 EVIDENCE_FETCH_TIMEOUT_SECONDS = env.int("EVIDENCE_FETCH_TIMEOUT_SECONDS", default=10)
 EVIDENCE_RESPECT_ROBOTS = env.bool("EVIDENCE_RESPECT_ROBOTS", default=True)
 EVIDENCE_DOMAIN_INTERVAL_SECONDS = env.int("EVIDENCE_DOMAIN_INTERVAL_SECONDS", default=2)
 SEARXNG_BASE_URL = env("SEARXNG_BASE_URL", default="http://127.0.0.1:8888")
+# SearXNG waits on several upstream engines; 10 s times out often, and a timeout would
+# otherwise spend a Tavily credit.
+SEARXNG_TIMEOUT_SECONDS = env.float("SEARXNG_TIMEOUT_SECONDS", default=20.0)
 
 # --- Storage ----------------------------------------------------------------
 STORAGE_BACKEND = env("STORAGE_BACKEND", default="local")

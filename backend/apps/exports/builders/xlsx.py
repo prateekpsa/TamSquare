@@ -130,12 +130,12 @@ def build_xlsx(data: ExportData) -> bytes:
         wb,
         "Sources",
         ["Fact ID", "Label", "Value", "Unit", "Currency", "Period", "Geography", "Tier",
-         "Source", "Publisher", "Licence", "Source URL"],
+         "Source", "Publisher", "Licence", "Source URL", "Citation"],
         [
             [str(f.pk), f.label, num(f.value), f.unit, f.currency, f.period_label, f.geography,
              f.tier, f.source.name, f.report.publisher if f.report else f.source.publisher,
-             f.source.licence_name, f.source_url]
-            for f in data.facts
+             f.source.licence_name, f.source_url, citation.text]
+            for f, citation in data.cited_facts
         ],
     )  # fmt: skip
     for row, fact in enumerate(data.facts, start=2):

@@ -80,10 +80,10 @@ def use_checkpointer(saver: BaseCheckpointSaver[Any] | None) -> None:
     _override = saver
 
 
-def postgres_conninfo() -> str:
+def postgres_conninfo(alias: str = "default") -> str:
     from psycopg.conninfo import make_conninfo
 
-    db = settings.DATABASES["default"]
+    db = settings.DATABASES[alias]
     params = {
         "dbname": db.get("NAME"),
         "user": db.get("USER"),
@@ -109,8 +109,13 @@ def checkpointer() -> Iterator[BaseCheckpointSaver[Any]]:
         return
     from langgraph.checkpoint.postgres import PostgresSaver
 
+    if not _postgres_ready:
+        # setup() runs CREATE TABLE IF NOT EXISTS, which needs CREATE on the schema even when
+        # the table exists. The runtime role has no DDL rights, so use the owner connection
+        # when one is configured (DATABASE_OWNER_URL).
+        setup_alias = "owner" if "owner" in settings.DATABASES else "default"
+        with PostgresSaver.from_conn_string(postgres_conninfo(setup_alias)) as setup_saver:
+            setup_saver.setup()
+        _postgres_ready = True
     with PostgresSaver.from_conn_string(postgres_conninfo()) as saver:
-        if not _postgres_ready:
-            saver.setup()
-            _postgres_ready = True
         yield saver

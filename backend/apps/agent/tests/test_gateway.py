@@ -109,6 +109,42 @@ def test_confidential_never_reaches_hosted_model(
     assert [c["model"] for c in completion.calls] == [local]
 
 
+def test_openai_is_pinned_to_allowed_model(
+    settings: Any,
+    completion: FakeCompletion,
+    prompt_dir: Path,
+    variables: dict[str, Any],
+) -> None:
+    settings.OPENAI_API_KEY = "test-openai-key-0000"
+    settings.OPENAI_MODEL = "gpt-5.4-nano"
+    settings.LLM_HOSTED_MODELS = ["openai/gpt-5.4"]  # never used: OpenAI is pinned
+    gateway = gw.LiteLLMGateway(prompt_dir=prompt_dir)
+    local = f"ollama_chat/{settings.OLLAMA_CHAT_MODEL}"
+
+    gateway.structured("echo_test.v1", variables, Echo, confidentiality="internal")
+    call = completion.calls[-1]
+    assert call["model"] == "openai/gpt-5.4-nano"
+    assert call["api_key"] == "test-openai-key-0000"
+    assert call["reasoning_effort"] == "none"
+
+    # Falls back to Ollama (not another OpenAI model) when OpenAI fails...
+    completion.calls.clear()
+    completion.replies = [ConnectionError("openai down"), json.dumps({"answer": "ok"})]
+    gateway.structured("echo_test.v1", variables, Echo, confidentiality="internal")
+    assert [c["model"] for c in completion.calls] == ["openai/gpt-5.4-nano", local]
+
+    # ...confidential work uses the pinned OpenAI model, then Ollama (never another hosted model)...
+    completion.calls.clear()
+    gateway.structured("echo_test.v1", variables, Echo, confidentiality="confidential")
+    assert [c["model"] for c in completion.calls] == ["openai/gpt-5.4-nano"]
+
+    # ...and a model outside the allow-list is refused.
+    completion.calls.clear()
+    settings.OPENAI_MODEL = "gpt-5.4"
+    gateway.structured("echo_test.v1", variables, Echo, confidentiality="public")
+    assert [c["model"] for c in completion.calls] == [local]
+
+
 def test_falls_back_to_ollama_without_hosted_keys(
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,

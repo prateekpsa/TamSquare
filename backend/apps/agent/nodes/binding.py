@@ -17,7 +17,9 @@ requires methods to cover the same geographies).
 
 Industry roles (business markets): a confirmed code that matches the market (is_niche false)
 is read as the BUYER industry, a broader one (is_niche true) as the SELLER industry.
-- bottom_up counts buyers (buyer codes first);
+- bottom_up counts buyers: the buyer industry's establishments, or, when no buyer-industry
+  code is confirmed (buyers span every industry, e.g. "IT support for SMBs"), the official
+  count of all businesses (NAICS 00). Seller-industry establishments are never buyers;
 - top_down multiplies the buyer industry's revenue (households' consumption for consumer
   markets) by the share of it spent on the product (buyer_spend_share_<geo>);
 - supply_side multiplies the seller industry's revenue by the share of that whole industry
@@ -96,6 +98,9 @@ MAX_VERTICAL_SHARE = 10
 MAX_HOUSEHOLD_SPEND_SHARE = 10
 
 HS_SYSTEM = "hs_2022"
+# NAICS "00" (Census CBP: total for all sectors): every business, the buyer pool of a business
+# market whose buyers are not one industry. fetch_official records these facts with this code.
+ALL_SECTORS_CODE = "00"
 # Goods-producing activities: agriculture, mining, manufacturing.
 NAICS_GOODS_SECTORS = ("11", "21", "31", "32", "33")
 ISIC_GOODS_SECTIONS = frozenset("ABC")
@@ -391,19 +396,51 @@ class _Builder:
         g = geo_key(geography)
         used: list[MappingState] = []
         buyers: list[Fact] = []
+        economy_wide = False
         if self.spec.buyer_type == "b2c":
             person = self.pool.best(self.pool.items(geography, "official"), _population_rank)
             buyers = [person] if person else []
-        # Buyer-industry counts first; seller-industry establishments are not buyers.
-        for mappings in (self._buyer_mappings(geography), self._mappings(geography)):
-            if buyers:
-                break
-            chosen = self.pool.per_code(geography, mappings, _count_rank)
+        else:
+            # Seller-industry establishments are never buyers: counting the firms that sell
+            # the product as its customers makes the market absurdly small.
+            chosen = self.pool.per_code(geography, self._buyer_mappings(geography), _count_rank)
             buyers = [f for f, _ in chosen]
             used = [m for _, m in chosen]
+            if not buyers and not self._buyer_mappings(geography):
+                every = [
+                    (r, f)
+                    for r, f in self.pool.items(geography, "official")
+                    if r["code"] == ALL_SECTORS_CODE
+                ]
+                best = self.pool.best(every, _count_rank)
+                buyers, economy_wide = ([best], True) if best else ([], False)
         if not buyers:
-            return f"no official count of buyers for {geography}"
+            return (
+                f"no official count of buyers for {geography} (seller-industry establishments "
+                "are not buyers)"
+            )
         niche = self.niche_slot(geography, "niche_share", used, buyers)
+        segment = self.spec.buyer_description or "the target buyers"
+        if economy_wide:
+            # All businesses → first the target segment (e.g. SMBs), then the share of that
+            # segment that buys: two separate, separately justified numbers.
+            niche = [
+                self.slot(
+                    f"segment_share_{g}",
+                    "niche_share",
+                    label=f"Share of all {geography} business establishments that are "
+                    f"{segment[:120]}",
+                    unit="percent",
+                    purpose=f"The buyer count is ALL business establishments in every industry: "
+                    f"{_labels(buyers)}. Establishments are locations, not companies (a "
+                    f"company with several locations counts more than once). This is the "
+                    f"share of them that are {segment}. Only who they are, not whether they "
+                    f"buy {self.spec.product} (that is adoption_share_{g}).",
+                    required=True,
+                    geography=geography,
+                    applies_to=" + ".join(_magnitude(f) for f in buyers),
+                )
+            ]
         count = f"{sum((f.value for f in buyers), Decimal(0)):,.0f}"
         shares = f" × adoption_share_{g} / 100" + (f" × niche_share_{g} / 100" if niche else "")
         implied = f"TAM = {count} buyers{shares} × annual_spend_{g}"
@@ -422,11 +459,20 @@ class _Builder:
             self.slot(
                 f"adoption_share_{g}",
                 "adoption_share",
-                label=f"Share of buyers that buy or could buy the product, {geography}",
+                label=(
+                    f"Share of {segment[:100]} that buy or could buy the product, {geography}"
+                    if economy_wide
+                    else f"Share of buyers that buy or could buy the product, {geography}"
+                ),
                 unit="percent",
-                purpose=f"Share of these buyers that buy or could buy {self.spec.product}: "
-                f"{_labels(buyers)}.",
-                required=False,
+                purpose=(
+                    f"Of the {segment} (segment_share_{g} of all establishments), the share "
+                    f"that buy or could buy {self.spec.product}."
+                    if economy_wide
+                    else f"Share of these buyers that buy or could buy {self.spec.product}: "
+                    f"{_labels(buyers)}."
+                ),
+                required=economy_wide,  # all businesses are never all buyers
                 geography=geography,
                 applies_to=" + ".join(_magnitude(f) for f in buyers),
                 implied_value=implied,

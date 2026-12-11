@@ -54,7 +54,9 @@ class Command(BaseCommand):
                     "bytes": len(response.content),
                 }
                 self.stdout.write(f"downloaded {f.name} ({len(response.content):,} bytes)")
-            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            manifest_path.write_text(
+                json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+            )
         missing = [f.name for f in RAW_FILES if not (raw_dir / f.name).exists()]
         if missing:
             raise CommandError(f"missing raw files: {missing}; run without --offline")
@@ -65,7 +67,11 @@ class Command(BaseCommand):
             raw / "naics_2022_codes.xlsx", raw / "naics_2022_descriptions.xlsx"
         )
         isic = builders.isic_codes(raw / "isic_rev4_structure.txt")
-        nic = builders.nic_from_isic(isic)
+        isic_classes = {r.code for r in isic if r.level == 4}
+        nic_sub = builders.nic_subclasses(builders.pdf_text(raw / "nic_2008.pdf"), isic_classes)
+        nic = builders.nic_from_isic(isic, nic_sub)
+        if dropped := len(nic_sub) - (len(nic) - len(isic)):
+            self.stdout.write(self.style.WARNING(f"nic_2008: {dropped} sub-classes without class"))
         nace = builders.nace_codes(raw / "nace_r2_1.tsv")
         uk = builders.uk_sic_codes(raw / "uk_sic_2007_structure.xlsx")
         hs = builders.hs_codes(raw / "hs_2022.json")
@@ -81,18 +87,44 @@ class Command(BaseCommand):
             self.stdout.write(f"{slug}: {len(rows)} codes")
 
         naics_isic = builders.naics_to_isic(raw / "naics_2022_to_isic_4.xlsx")
+        # NACE Rev. 2 is the hub for the European systems: NACE Rev. 2.1 → NACE Rev. 2 (Eurostat)
+        # → ISIC Rev. 4 (UNSD); UK SIC 2007 is NACE Rev. 2 down to the 4-digit class.
+        nace21_nace2 = builders.nace21_to_nace2(raw / "nace_r2_1_to_nace_r2.tsv")
+        nace2_isic = builders.unsd_correspondence(raw / "nace_r2_to_isic_4.txt")
+        uk_nace2 = builders.uk_sic_to_nace2(uk)
+        unknown = {b for _, b, _ in uk_nace2} - {a for a, _, _ in nace2_isic}
+        if unknown:
+            raise CommandError(f"UK SIC headings missing from NACE Rev. 2: {sorted(unknown)[:10]}")
+        nace_isic = builders.compose(nace21_nace2, nace2_isic)
+        uk_isic = builders.compose(uk_nace2, nace2_isic)
+        uk_nace = builders.compose(uk_nace2, builders.reverse_links(nace21_nace2))
+        # HS 2022 → HS 2017 → CPC 2.1 → ISIC Rev. 4, all UNSD tables.
+        hs_isic = builders.compose(
+            builders.hs2022_to_hs2017(raw / "hs_2022_to_hs_2017.xlsx"),
+            builders.unsd_correspondence(raw / "cpc_2_1_to_hs_2017.csv", builders.hs_code),
+            builders.unsd_correspondence(raw / "cpc_2_1_to_isic_4.txt"),
+        )
+        nic_isic = builders.nic_to_isic(nic)
         concordances = {
             "naics_2022__isic_r4": naics_isic,
             "isic_r4__naics_2022": [
                 builders.ConcordanceRow(r.to_code, r.from_code, "partial", "") for r in naics_isic
             ],
-            "nic_2008__isic_r4": builders.identity_concordance(nic),
-            "isic_r4__nic_2008": builders.identity_concordance(isic),
-            "uk_sic_2007__isic_r4": builders.uk_sic_to_isic_divisions(uk),
+            "nic_2008__isic_r4": builders.concordance_rows(nic_isic),
+            "isic_r4__nic_2008": builders.concordance_rows(builders.reverse_links(nic_isic)),
+            "nace_r2_1__isic_r4": builders.concordance_rows(nace_isic),
+            "isic_r4__nace_r2_1": builders.concordance_rows(builders.reverse_links(nace_isic)),
+            "uk_sic_2007__isic_r4": builders.concordance_rows(uk_isic),
+            "isic_r4__uk_sic_2007": builders.concordance_rows(builders.reverse_links(uk_isic)),
+            "uk_sic_2007__nace_r2_1": builders.concordance_rows(uk_nace),
+            "nace_r2_1__uk_sic_2007": builders.concordance_rows(builders.reverse_links(uk_nace)),
+            "hs_2022__isic_r4": builders.concordance_rows(hs_isic),
+            "isic_r4__hs_2022": builders.concordance_rows(builders.reverse_links(hs_isic)),
         }
         for name, links in concordances.items():
             # Several NAICS codes map to one ISIC code: dedupe the reverse direction.
             unique = list({(r.from_code, r.to_code): r for r in links}.values())
             builders.write_concordance(root / "concordances" / f"{name}.csv", unique)
-            self.stdout.write(f"concordance {name}: {len(unique)} links")
+            exact = sum(1 for r in unique if r.relation == "exact")
+            self.stdout.write(f"concordance {name}: {len(unique)} links ({exact} exact)")
         self.stdout.write(self.style.SUCCESS("Taxonomy CSVs rebuilt. Next: load_taxonomy."))
