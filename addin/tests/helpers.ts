@@ -96,3 +96,14 @@ export function fakeInvocation(address = "Sheet1!B2") {
   };
   return { invocation, values };
 }
+
+/** A promise that is settled by the test, to hold a request in flight. */
+export function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
