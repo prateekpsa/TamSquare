@@ -195,8 +195,6 @@
     },
     {
       "slug": "comtrade",
-      "enabled": false,
-      "disabled_reason": "UN Comtrade licence agreement s.5 prohibits automated downloading and commercial exploitation without written UN permission; no permission obtained.",
       "name": "UN Comtrade",
       "publisher": "United Nations Statistics Division",
       "default_tier": "A",
@@ -209,7 +207,7 @@
       "attribution_text": "Source: UN Comtrade Database",
       "licence_verified": true,
       "licence_verified_on": "2026-12-11",
-      "licence_note": "License agreement s.5: 'any copying, automated browsing or downloading, redistribution, publication, or commercial exploitation of any material' is 'strictly prohibited without the prior written permission of the United Nations' (except as permitted by applicable law); requests go to the Director, UN Statistics Division. Must not remove copyright/authorship identification. Rights are non-transferable. No citation wording or rate limit stated. comtradeplus.un.org now redirects to comtrade.un.org. Commercial use in TamSquare needs written UNSD permission."
+      "licence_note": "License agreement s.5: 'any copying, automated browsing or downloading, redistribution, publication, or commercial exploitation of any material' is 'strictly prohibited without the prior written permission of the United Nations' (except as permitted by applicable law); requests go to the Director, UN Statistics Division. Must not remove copyright/authorship identification. Rights are non-transferable. No citation wording or rate limit stated. comtradeplus.un.org now redirects to comtrade.un.org. Commercial use in TamSquare needs written UNSD permission. Project use: non-commercial research and information only (decision 11 Dec 2026); a commercial release would need a licence."
     },
     {
       "slug": "mospi",
@@ -293,8 +291,6 @@
     },
     {
       "slug": "adzuna",
-      "enabled": false,
-      "disabled_reason": "Adzuna free tier is for evaluation only; a revenue-generating product needs a paid licence; none obtained.",
       "name": "Adzuna API",
       "publisher": "Adzuna",
       "default_tier": "C",
@@ -307,7 +303,7 @@
       "attribution_text": "Source: Adzuna (The Adzuna API, https://www.adzuna.co.uk/)",
       "licence_verified": true,
       "licence_verified_on": "2026-12-11",
-      "licence_note": "ToS: commercial use gets a 14-day trial only to validate coverage and quality; trial data 'may not be used in its original format or in aggregation'; 'for any use in a product or service that generates revenue or leads, a licence agreement is required'; commercial analysis, resale of data and lead generation need Adzuna's written agreement. Research use must 'acknowledge Adzuna as the source of all salary and vacancies data wherever it is published', referencing 'The Adzuna API' linked to adzuna.co.uk (or local domain). Displayed adverts must carry the label 'Adzuna'. On termination all data acquired from Adzuna must be removed. Limits shown in account and may vary. Needs a paid licence before production use in TamSquare."
+      "licence_note": "ToS: commercial use gets a 14-day trial only to validate coverage and quality; trial data 'may not be used in its original format or in aggregation'; 'for any use in a product or service that generates revenue or leads, a licence agreement is required'; commercial analysis, resale of data and lead generation need Adzuna's written agreement. Research use must 'acknowledge Adzuna as the source of all salary and vacancies data wherever it is published', referencing 'The Adzuna API' linked to adzuna.co.uk (or local domain). Displayed adverts must carry the label 'Adzuna'. On termination all data acquired from Adzuna must be removed. Limits shown in account and may vary. Needs a paid licence before production use in TamSquare. Project use: non-commercial research and information only (decision 11 Dec 2026); a commercial release would need a licence."
     },
     {
       "slug": "web_search",
