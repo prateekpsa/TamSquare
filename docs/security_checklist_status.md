@@ -21,7 +21,7 @@ Status words: **Done** (a test or CI job proves it and it passes), **Partly** (s
 | 5 | No secrets in logs (log capture test with real-looking keys) | **Done** |
 | 6 | Security headers present (automated check against staging) | **Partly**: tested in-process; the staging check is **Not done** (no staging) |
 | 7 | Dependency and secret scans clean, or exceptions recorded | **Partly**: scans exist and were clean; the add-in is not in CI and there is no update bot |
-| 8 | Confidential estimate never reaches a non-local model (routing test) | **Done** for free hosted tiers; **Partly** for the literal wording (pinned OpenAI is allowed for confidential when its key is set) |
+| 8 | Confidential estimate reaches only the local model or the pinned OpenAI model (routing test) | **Done** (wording aligned with `security.md` §7.1 on 11 Dec 2026) |
 
 ## Item by item
 
@@ -72,11 +72,11 @@ Status words: **Done** (a test or CI job proves it and it passes), **Partly** (s
   - Container images are not scanned (none are built by the repo; Docker Compose uses upstream images, `searxng/searxng:latest` is unpinned).
   - The workflows are not proven green here: I have not seen a CI run. Whether the gitleaks job now passes depends on the allow-list working with the action's history scan (`fetch-depth: 0`), which scans old commits too.
 
-### 8. Confidential estimates never reach a non-local model — Done against `security.md` §7.1; the checklist wording is stricter than the policy
+### 8. Confidential estimates reach only the local model or the pinned OpenAI model — Done against `security.md` §7.1
 
 - **Proof:** `backend/apps/agent/tests/test_gateway.py::test_confidential_never_reaches_hosted_model`. With the Groq and Gemini free-tier models configured, a public call goes to the hosted model, a confidential call goes only to `ollama_chat/<model>` at `OLLAMA_BASE_URL`, and when Ollama fails the call raises `LLMError` instead of falling back. `test_openai_is_pinned_to_allowed_model` covers the paid tier. Callers pass `estimate.confidentiality` (`apps/agent/nodes/common.py`, `apps/evidence/pipeline.py`). Web search: `apps/evidence/tests/test_pipeline.py::test_confidential_estimates_never_use_tavily`.
 - **Run today:** passed.
-- **Important caveat (read `apps/agent/llm/gateway.py`, `hosted_routes`):** when `OPENAI_API_KEY` is set, a **confidential** estimate is sent to the pinned OpenAI model `gpt-5.4-nano` first, and the test says so ("confidential work uses the pinned OpenAI model"). `security.md` §7.1 allows exactly this (paid, no training on inputs by default), so the code matches the policy. But §15 item 8 and `security_review.md` say "never reaches a non-local model", which is true only when no OpenAI key is configured. The checklist item and the policy contradict each other. Decide which is intended; if confidential must stay on the machine, the gateway needs `OPENAI_API_KEY` to be ignored for that level, and a test.
+- **Decision (11 Dec 2026):** keep the current behaviour. When `OPENAI_API_KEY` is set, a confidential estimate goes to the pinned OpenAI model `gpt-5.4-nano` first (paid API, no training on inputs by default), then local Ollama; no other hosted provider is ever used for it. §15 item 8, `security_review.md` and `architecture.md` were reworded to match `security.md` §7.1. Anyone who needs a confidential estimate to stay on the machine must leave `OPENAI_API_KEY` unset; there is no per-estimate switch.
 - **Other caveats:** the tests use a fake `completion`; they do not prove behaviour against a real provider. Ollama stays local only if `OLLAMA_HOST` is left at its default (`security.md` §13); no test covers that.
 
 ## Other §10 and §13 controls verified while doing this
@@ -97,7 +97,7 @@ Status words: **Done** (a test or CI job proves it and it passes), **Partly** (s
 4. **Medium: Redis TLS is not enforced in production** (`security_review.md` open item; `production.py` forces `sslmode=require` on the database aliases only). Redis carries the Celery broker, throttle counters and idempotency keys.
 5. **Medium: the "no tool calls" check in item 3 is by design, not by test.** A regression guard (assert `tools` and `tool_choice` are never sent) is open item 5 in `security_review.md`.
 6. **Low to Medium: the audit retention job is not scheduled**, and `AUDIT_RETENTION_DAYS` is not defined in any settings file (the default of 730 days applies). Audit rows therefore grow without bound until a schedule exists. Not an exposure, but the §10 retention promise is not yet met.
-7. **Medium (policy decision): confidential estimates go to OpenAI `gpt-5.4-nano` whenever `OPENAI_API_KEY` is set.** This follows `security.md` §7.1 but contradicts the wording of §15 item 8 and of `security_review.md` ("never reaches a non-local model"). Anyone who runs the demo with the key set sends confidential questions off the machine. Resolve the wording or the code.
+7. **Resolved (11 Dec 2026): confidential estimates go to OpenAI `gpt-5.4-nano` first whenever `OPENAI_API_KEY` is set.** This is the accepted policy (`security.md` §7.1) and the checklist wording now says so. Residual risk to keep in mind: running the demo with the key set sends confidential questions to OpenAI, so leave the key unset when that is not acceptable.
 8. **Low:** `backend/.env.example` lacks `JWT_SIGNING_KEY`, which production and staging require.
 
 Items that `security_review.md` lists as open and I did not re-check: shared signing salt for export and snapshot download tokens, the idempotency check-then-set race, password changes in Django admin not audited, and the HTTP health probe being redirected when `SECURE_SSL_REDIRECT` is on.

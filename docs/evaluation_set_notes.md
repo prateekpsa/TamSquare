@@ -73,7 +73,7 @@ These were looked for and **left out** because no figure with an opened page met
 
 ## 5. Next steps
 
-1. A person reviews each row against its page, and decides the tolerance for "within range".
+1. A person reviews each row against its page, and confirms the tolerance for "within range". Decided 11 Dec 2026: the tool's base value must lie within a factor of two of the published value (`[value / 2, value x 2]`); the log10 error and whether the tool's low-to-high range overlaps the published value are reported alongside.
 2. Add niche and mid-sized cases with a second source each (the Census Economic Census with an API key, Eurostat structural business statistics, ONS, India's Annual Survey of Industries) once the circularity question is settled: the tool already uses these sources as inputs, so they test grounding rather than accuracy.
 3. Write the loader (a `BenchmarkCase` model per `database_schema.md` §3.9, plus a command beside `run_evaluation`) that maps the six extra columns or ignores them.
 4. Re-verify each URL before a release: pages move, and several of these publishers revise earlier years.

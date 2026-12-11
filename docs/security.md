@@ -251,7 +251,7 @@ Tests cover each blocked address class, redirects to internal addresses, DNS reb
 - [ ] No secrets in logs (log capture test with real-looking keys).
 - [ ] Security headers present (automated check against staging).
 - [ ] Dependency and secret scans clean, or exceptions recorded.
-- [ ] Confidential estimate never reaches a non-local model (routing test).
+- [ ] Confidential estimate reaches only the local model or the pinned OpenAI model (`gpt-5.4-nano`, paid API, no training on inputs), never any other hosted provider (routing test).
 
 ## 16. Incident response (summary)
 

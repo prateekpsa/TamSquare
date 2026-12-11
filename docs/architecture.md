@@ -221,7 +221,7 @@ Exports run as Celery jobs and are stored with a short-lived download URL.
 | Logging | structlog (JSON) | Structured, secret-free logs |
 | Tests | pytest, pytest-django, VCR.py, factory_boy, Vitest, Testing Library, Playwright | Offline connector tests via recorded responses |
 
-LLM routing rule: `confidential` estimates use the local model only; `internal` estimates use the local model or a paid tier that does not train on inputs; free hosted tiers that train on inputs are limited to `public` estimates. See `security.md` §7.1.
+LLM routing rule: `confidential` estimates use the local model or the pinned paid OpenAI model (`gpt-5.4-nano`, no training on inputs) and never another hosted provider (decision 11 Dec 2026); `internal` estimates use the local model or a paid tier that does not train on inputs; free hosted tiers that train on inputs are limited to `public` estimates. See `security.md` §7.1.
 
 ---
 

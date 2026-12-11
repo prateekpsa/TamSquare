@@ -16,8 +16,12 @@ Status (11 Dec 2026): `cases.csv` holds 13 cases, each with a figure read from a
 opened on that date. Six extra columns follow the seven above (`reference_publisher`,
 `reference_year`, `units_as_published`, `range_basis`, `source_type`, `period_note`); the loader,
 when it is written, must ignore or map them. Every published figure here is a single value, so
-`expected_low` equals `expected_high` and `range_basis` says `point`. A tolerance for "within range"
-is a decision for a person; none has been invented. Sources, caveats and the cases that could not
+`expected_low` equals `expected_high` and `range_basis` says `point`. Tolerance (decided 11 Dec 2026): a
+case is **within range** when the tool's base value lies in `[value / 2, value x 2]` around the
+published value (a factor band of two). Also report `log10(tool base / published)` for every case,
+and whether the tool's own low-to-high range overlaps the published value as a secondary check, so
+that a very wide range cannot pass on its own. The band is the same for every case, including the
+three rows that rest on a press report of the source; those are flagged in the notes. Sources, caveats and the cases that could not
 be verified are in `docs/evaluation_set_notes.md`. A person still needs to review each row before
 it is used to judge accuracy. Rows are only added when the figure is verified, so the target of
 30 to 50 cases is not met.
