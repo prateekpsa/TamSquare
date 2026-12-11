@@ -20,7 +20,7 @@ Related documents: `database_schema.md` (enums and fields), `security.md` (auth 
 | Dates | ISO 8601; timestamps in UTC with `Z` |
 | Ranges | `{ "low": "…", "base": "…", "high": "…" }` |
 | Pagination | Cursor based: `?cursor=…&page_size=25` (max 100) |
-| Idempotency | `POST /estimates` and `POST /estimates/{id}/exports` accept an `Idempotency-Key` header (UUID); repeats within 24 hours return the original response |
+| Idempotency | `POST /estimates`, `POST /estimates/{id}/retry` and `POST /estimates/{id}/exports` accept an `Idempotency-Key` header (UUID); repeats within 24 hours return the original response |
 | Concurrency | Assumption edits require `If-Match: "<version>"`; mismatch returns `412` |
 | Request ID | Every response carries `X-Request-ID`; clients may send one |
 
@@ -57,6 +57,7 @@ No stack traces, SQL errors, file paths or internal IDs are ever returned.
 | 403 | `csrf_failed` | Cookie-authenticated unsafe request without a valid CSRF token |
 | 404 | `not_found` | Resource missing **or** not visible to the caller (no existence leak) |
 | 409 | `invalid_state` | Action not allowed in the estimate's current status |
+| 409 | `retry_limit_reached` | The estimate has already been retried the maximum number of times (§4.7a) |
 | 409 | `duplicate` | Unique constraint conflict |
 | 412 | `version_mismatch` | `If-Match` does not match the current version |
 | 413 | `payload_too_large` | Body over 64 KB |
@@ -173,6 +174,7 @@ Using the tokens:
 | View estimates shared to the organisation (`confidentiality` = `public` or `internal`) | ✓ | ✓ | ✓ |
 | View `confidential` estimates of others | — | — | ✓ |
 | Create estimates, confirm codes, edit assumptions, SAM/SOM settings (own) | — | ✓ | ✓ |
+| Cancel an estimate, retry a failed one (own; admin: any estimate) | — | ✓ | ✓ |
 | Create exports | ✓ (own and shared) | ✓ | ✓ |
 | Add published figures | — | ✓ | ✓ |
 | Download raw snapshots | — | ✓ | ✓ |
@@ -268,6 +270,9 @@ Response `200` (list envelope), each item:
   "status": "completed",
   "confidentiality": "internal",
   "current_revision": 3,
+  "error_code": null,
+  "retry_count": 0,
+  "max_retries": 3,
   "steps": [
     { "step": "fetch_official", "status": "succeeded", "started_at": "…", "finished_at": "…", "detail": { "sources": ["census_cbp", "bea", "mospi"], "facts": 42 } }
   ],
@@ -319,7 +324,9 @@ event: codes_proposed
 data: {"mappings_url":"/api/v1/estimates/4c1d…/code-mappings"}
 ```
 
-Event types: `status_changed`, `step_started`, `step_completed`, `step_failed`, `codes_proposed`, `results_ready`, `narrative_ready`, `completed`, `failed`, `heartbeat` (every 15 s). Stream closes after `completed`, `failed` or `cancelled`.
+Event types: `status_changed`, `step_started`, `step_completed`, `step_failed`, `codes_proposed`, `results_ready`, `narrative_ready`, `completed`, `failed`, `retried`, `heartbeat` (every 15 s). Stream closes after `completed`, `failed` or `cancelled`.
+
+`retried` (`{"attempt": 1, "previous_error_code": "dependency_unavailable"}`) is stored when a failed estimate is retried (§4.7a), followed by a `status_changed`. The stream that carried the `failed` event has already closed, so the client opens a new one. A stream that replays history (no `Last-Event-ID`, or an id before the failure) passes the old `failed` event and goes on with the retry's events; it closes only at a `failed` that no `retried` follows.
 
 ### 4.6 Code mappings
 
@@ -359,6 +366,27 @@ Response `202` with the estimate status `running`. Codes are validated against `
 ### 4.7 Cancel
 
 `POST /api/v1/estimates/{id}/cancel` → `202`. Allowed from `queued`, `parsing`, `awaiting_confirmation`, `running`; otherwise `409 invalid_state`.
+
+### 4.7a Retry
+
+`POST /api/v1/estimates/{id}/retry` — role: analyst (creator) or admin · `Idempotency-Key` header optional (UUID) · throttle: shares the create-estimate limit (30/hour/user) · no body
+
+Starts the run again for an estimate whose status is `failed`. Response `202 Accepted`, same body as create (`id`, `status`, `events_url`, `created_at`), with `status` set to where the run resumes: `queued` (it failed while parsing the question), `parsing` (while proposing codes) or `running` (after the codes were confirmed). A repeat with the same `Idempotency-Key` within 24 hours returns the first response and starts nothing. The estimate's `error_code` is cleared; the previous one is kept in the `retried` event and the audit record.
+
+| Status | `code` | When |
+| --- | --- | --- |
+| 403 | `permission_denied` | Viewer, or an analyst who is not the creator, on an estimate they can see |
+| 404 | `not_found` | The estimate does not exist or is not visible to the caller (another user's `confidential` estimate) |
+| 409 | `invalid_state` | The estimate is not `failed` (this includes a double click: the first call made it `queued`) |
+| 409 | `retry_limit_reached` | Already retried `MAX_ESTIMATE_RETRIES` times (default 3); create a new estimate |
+| 429 | `rate_limited` | Throttle exceeded, or the creator already has `MAX_ACTIVE_ESTIMATES_PER_USER` estimates in progress |
+
+Behaviour:
+
+- **Resume, not restart.** The worker continues from the last LangGraph checkpoint taken before the step that failed; earlier steps are not repeated. Ledger facts are keyed by a natural key, so a repeated step does not create duplicate facts, and the other steps rewrite their own rows (the same property crash-resume relies on). If there is no usable checkpoint, the worker drops the thread and starts the graph from the beginning; facts already stored are reused.
+- **Same estimate.** Question, spec, confirmed codes, confidentiality and owner are unchanged, so a `confidential` estimate still uses only the local model. The estimate id, its steps (each attempt keeps its own row) and its events stay; the id is not replaced.
+- **Audit.** `estimate.retried` with the actor, the estimate id and `{"attempt": n, "previous_error_code": "…"}`.
+- **Progress.** A `retried` and a `status_changed` event are stored before the response returns, so clients that reconnect with `Last-Event-ID` see the restart.
 
 ### 4.8 Method tree
 
@@ -609,7 +637,7 @@ Paths below are under `/api/v1`, except the two health checks, which are served 
 
 | Scope | Limit |
 | --- | --- |
-| Create estimate | 30 / hour |
+| Create estimate (shared with retry) | 30 / hour |
 | Assumption and SAM/SOM edits | 300 / hour |
 | Published figures | 60 / hour |
 | Exports | 20 / hour |

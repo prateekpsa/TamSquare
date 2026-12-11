@@ -21,11 +21,14 @@ from apps.estimates import events
 from apps.estimates.models import (
     CodeMapping,
     Estimate,
+    EstimateEvent,
     EstimateStatus,
+    EstimateStep,
     Narrative,
     ProposedBy,
     SamSegment,
     SomSetting,
+    StepName,
 )
 from apps.ledger import services as ledger
 from apps.ledger.models import Assumption, AssumptionOrigin
@@ -292,6 +295,69 @@ def cancel_estimate(*, estimate: Estimate, user: Any, request: Any = None) -> Es
             request=request,
             data={"previous_status": previous},
         )
+    return locked
+
+
+class RetryLimitReached(InvalidState):
+    default_code = "retry_limit_reached"
+    default_detail = "This estimate has been retried the maximum number of times. Create a new one."
+
+
+def max_retries() -> int:
+    return int(getattr(settings, "MAX_ESTIMATE_RETRIES", 3))
+
+
+def retry_count(estimate: Estimate) -> int:
+    """Retries so far: one `retried` progress event is stored per retry."""
+    return EstimateEvent.objects.filter(estimate=estimate, event_type="retried").count()
+
+
+def _status_for_retry(estimate: Estimate) -> str:
+    """Where the run was when it failed, so the status matches the step it resumes at.
+
+    parse_question sets `parsing` itself when the status is `queued`; once the codes were
+    confirmed (await_confirmation started) the run is `running`.
+    """
+    reached = set(EstimateStep.objects.filter(estimate=estimate).values_list("step", flat=True))
+    if StepName.AWAIT_CONFIRMATION in reached:
+        return EstimateStatus.RUNNING
+    if StepName.MAP_CODES in reached:
+        return EstimateStatus.PARSING
+    return EstimateStatus.QUEUED
+
+
+def retry_estimate(*, estimate: Estimate, user: Any, request: Any = None) -> Estimate:
+    """Re-run a `failed` estimate (else 409), at most `MAX_ESTIMATE_RETRIES` times.
+
+    The worker resumes from the checkpoint taken before the failed step, or restarts the whole
+    graph when no usable checkpoint exists (apps.agent.tasks.retry_graph). Confidentiality,
+    question and everything already stored stay as they are, so LLM routing is unchanged.
+    """
+    with transaction.atomic():
+        locked = Estimate.objects.select_for_update().get(pk=estimate.pk)
+        if locked.status != EstimateStatus.FAILED:
+            raise InvalidState(f"An estimate that is {locked.status} cannot be retried.")
+        attempt = retry_count(locked) + 1
+        if attempt > max_retries():
+            raise RetryLimitReached()
+        _check_active_limit(locked.created_by)
+        previous_error = locked.error_code
+        events.publish(
+            locked.pk, "retried", {"attempt": attempt, "previous_error_code": previous_error}
+        )
+        events.set_status(locked, _status_for_retry(locked))
+        # After the status change: a failed estimate must keep its error code (DB constraint).
+        locked.error_code = None
+        locked.save(update_fields=["error_code", "updated_at"])
+        record_event(
+            "estimate.retried",
+            "estimate",
+            str(locked.pk),
+            actor=user,
+            request=request,
+            data={"attempt": attempt, "previous_error_code": previous_error},
+        )
+        _enqueue_on_commit("retry_estimate", locked)
     return locked
 
 

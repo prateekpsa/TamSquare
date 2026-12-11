@@ -178,11 +178,20 @@ If a source key is exposed, disable the source first, then rotate the key (secti
 
 ## 5. Re-run a failed estimate
 
-A `failed` estimate is terminal. `run_graph` returns at once for `completed`, `failed` and `cancelled` estimates and logs `agent_run_skipped` (`apps/agent/tasks.py`). There is no retry endpoint in `api_contracts.md` and no UI action to retry. **To re-run, create a new estimate with the same question.** The failed one stays as a record.
+A `failed` estimate can be retried from its page (**Retry**, next to the failure message) or with `POST /api/v1/estimates/{id}/retry` (`api_contracts.md` §4.7a). Only the creator or an admin can; a viewer or another analyst cannot. It works only while the estimate is `failed`, and at most `MAX_ESTIMATE_RETRIES` times per estimate (default 3): after that the API returns `409 retry_limit_reached` and the page says so. A retry keeps the estimate id, question, confidentiality and everything already stored.
+
+`run_graph` itself still returns at once for `completed`, `failed` and `cancelled` estimates (`agent_run_skipped`, `apps/agent/tasks.py`). The retry goes through a separate task, `retry_estimate` (`retry_graph`), which the API queues after it has set the estimate back to `queued`, `parsing` or `running`. The worker log line `agent_retry` shows the mode it chose:
+
+- `resume`: continued from the checkpoint taken before the step that failed. Earlier steps are not repeated.
+- `continue`: the worker had been interrupted inside a step; continued from its checkpoint.
+- `restart`: no usable checkpoint existed, so the graph started again from the first step. Facts already in the ledger are reused (they are keyed by a natural key), so nothing is duplicated.
+- `waiting`: the estimate was at the code-confirmation step; it goes back to `awaiting_confirmation` (or on, if codes were already confirmed).
 
 1. Find out why. Open the estimate in the web app: the failed callout shows the error code and the **Steps** list shows which step failed. The same detail is in `GET /api/v1/estimates/{id}`. For `internal_error` the cause is only in the worker log (`agent_step_error`, with the estimate id).
-2. Fix the cause: a rate-limited or disabled source (section 4), a missing key (section 3), Ollama not running (section 2), and so on.
-3. Create the new estimate, either way:
+2. Fix the cause: a rate-limited or disabled source (section 4), a missing key (section 3), Ollama not running (section 2), and so on. A retry that fails for the same reason uses up one of the retries.
+3. Click **Retry** (or call the endpoint; the audit log records `estimate.retried` with who did it and the previous error code). The page returns to the live progress view. A retry counts toward the 3 active estimates per user (see limits below), so a user at the limit gets `429 rate_limited`.
+
+When the retries are used up, or the question itself must change, create a new estimate with the same question. The failed one stays as a record:
 
 ```powershell
 # Web app: New estimate, paste the question (the form keeps a draft), choose the same confidentiality, send.
@@ -191,7 +200,7 @@ A `failed` estimate is terminal. `run_graph` returns at once for `completed`, `f
 py -3.12 -m uv run python manage.py run_estimate "TAM for veterinary practice-management software in the US, 2026" --email you@company.com --confidentiality internal --auto-confirm
 ```
 
-`run_estimate` creates the user as an analyst if the email is new (the account has no usable password; sign in as an admin to view it, because admins see every estimate). It prints the status, steps, codes, assumptions, method runs, results, the narrative and a lineage check, and exits non-zero if the estimate fails.
+`run_estimate` creates the user as an analyst if the email is new (the account has no usable password; sign in as an admin to view it, because admins see every estimate). It prints the status, steps, codes, assumptions, method runs, results, the narrative and a lineage check, and exits non-zero if the estimate fails. The CLI has no retry for a `failed` estimate (`--resume` is for stuck ones, below); use the endpoint or the page.
 
 **Stuck, not failed.** If the worker died mid-run and the estimate stays `queued`, `parsing` or `running`, resume from the last checkpoint. Stop the worker first so two processes do not run the same estimate:
 
@@ -205,7 +214,7 @@ A run that stopped inside a step continues from the last checkpoint without repe
 Limits to remember:
 
 - At most 3 active estimates per user (`MAX_ACTIVE_ESTIMATES_PER_USER`); the next create returns `429 rate_limited`. A stuck estimate keeps its slot until it is cancelled: use **Cancel estimate** on its page (allowed while `queued`, `parsing`, `awaiting_confirmation` or `running`).
-- Creating estimates is throttled at 30 per hour per user (`THROTTLE_ESTIMATE_CREATE`).
+- Creating estimates and retrying failed ones share one throttle: 30 per hour per user (`THROTTLE_ESTIMATE_CREATE`).
 - On a laptop CPU without `OPENAI_API_KEY`, local `llama3.1:8b` is slow; a run can take a long time (`config/settings/local.py`). This is not a failure.
 
 ## 6. Backups and restore from backup

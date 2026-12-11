@@ -19,6 +19,7 @@ urlpatterns = [
         name="code-mappings-confirm",
     ),
     path(f"{E}/cancel", views.EstimateCancelView.as_view(), name="estimate-cancel"),
+    path(f"{E}/retry", views.EstimateRetryView.as_view(), name="estimate-retry"),
     path(f"{E}/method-tree", views.MethodTreeView.as_view(), name="method-tree"),
     path(f"{E}/calc-nodes/<uuid:node_id>", views.CalcNodeView.as_view(), name="calc-node"),
     path(f"{E}/assumptions", views.AssumptionListView.as_view(), name="assumptions"),

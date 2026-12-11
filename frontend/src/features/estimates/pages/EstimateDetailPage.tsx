@@ -1,8 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, BookOpen, Calculator, LayoutDashboard, SlidersHorizontal, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { ApiError } from '../../../api/client'
+import { retryEstimate } from '../../../api/estimates'
 import { cancelEstimate, getMethodTree } from '../../../api/results'
 import type { Confidentiality, Estimate, Tier } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthProvider'
@@ -28,7 +30,7 @@ import FactDrawer from '../../facts/components/FactDrawer'
 import ActivityLog from '../components/ActivityLog'
 import AssumptionEditor from '../components/AssumptionEditor'
 import { CodeConfirmation } from '../components/CodeConfirmation'
-import FailedCallout from '../components/FailedCallout'
+import FailedCallout, { RETRY_BUTTON_ID } from '../components/FailedCallout'
 import { collectFactInputs } from '../components/factInputs'
 import KeyAssumptions from '../components/KeyAssumptions'
 import MethodTree from '../components/MethodTree'
@@ -39,6 +41,7 @@ import ResultCards from '../components/ResultCards'
 import SamSomSettings from '../components/SamSomSettings'
 import SourceLedger from '../components/SourceLedger'
 import { useEstimate } from '../hooks/useEstimate'
+import { estimateKeys } from '../queryKeys'
 
 const CANCELLABLE = new Set(['queued', 'parsing', 'awaiting_confirmation', 'running'])
 const LIVE = new Set(['queued', 'parsing', 'running'])
@@ -51,6 +54,25 @@ const CONFIDENTIALITY: Record<Confidentiality, [string, BadgeTone]> = {
   public: ['Public', 'neutral'],
   internal: ['Internal', 'info'],
   confidential: ['Confidential', 'warning'],
+}
+
+const newKey = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+  })
+
+function retryErrorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === 'retry_limit_reached') return 'This estimate has been retried the maximum number of times. Start a new estimate instead.'
+    if (e.status === 409) return 'This estimate can no longer be retried. Reload the page to see where it stands.'
+    if (e.status === 429) return 'Too many requests right now. Wait a moment and try again.'
+    if (e.status === 403 || e.status === 404) return 'You cannot retry this estimate.'
+    return e.message
+  }
+  if (e instanceof TypeError) return 'Could not reach the server. Check your connection and try again.'
+  return e instanceof Error && e.message ? e.message : 'Could not retry the estimate.'
 }
 
 /** Scroll to and focus an element by id; false when it is not rendered yet. */
@@ -234,6 +256,41 @@ export default function EstimateDetailPage() {
   const { user } = useAuth()
   const [factId, setFactId] = useState<string | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const qc = useQueryClient()
+  // One key per intent: a repeat of the same click (double click, lost response) cannot start
+  // a second run. A new key is made after the retry is accepted.
+  const retryKey = useRef(newKey())
+  const [retryError, setRetryError] = useState<string | null>(null)
+  const [focusProgress, setFocusProgress] = useState(false)
+  const retry = useMutation({
+    mutationFn: () => retryEstimate(id, retryKey.current),
+    onMutate: () => setRetryError(null),
+    onSuccess: async () => {
+      retryKey.current = newKey()
+      await q.refetch()
+      void qc.invalidateQueries({ queryKey: estimateKeys.all })
+      toast.success('Retry started.')
+      setFocusProgress(true)
+    },
+    onError: (err: unknown) => {
+      setRetryError(retryErrorMessage(err))
+      if (err instanceof ApiError && err.status === 409) void q.refetch()
+      requestAnimationFrame(() => document.getElementById(RETRY_BUTTON_ID)?.focus())
+    },
+  })
+  const startRetry = () => {
+    if (!retry.isPending) retry.mutate()
+  }
+  // Move focus to the progress heading once the page has switched from the failure to the run.
+  const status = q.data?.status
+  useEffect(() => {
+    if (!focusProgress || !status || !LIVE.has(status)) return
+    const raf = requestAnimationFrame(() => {
+      focusEl('progress-h')
+      setFocusProgress(false)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [focusProgress, status])
   const cancel = useMutation({
     mutationFn: () => cancelEstimate(id),
     onSuccess: () => {
@@ -251,6 +308,14 @@ export default function EstimateDetailPage() {
   // UI shaping only; the server enforces ownership (403).
   const isOwner = !!user && (!e.created_by || e.created_by.id === user.id)
   const canEdit = isAdmin || (roles.includes('analyst') && isOwner)
+  // UI shaping only; the server enforces who may retry and the cap (403 / 404 / 409).
+  const retriesLeft = e.max_retries == null || (e.retry_count ?? 0) < e.max_retries
+  const retryProps = {
+    onRetry: retriesLeft ? startRetry : undefined,
+    pending: retry.isPending,
+    error: retryError,
+    exhausted: !retriesLeft,
+  }
   const [confLabel, confTone] = CONFIDENTIALITY[e.confidentiality] ?? [e.confidentiality, 'neutral']
   const metaLine = [
     e.created_by?.display_name,
@@ -289,7 +354,12 @@ export default function EstimateDetailPage() {
       {e.status === 'awaiting_confirmation' && <CodeConfirmation estimateId={id} onConfirmed={() => void q.refetch()} />}
       {(e.status === 'failed' || e.status === 'cancelled') && (
         <>
-          <FailedCallout status={e.status} errorCode={e.error_code} steps={e.steps} />
+          <FailedCallout
+            status={e.status}
+            errorCode={e.error_code}
+            steps={e.steps}
+            retry={e.status === 'failed' && canEdit ? retryProps : undefined}
+          />
           <section aria-labelledby="steps-h" className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
             <h2 id="steps-h" className="text-lg">
               Steps

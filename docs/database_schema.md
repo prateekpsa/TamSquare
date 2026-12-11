@@ -503,7 +503,7 @@ Indexes:
 | id | BIGINT | PK |
 | occurred_at | timestamptz | NOT NULL, default now() |
 | actor_id | UUID | FK → user, NULL (NULL for system jobs) |
-| action | VARCHAR(60) | NOT NULL (`estimate.created`, `assumption.updated`, `export.downloaded`, `source.disabled`, `auth.login`) |
+| action | VARCHAR(60) | NOT NULL (`estimate.created`, `estimate.retried`, `assumption.updated`, `export.downloaded`, `source.disabled`, `auth.login`) |
 | object_type | VARCHAR(60) | NOT NULL |
 | object_id | VARCHAR(64) | NOT NULL |
 | request_id | UUID | NULL |

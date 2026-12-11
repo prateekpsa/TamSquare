@@ -2,6 +2,7 @@
 
 run_estimate.delay(id)     start the graph; it stops at await_confirmation (codes_proposed)
 resume_estimate.delay(id)  continue after services.confirm_codes
+retry_estimate.delay(id)   re-run a failed estimate (services.retry_estimate set it active again)
 run_graph(id, auto_confirm=False)   same as run_estimate, synchronous (CLI, tests);
                                     auto_confirm accepts the proposed codes and finishes
 """
@@ -108,6 +109,69 @@ def resume_graph(estimate_id: str) -> dict[str, Any]:
     return run_graph(estimate_id, resume=True)
 
 
+def _failure_checkpoint(graph: Any, config: dict[str, Any]) -> Any | None:
+    """The checkpoint taken just before the step that failed, or None.
+
+    A failing node ends the graph with `halt` set, so the newest checkpoint that still had a
+    step to run (and no halt) is the one whose next step is the failed node. Re-invoking the
+    graph from it runs that step again and everything after it; earlier steps are not repeated.
+    """
+    for snapshot in graph.get_state_history(config):
+        if snapshot.next and not snapshot.values.get("halt"):
+            return snapshot
+    return None
+
+
+def retry_graph(estimate_id: str) -> dict[str, Any]:
+    """Re-run a failed estimate (services.retry_estimate has made it active again).
+
+    1. The run stopped inside a step (no halt): continue from its checkpoint.
+    2. A node failed (halt = failed): resume from the checkpoint before that node. Facts are
+       recorded once per natural key and each step is safe to run again (the same property
+       crash-resume relies on), so no ledger row is duplicated.
+    3. No usable checkpoint (nothing stored, or the thread was lost): drop the thread and start
+       from scratch. Stored facts are reused through their natural keys.
+    Stops at the code-confirmation interrupt like run_graph, unless the codes were confirmed.
+    """
+    estimate = Estimate.objects.get(pk=estimate_id)
+    if estimate.status in TERMINAL:
+        log.info("agent_run_skipped", estimate=estimate_id, status=estimate.status)
+        return {}
+    config = {"configurable": {"thread_id": _thread_id(estimate)}}
+    with checkpointer() as saver:
+        graph = build_graph(saver)
+        snapshot = graph.get_state(config)
+        if _waiting_for_codes(snapshot):
+            mode = "waiting"
+            if CodeMapping.objects.filter(estimate=estimate, confirmed=True).exists():
+                deps.set_status(estimate, EstimateStatus.RUNNING)
+                graph.invoke(None, config)
+            else:
+                deps.set_status(estimate, EstimateStatus.AWAITING_CONFIRMATION)
+        elif snapshot.values and snapshot.values.get("halt") != "failed" and snapshot.next:
+            mode = "continue"
+            graph.invoke(None, config)
+        else:
+            target = _failure_checkpoint(graph, config) if snapshot.values else None
+            if target is not None:
+                mode = "resume"
+                graph.invoke(None, target.config)
+            else:
+                mode = "restart"
+                saver.delete_thread(config["configurable"]["thread_id"])
+                if estimate.status != EstimateStatus.QUEUED:
+                    deps.set_status(estimate, EstimateStatus.QUEUED)
+                graph.invoke(initial_state(str(estimate.pk)), config)
+        log.info("agent_retry", estimate=estimate_id, mode=mode)
+        snapshot = graph.get_state(config)
+        estimate.refresh_from_db()
+        # The codes were confirmed before the run failed (status running): pass the interrupt.
+        if _waiting_for_codes(snapshot) and estimate.status == EstimateStatus.RUNNING:
+            graph.invoke(None, config)
+            snapshot = graph.get_state(config)
+        return dict(snapshot.values)
+
+
 def _safely(fn: Any, estimate_id: str) -> None:
     try:
         fn(estimate_id)
@@ -126,3 +190,8 @@ def run_estimate(estimate_id: str) -> None:
 @shared_task(name="agent.resume_estimate")
 def resume_estimate(estimate_id: str) -> None:
     _safely(resume_graph, estimate_id)
+
+
+@shared_task(name="agent.retry_estimate")
+def retry_estimate(estimate_id: str) -> None:
+    _safely(retry_graph, estimate_id)

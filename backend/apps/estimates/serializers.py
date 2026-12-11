@@ -281,12 +281,16 @@ def published_comparisons(estimate: Estimate) -> list[dict[str, Any]]:
 
 
 def estimate_detail(estimate: Estimate) -> dict[str, Any]:
+    from apps.estimates.services import max_retries, retry_count
+
     return {
         **estimate_list_item(estimate),
         "spec": public_spec(estimate.spec),
         "target_year": estimate.target_year,
         "currency": estimate.currency,
         "error_code": estimate.error_code,
+        "retry_count": retry_count(estimate),
+        "max_retries": max_retries(),
         "events_url": f"/api/v1/estimates/{estimate.pk}/events",
         "steps": [step_payload(s) for s in estimate.steps.order_by("id")],
         "results": results_for(estimate),

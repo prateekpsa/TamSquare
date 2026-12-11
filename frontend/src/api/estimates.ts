@@ -41,6 +41,13 @@ export const createEstimate = (
 export const cancelEstimate = (id: string) =>
   apiFetch<unknown>(`/estimates/${id}/cancel`, { method: 'POST' })
 
+/** Re-run a failed estimate. Send one key per user intent so a repeat cannot start a second run. */
+export const retryEstimate = (id: string, idempotencyKey: string) =>
+  apiFetch<EstimateCreated>(`/estimates/${id}/retry`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+
 export const getCodeMappings = (id: string) =>
   apiFetch<{ results: CodeMapping[] }>(`/estimates/${id}/code-mappings`)
 

@@ -107,6 +107,9 @@ export interface Estimate {
   current_revision: number | null
   /** Set when status is failed (or cancelled with a reason). */
   error_code?: string | null
+  /** Retries used so far, and the cap (POST /estimates/{id}/retry). */
+  retry_count?: number
+  max_retries?: number
   steps: EstimateStep[]
   results: EstimateResult[]
   narrative: { html: string; stale: boolean } | null
@@ -230,6 +233,7 @@ export type EstimateEvent =
   | { type: 'codes_proposed'; id?: string; data: { mappings_url: string } }
   | { type: 'results_ready' | 'narrative_ready'; id?: string; data: { revision?: number } }
   | { type: 'completed' | 'failed'; id?: string; data: Record<string, unknown> }
+  | { type: 'retried'; id?: string; data: { attempt?: number; previous_error_code?: string | null } }
   | { type: 'heartbeat'; id?: string; data: Record<string, unknown> }
 
 export type EstimateEventType = EstimateEvent['type']
@@ -243,5 +247,6 @@ export const ESTIMATE_EVENT_TYPES: EstimateEventType[] = [
   'narrative_ready',
   'completed',
   'failed',
+  'retried',
   'heartbeat',
 ]

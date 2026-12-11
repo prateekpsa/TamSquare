@@ -207,6 +207,8 @@ REST_FRAMEWORK = {
 
 # Estimates in progress per user (security.md §11); creating another returns 429.
 MAX_ACTIVE_ESTIMATES_PER_USER = env.int("MAX_ACTIVE_ESTIMATES_PER_USER", default=3)
+# Retries of one failed estimate (POST /estimates/{id}/retry); the next one returns 409.
+MAX_ESTIMATE_RETRIES = env.int("MAX_ESTIMATE_RETRIES", default=3)
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "TamSquare API",

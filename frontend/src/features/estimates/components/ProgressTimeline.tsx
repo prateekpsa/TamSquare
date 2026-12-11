@@ -121,7 +121,7 @@ export function ProgressTimeline({ estimateId }: { estimateId: string }) {
   return (
     <section aria-labelledby="progress-h" className="space-y-4 rounded-lg border border-border bg-surface p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="progress-h" className="text-lg">
+        <h2 id="progress-h" tabIndex={-1} className="text-lg focus:outline-none">
           Progress
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">

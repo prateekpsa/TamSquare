@@ -63,6 +63,23 @@ export function useEstimateEvents(id: string) {
       stop()
       setMode(m)
     }
+    // A replay from the start also passes a `failed` that a later retry superseded. Stop only
+    // when the server confirms the estimate is still failed (or cannot be reached).
+    const finishIfStillFailed = async () => {
+      try {
+        const fresh = await qc.fetchQuery({
+          queryKey: estimateKeys.detail(id),
+          queryFn: ({ signal }) => getEstimate(id, signal),
+          staleTime: 0,
+        })
+        if (!TERMINAL_STATUSES.includes(fresh.status)) return
+      } catch {
+        /* treat the failure as final */
+      }
+      if (closed) return
+      void qc.invalidateQueries({ queryKey: estimateKeys.all })
+      finish('done')
+    }
     const retry = () => {
       stop()
       if (closed) return
@@ -104,11 +121,9 @@ export function useEstimateEvents(id: string) {
           setEvents((prev) => [...prev, ev])
           refetchSoon()
           if (type === 'codes_proposed') void qc.invalidateQueries({ queryKey: estimateKeys.codeMappings(id) })
-          if (
-            type === 'completed' ||
-            type === 'failed' ||
-            (type === 'status_changed' && data.status === 'cancelled')
-          ) {
+          if (type === 'failed') {
+            void finishIfStillFailed()
+          } else if (type === 'completed' || (type === 'status_changed' && data.status === 'cancelled')) {
             void qc.invalidateQueries({ queryKey: estimateKeys.all })
             finish('done')
           }

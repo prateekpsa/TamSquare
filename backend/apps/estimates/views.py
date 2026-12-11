@@ -276,6 +276,36 @@ class EstimateCancelView(_EditView):
         return Response(_estimate_payload_short(estimate), status=status.HTTP_202_ACCEPTED)
 
 
+class EstimateRetryView(_EditView):
+    """Re-run a failed estimate. Throttled with creates (a retry starts a full agent run)."""
+
+    throttle_scope = "estimate_create"
+    edit_throttle_methods = frozenset({"POST"})
+
+    @extend_schema(
+        request=None,
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)],
+    )
+    def post(self, request: Request, estimate_id: uuid.UUID) -> Response:
+        estimate = self.get_estimate(request, estimate_id)
+        key = request.headers.get("Idempotency-Key")
+        cache_key = None
+        if key:
+            try:
+                key = str(uuid.UUID(key))
+            except ValueError:
+                raise ValidationError({"Idempotency-Key": ["Must be a UUID."]}) from None
+            # After the visibility check, so a key never reveals another user's estimate.
+            cache_key = f"idempotency:estimate_retry:{request.user.pk}:{estimate.pk}:{key}"
+            if (previous := cache.get(cache_key)) is not None:
+                return Response(previous, status=status.HTTP_202_ACCEPTED)
+        estimate = services.retry_estimate(estimate=estimate, user=request.user, request=request)
+        payload = _estimate_payload_short(estimate)
+        if cache_key:
+            cache.set(cache_key, payload, IDEMPOTENCY_TTL)
+        return Response(payload, status=status.HTTP_202_ACCEPTED)
+
+
 # --- Method tree ---------------------------------------------------------------------------
 
 

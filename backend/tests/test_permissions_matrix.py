@@ -33,6 +33,7 @@ ESTIMATE_ENDPOINTS: list[tuple[str, str, Any, str, int]] = [
     ("get", "/assumptions", None, "read", 200),
     ("post", "/code-mappings/confirm", CONFIRM, "edit", 409),  # completed: wrong state
     ("post", "/cancel", None, "edit", 409),
+    ("post", "/retry", None, "edit", 409),  # completed: only a failed estimate can be retried
     ("patch", "/assumptions/{assumption}", "assumption", "edit", 200),
     (
         "put",
