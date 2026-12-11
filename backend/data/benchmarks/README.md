@@ -12,5 +12,12 @@ Rules for each row:
   statistics, then filings, then large-firm reports that state their method.
 - Mix B2B and B2C, niche and broad markets, and all four regions.
 
-The file currently has only its header: the reference ranges still need to be researched and
-checked by a person before they are used to judge accuracy.
+Status (11 Dec 2026): `cases.csv` holds 13 cases, each with a figure read from a page that was
+opened on that date. Six extra columns follow the seven above (`reference_publisher`,
+`reference_year`, `units_as_published`, `range_basis`, `source_type`, `period_note`); the loader,
+when it is written, must ignore or map them. Every published figure here is a single value, so
+`expected_low` equals `expected_high` and `range_basis` says `point`. A tolerance for "within range"
+is a decision for a person; none has been invented. Sources, caveats and the cases that could not
+be verified are in `docs/evaluation_set_notes.md`. A person still needs to review each row before
+it is used to judge accuracy. Rows are only added when the figure is verified, so the target of
+30 to 50 cases is not met.
